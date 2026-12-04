@@ -272,7 +272,7 @@ pw_objs(LIBCOMMON_SRC ${CGAME}/libcommon allocator base64 mtime rwlock strfunc v
 	spinlock strtok verifyname csection interlocked cmnet timer conf threadpool amemory arandomgen ASSERT)
 pw_objlib(gs_libcommon STATIC SOURCES ${LIBCOMMON_SRC} DEFINES ${CGAME_DEFS} INCLUDES ${CGAME_INC})
 set(LIBCOMMON_C_SRC ${LIBCOMMON_SRC})
-list(FILTER LIBCOMMON_C_SRC INCLUDE REGEX "\.c$")
+list(FILTER LIBCOMMON_C_SRC INCLUDE REGEX "\\.c$")
 set_source_files_properties(${LIBCOMMON_C_SRC} PROPERTIES LANGUAGE C)
 
 # libonline.a
