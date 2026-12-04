@@ -20,6 +20,11 @@
 namespace GNET
 {
 
+// forward declarations: needed by standard two-phase name lookup (modern GCC)
+template<typename Container> class STLContainer;
+template<typename Container> inline STLContainer<Container> MarshalContainer(const Container &c);
+
+
 template<typename T>
 inline T& remove_const(const T &t) { return const_cast<T&>(t); }
 

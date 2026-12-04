@@ -2062,7 +2062,11 @@ inline bool CDS_MNFactionBattleMan::is_same_week(time_t t1, time_t t2)
 	time_t zone = 0;
 	struct tm begintm; 
 	localtime_r(&zone, &begintm);
+	#ifdef _WIN32
+	int delta = (begintm.tm_wday)*86400 + pw_tm_gmtoff(&begintm);
+#else
 	int delta = (begintm.tm_wday)*86400 + begintm.tm_gmtoff;
+#endif
 	return abs((t1 - delta)/(86400*7) - (t2 - delta)/(86400*7)) == 0;
 } 
 

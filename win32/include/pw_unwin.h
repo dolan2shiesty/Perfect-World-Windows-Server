@@ -1,0 +1,25 @@
+/* no include guard on purpose: re-applied after every windows header */
+#undef WIN32
+#undef WAIT_TIMEOUT
+#undef ERROR
+#undef DELETE
+#undef IN
+#undef OUT
+#undef OPTIONAL
+#undef MAKEWORD
+#undef MAKELONG
+#undef LOWORD
+#undef HIWORD
+#undef LOBYTE
+#undef HIBYTE
+#undef min
+#undef max
+#undef GetObject
+#undef SendMessage
+#undef PostMessage
+#undef GetMessage
+#undef CreateEvent
+#undef GetCurrentTime
+#undef Yield
+#undef small
+#undef interface
