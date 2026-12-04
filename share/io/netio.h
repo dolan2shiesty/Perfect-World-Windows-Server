@@ -194,6 +194,7 @@ public:
 
 	void Close( int code=0, bool locked=false)
 	{
+		if (getenv("PW_NETDEBUG")) fprintf(stderr, "[netdebug] %s close code=0x%x errno=%d\n", Identification().c_str(), code, errno);
 		if (locked)
 		{
 			_Close();

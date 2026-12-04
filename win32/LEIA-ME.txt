@@ -1,0 +1,69 @@
+SERVIDOR PERFECT WORLD PARA WINDOWS
+===================================
+
+Como usar
+---------
+1. Dê dois cliques em pwserver.exe.
+   Na primeira vez ele cria:
+     server.properties   configurações (porta, zona, limite de jogadores...)
+     accounts.txt        contas dos jogadores
+     run\                pastas de trabalho e bancos de dados de cada serviço
+     logs\latest.log     log completo (o log anterior é guardado com data)
+
+2. Crie uma conta no console:
+     account create minhaconta minhasenha
+     op minhaconta          (opcional: torna a conta GM)
+
+3. Aponte o client para o IP desta máquina, porta 29000 (link-port).
+   Para jogar pela internet, libere essa porta no firewall e no roteador.
+
+Para desligar, digite  exit  ou feche a janela / Ctrl+C.
+O pwserver salva os bancos de dados antes de encerrar.
+
+
+Dados do mundo (obrigatório para entrar no jogo)
+------------------------------------------------
+O servidor de mapas (gs) precisa dos dados do mundo, que não fazem parte
+do código-fonte: a pasta "gamed" de um servidor com a MESMA versão do client
+(config\elements.data, config\tasks.data, config\npcgen.data, world\, mapas
+a01, a02..., gs.conf etc.).
+
+Coloque essa pasta ao lado do pwserver.exe com o nome  gamed
+(ou ajuste gamed-dir no server.properties). Sem ela, todos os outros
+serviços sobem normalmente (login, banco, facções), mas o gs não inicia e
+não é possível entrar em um mapa.
+
+
+Comandos do console
+-------------------
+  help                             lista de comandos
+  status                           estado de cada serviço
+  list                             jogadores online
+  accounts                         lista de contas
+  account create <conta> <senha>   cria conta
+  account passwd <conta> <senha>   troca a senha
+  account delete <conta>           apaga a conta
+  op <conta> / deop <conta>        dá / tira GM (vale no próximo login)
+  kick <conta>                     derruba o jogador
+  restart <serviço>                reinicia um serviço (ex: restart gs)
+  start / stop                     inicia / para todos os serviços
+  exit                             desliga tudo e fecha
+
+
+Ordem de inicialização
+----------------------
+logservice -> uniquenamed -> gamedbd -> auth (embutido) -> gdeliveryd
+-> gfactiond -> glinkd -> gs
+
+Cada serviço só inicia depois que o anterior está pronto. Se um serviço
+cair, o pwserver o reinicia sozinho (auto-restart=true), até 3 vezes em
+5 minutos.
+
+
+Arquivos
+--------
+  server.properties     edite e reinicie o pwserver para aplicar
+  templates\            configurações originais de cada serviço
+  run\<serviço>\        cópia de trabalho; o gamesys.conf é regerado a
+                        cada início a partir do template + server.properties
+  run\gamedbd\          banco de dados dos personagens: faça backup!

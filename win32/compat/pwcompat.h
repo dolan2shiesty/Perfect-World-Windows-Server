@@ -381,5 +381,31 @@ static inline void setlinebuf(FILE *f) { setvbuf(f, NULL, _IONBF, 0); }
 static inline int mkdir(const char *path, int mode) { (void)mode; return _mkdir(path); }
 #endif
 
+/* glibc iconv accepts names GNU libiconv does not ("UTF8", "UCS2", ...).
+ * Route every iconv_open through a name normaliser (pwcompat_extra.cpp). */
+#ifndef PW_NO_ICONV_SHIM  /* MSYS2 iconv.h is not valid GBK input (-finput-charset=GBK targets) */
+#include <iconv.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+iconv_t pw_iconv_open(const char *tocode, const char *fromcode);
+#ifdef __cplusplus
+}
+#endif
+#undef iconv_open
+#define iconv_open pw_iconv_open
+#endif /* PW_NO_ICONV_SHIM */
+
+/* system("/bin/cp -f a b") & co: the server shells out to coreutils. Simple
+ * cp/mv/rm/touch/mkdir commands run natively, anything else goes to cmd.exe. */
+#ifdef __cplusplus
+extern "C" {
+#endif
+int pw_system(const char *command);
+#ifdef __cplusplus
+}
+#endif
+#define system(cmd) pw_system(cmd)
+
 #endif /* _WIN32 */
 #endif /* PW_WIN32_COMPAT_H */

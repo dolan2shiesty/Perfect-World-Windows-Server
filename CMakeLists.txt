@@ -16,6 +16,9 @@ if(NOT CMAKE_BUILD_TYPE)
 	set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
+# manager (plain Win32, must not inherit the compat flags below)
+add_subdirectory(win32/pwserver)
+
 set(PW ${CMAKE_CURRENT_SOURCE_DIR})
 set(SHARE ${PW}/share)
 set(CNET ${PW}/cnet)
@@ -259,7 +262,7 @@ file(GLOB SKILL_STUBS ${CSKILL}/skills/stubs*.cpp)
 pw_objlib(gs_skill
 	SOURCES ${CSKILL}/skill/skill.cpp ${CSKILL}/skill/skillwrapper.cpp ${CSKILL}/skill/playerwrapper.cpp
 	        ${CSKILL}/skill/skillfilter.cpp ${SKILL_STUBS}
-	DEFINES _SKILL_SERVER
+	DEFINES _SKILL_SERVER PW_NO_ICONV_SHIM
 	INCLUDES ${CSKILL}/skill ${CGAME}/gs ${CSKILL}/header/include ${CSKILL}/skills
 	OPTIONS -finput-charset=GBK)
 
@@ -337,3 +340,12 @@ target_include_directories(gs BEFORE PRIVATE ${PW}/win32/include ${GSD} ${CGAME_
 target_compile_definitions(gs PRIVATE ${CGAME_DEFS} VIP)
 target_link_libraries(gs PRIVATE gs_libcommon gs_online gs_trace perf pwcompat ssl crypto crypt32 iconv ${PW_SYS_LIBS})
 target_link_options(gs PRIVATE ${PW_LINK_FLAGS})
+
+# ====================================================================
+#  dist: ready-to-run server folder (build-win32/dist)
+# ====================================================================
+add_custom_target(dist ALL
+	COMMAND ${CMAKE_COMMAND} -DSRC=${PW} -DBIN=${PW_OUT} -DOUT=${CMAKE_BINARY_DIR}/dist -P ${PW}/win32/dist.cmake
+	DEPENDS pwserver logservice uniquenamed gamedbd gdeliveryd gfactiond glinkd gs
+	COMMENT "Assembling build-win32/dist"
+	VERBATIM)

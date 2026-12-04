@@ -474,8 +474,29 @@ int socketpair_pw(int fds[2]) { return socketpair(AF_INET, SOCK_STREAM, 0, fds);
 int pipe(int fds[2]) { return socketpair(AF_INET, SOCK_STREAM, 0, fds); }
 
 /* ---- CRT overrides: close/read/write must understand sockets --------- */
+/* /dev/urandom and /dev/random: share/io/security.h (GNET::Random, used for
+ * the KeyExchange nonces) and others read random bytes from them. Hand out a
+ * pseudo descriptor whose reads come from the system CSPRNG. */
+#define PW_RANDOM_FD 0x7ffffff1
+extern "C" BOOLEAN WINAPI SystemFunction036(PVOID, ULONG);   /* RtlGenRandom */
+
+int open(const char *path, int flags, ...)
+{
+	int mode = 0;
+	if (flags & O_CREAT) {
+		va_list ap;
+		va_start(ap, flags);
+		mode = va_arg(ap, int);
+		va_end(ap);
+	}
+	if (path && (strcmp(path, "/dev/urandom") == 0 || strcmp(path, "/dev/random") == 0))
+		return PW_RANDOM_FD;
+	return _open(path, flags, mode);
+}
+
 int close(int fd)
 {
+	if (fd == PW_RANDOM_FD) return 0;
 	if (pw_is_socket(fd)) {
 		registry().del(fd);
 		return ::closesocket((SOCKET)fd) == 0 ? 0 : set_errno_wsa();
@@ -483,16 +504,37 @@ int close(int fd)
 	return _close(fd);
 }
 
+/* dup() of a socket: share/io/activeio.h hands a connected socket to a new
+ * StreamIO as dup(fd) and then closes the original. The CRT _dup() knows
+ * nothing about SOCKETs (returns -1), which broke every outgoing connection.
+ * WSADuplicateSocket gives a second handle to the same connection. */
+int dup(int fd)
+{
+	if (!pw_is_socket(fd)) return _dup(fd);
+	WSAPROTOCOL_INFOW pi;
+	if (::WSADuplicateSocketW((SOCKET)fd, GetCurrentProcessId(), &pi) != 0) return set_errno_wsa();
+	SOCKET s = ::WSASocketW(FROM_PROTOCOL_INFO, FROM_PROTOCOL_INFO, FROM_PROTOCOL_INFO, &pi, 0, WSA_FLAG_OVERLAPPED);
+	if (s == INVALID_SOCKET) return set_errno_wsa();
+	SetHandleInformation((HANDLE)s, HANDLE_FLAG_INHERIT, 0);
+	registry().add((int)s);
+	return (int)s;
+}
+
 int read(int fd, void *buf, unsigned int n)
 {
+	if (fd == PW_RANDOM_FD) return SystemFunction036(buf, n) ? (int)n : (errno = EIO, -1);
 	if (pw_is_socket(fd)) return (int)pw_recv(fd, buf, n, 0);
-	return _read(fd, buf, n);
+	int r = _read(fd, buf, n);
+	if (r < 0 && errno == EBADF && getenv("PW_NETDEBUG")) { void *bt[8]; int k = CaptureStackBackTrace(0, 8, bt, NULL); fprintf(stderr, "[pwcompat] read EBADF fd=%d bt:", fd); for (int q = 0; q < k; ++q) fprintf(stderr, " %lx", (unsigned long)((char *)bt[q] - (char *)GetModuleHandleA(NULL))); fprintf(stderr, "\n"); }
+	return r;
 }
 
 int write(int fd, const void *buf, unsigned int n)
 {
 	if (pw_is_socket(fd)) return (int)pw_send(fd, buf, n, 0);
-	return _write(fd, buf, n);
+	int r = _write(fd, buf, n);
+	if (r < 0 && errno == EBADF && getenv("PW_NETDEBUG")) fprintf(stderr, "[pwcompat] write EBADF fd=%d\n", fd);
+	return r;
 }
 
 int fcntl(int fd, int cmd, ...)
@@ -785,7 +827,12 @@ int pw_itimer_interval_ms(void)
 
 int kill(pid_t pid, int sig)
 {
-	if ((DWORD)pid == GetCurrentProcessId() || pid == 0) return sig == 0 ? 0 : pw_raise_async(sig);
+	if ((DWORD)pid == GetCurrentProcessId() || pid == 0) {
+		/* SIGKILL cannot be caught: the storage threads use kill(0, SIGKILL)
+		 * to quit after the final checkpoint, so really terminate. */
+		if (sig == SIGKILL) { fflush(NULL); TerminateProcess(GetCurrentProcess(), 128 + SIGKILL); }
+		return sig == 0 ? 0 : pw_raise_async(sig);
+	}
 	if (sig == 0) {
 		HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
 		if (!h) { errno = ESRCH; return -1; }
@@ -1018,3 +1065,19 @@ int mlock(const void *addr, size_t len) { (void)addr; (void)len; return 0; }
 int munlock(const void *addr, size_t len) { (void)addr; (void)len; return 0; }
 
 } /* extern "C" */
+
+/* ======================================================================
+ *  stdout buffering
+ *  When a daemon runs under pwserver.exe its stdout/stderr are pipes and the
+ *  CRT would fully buffer them, so log lines would show up late (or be lost
+ *  on a crash). Make them unbuffered unless they are a real console.
+ * ====================================================================== */
+namespace {
+struct PwStdioInit {
+	PwStdioInit()
+	{
+		if (!_isatty(_fileno(stdout))) setvbuf(stdout, NULL, _IONBF, 0);
+		if (!_isatty(_fileno(stderr))) setvbuf(stderr, NULL, _IONBF, 0);
+	}
+} pw_stdio_init;
+}

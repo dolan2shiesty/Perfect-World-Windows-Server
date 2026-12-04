@@ -1,0 +1,1575 @@
+// pwserver.exe - one-console manager for the Windows build of the PW server.
+//
+//   * server.properties  : the only file an operator has to edit
+//   * first run          : lays out run/<daemon>/ working dirs from templates/
+//   * start              : logservice -> uniquenamed -> gamedbd -> auth ->
+//                          gdeliveryd -> gfactiond -> glinkd -> gs, each one
+//                          waited for (port open) before the next
+//   * logs               : every daemon's output merged on this console and in
+//                          logs/latest.log
+//   * built-in auth      : replaces gauthd (accounts.txt, commands below)
+//   * stop / Ctrl+C      : reverse order, databases checkpointed first
+//
+// Build: part of the MinGW32 CMake project (target pwserver).
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <io.h>
+#include <fcntl.h>
+
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
+#include <openssl/rand.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <condition_variable>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+static const char *PWSERVER_VERSION = "1.0";
+
+// ===================================================================== utils
+
+static std::string trim(const std::string &s)
+{
+	size_t b = s.find_first_not_of(" \t\r\n");
+	if (b == std::string::npos) return std::string();
+	size_t e = s.find_last_not_of(" \t\r\n");
+	return s.substr(b, e - b + 1);
+}
+
+static std::string lower(std::string s)
+{
+	for (char &c : s) c = (char)tolower((unsigned char)c);
+	return s;
+}
+
+static std::vector<std::string> split(const std::string &s, char sep)
+{
+	std::vector<std::string> v;
+	std::string cur;
+	for (char c : s) {
+		if (c == sep) { v.push_back(cur); cur.clear(); }
+		else cur += c;
+	}
+	v.push_back(cur);
+	return v;
+}
+
+static std::vector<std::string> split_ws(const std::string &s)
+{
+	std::vector<std::string> v;
+	std::istringstream is(s);
+	std::string w;
+	while (is >> w) v.push_back(w);
+	return v;
+}
+
+static std::wstring widen(const std::string &s)
+{
+	if (s.empty()) return std::wstring();
+	int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), NULL, 0);
+	std::wstring w(n, L'\0');
+	MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], n);
+	return w;
+}
+
+static std::string narrow(const std::wstring &w)
+{
+	if (w.empty()) return std::string();
+	int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), NULL, 0, NULL, NULL);
+	std::string s(n, '\0');
+	WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), &s[0], n, NULL, NULL);
+	return s;
+}
+
+static bool valid_utf8(const std::string &s)
+{
+	return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), (int)s.size(), NULL, 0) > 0 || s.empty();
+}
+
+// daemons print GBK (Chinese) text; show it readable on a UTF-8 console
+static std::string to_utf8_display(const std::string &s)
+{
+	if (valid_utf8(s)) return s;
+	int n = MultiByteToWideChar(936, 0, s.data(), (int)s.size(), NULL, 0);
+	if (n <= 0) return s;
+	std::wstring w(n, L'\0');
+	MultiByteToWideChar(936, 0, s.data(), (int)s.size(), &w[0], n);
+	return narrow(w);
+}
+
+static bool file_exists(const std::string &p)
+{
+	DWORD a = GetFileAttributesW(widen(p).c_str());
+	return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+static bool dir_exists(const std::string &p)
+{
+	DWORD a = GetFileAttributesW(widen(p).c_str());
+	return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+static void make_dirs(const std::string &p)
+{
+	for (size_t i = 1; i <= p.size(); ++i)
+		if (i == p.size() || p[i] == '/' || p[i] == '\\')
+			CreateDirectoryW(widen(p.substr(0, i)).c_str(), NULL);
+}
+
+static bool read_file(const std::string &p, std::string &out)
+{
+	std::ifstream f(widen(p).c_str(), std::ios::binary);
+	if (!f) return false;
+	std::ostringstream ss;
+	ss << f.rdbuf();
+	out = ss.str();
+	return true;
+}
+
+static bool write_file(const std::string &p, const std::string &data)
+{
+	std::string tmp = p + ".tmp";
+	{
+		std::ofstream f(widen(tmp).c_str(), std::ios::binary | std::ios::trunc);
+		if (!f) return false;
+		f << data;
+		if (!f) return false;
+	}
+	return MoveFileExW(widen(tmp).c_str(), widen(p).c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+}
+
+static bool copy_file(const std::string &from, const std::string &to, bool overwrite)
+{
+	return CopyFileW(widen(from).c_str(), widen(to).c_str(), overwrite ? FALSE : TRUE) != 0;
+}
+
+// recursive copy of a template directory; existing files are kept unless overwrite
+static void copy_tree(const std::string &from, const std::string &to, bool overwrite)
+{
+	make_dirs(to);
+	WIN32_FIND_DATAW fd;
+	HANDLE h = FindFirstFileW(widen(from + "\\*").c_str(), &fd);
+	if (h == INVALID_HANDLE_VALUE) return;
+	do {
+		std::string name = narrow(fd.cFileName);
+		if (name == "." || name == "..") continue;
+		std::string src = from + "\\" + name, dst = to + "\\" + name;
+		if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) copy_tree(src, dst, overwrite);
+		else copy_file(src, dst, overwrite);
+	} while (FindNextFileW(h, &fd));
+	FindClose(h);
+}
+
+static std::string exe_dir()
+{
+	wchar_t buf[MAX_PATH * 2];
+	DWORD n = GetModuleFileNameW(NULL, buf, sizeof(buf) / sizeof(buf[0]));
+	std::wstring p(buf, n);
+	size_t i = p.find_last_of(L"\\/");
+	return narrow(i == std::wstring::npos ? L"." : p.substr(0, i));
+}
+
+static std::string now_str(const char *fmt = "%H:%M:%S")
+{
+	time_t t = time(NULL);
+	struct tm tmv;
+	localtime_s(&tmv, &t);
+	char b[64];
+	strftime(b, sizeof(b), fmt, &tmv);
+	return b;
+}
+
+static std::string hex(const unsigned char *p, size_t n)
+{
+	static const char *d = "0123456789abcdef";
+	std::string s;
+	for (size_t i = 0; i < n; ++i) { s += d[p[i] >> 4]; s += d[p[i] & 15]; }
+	return s;
+}
+
+static bool unhex(const std::string &s, std::string &out)
+{
+	if (s.size() % 2) return false;
+	out.clear();
+	for (size_t i = 0; i < s.size(); i += 2) {
+		auto v = [](char c) -> int {
+			if (c >= '0' && c <= '9') return c - '0';
+			c = (char)tolower((unsigned char)c);
+			if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+			return -1;
+		};
+		int a = v(s[i]), b = v(s[i + 1]);
+		if (a < 0 || b < 0) return false;
+		out += (char)(a * 16 + b);
+	}
+	return true;
+}
+
+static std::string md5_raw(const std::string &data)
+{
+	unsigned char out[EVP_MAX_MD_SIZE];
+	unsigned int n = 0;
+	EVP_Digest(data.data(), data.size(), out, &n, EVP_md5(), NULL);
+	return std::string((char *)out, n);
+}
+
+// ===================================================================== logging
+
+enum Color { C_DEFAULT = 7, C_GRAY = 8, C_GREEN = 10, C_CYAN = 11, C_RED = 12, C_MAGENTA = 13, C_YELLOW = 14, C_WHITE = 15 };
+
+class Logger
+{
+	std::mutex m;
+	FILE *file = nullptr;
+	HANDLE console = INVALID_HANDLE_VALUE;
+	bool is_console = false;
+public:
+	bool debug = false;
+
+	void open(const std::string &dir)
+	{
+		make_dirs(dir);
+		std::string latest = dir + "\\latest.log";
+		if (file_exists(latest)) {
+			// keep the previous run, like Minecraft does
+			WIN32_FILE_ATTRIBUTE_DATA a;
+			std::string stamp = now_str("%Y-%m-%d_%H-%M-%S");
+			if (GetFileAttributesExW(widen(latest).c_str(), GetFileExInfoStandard, &a)) {
+				SYSTEMTIME st;
+				FILETIME lt;
+				FileTimeToLocalFileTime(&a.ftLastWriteTime, &lt);
+				FileTimeToSystemTime(&lt, &st);
+				char b[64];
+				snprintf(b, sizeof(b), "%04d-%02d-%02d_%02d-%02d-%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+				stamp = b;
+			}
+			MoveFileExW(widen(latest).c_str(), widen(dir + "\\" + stamp + ".log").c_str(), MOVEFILE_REPLACE_EXISTING);
+		}
+		file = _wfopen(widen(latest).c_str(), L"ab");
+		console = GetStdHandle(STD_OUTPUT_HANDLE);
+		DWORD mode;
+		is_console = GetConsoleMode(console, &mode) != 0;
+	}
+
+	void line(const std::string &source, const std::string &text, int color)
+	{
+		std::lock_guard<std::mutex> l(m);
+		std::string ts = now_str();
+		std::string msg = to_utf8_display(text);
+		if (is_console) {
+			SetConsoleTextAttribute(console, C_GRAY);
+			std::string head = "[" + ts + "] ";
+			fwrite(head.data(), 1, head.size(), stdout);
+			SetConsoleTextAttribute(console, (WORD)color);
+			std::string src = "[" + source + "] ";
+			fwrite(src.data(), 1, src.size(), stdout);
+			SetConsoleTextAttribute(console, (WORD)(color == C_RED || color == C_YELLOW ? color : C_DEFAULT));
+			fwrite(msg.data(), 1, msg.size(), stdout);
+			fputc('\n', stdout);
+			SetConsoleTextAttribute(console, C_DEFAULT);
+		} else {
+			std::string s = "[" + ts + "] [" + source + "] " + msg + "\n";
+			fwrite(s.data(), 1, s.size(), stdout);
+		}
+		fflush(stdout);
+		if (file) {
+			std::string s = "[" + now_str("%Y-%m-%d %H:%M:%S") + "] [" + source + "] " + msg + "\n";
+			fwrite(s.data(), 1, s.size(), file);
+			fflush(file);
+		}
+	}
+};
+
+static Logger g_log;
+
+static void logf(const char *src, int color, const char *fmt, ...)
+{
+	char buf[4096];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+	g_log.line(src, buf, color);
+}
+
+#define INFO(...)  logf("pwserver", C_WHITE, __VA_ARGS__)
+#define WARN(...)  logf("pwserver", C_YELLOW, __VA_ARGS__)
+#define ERR(...)   logf("pwserver", C_RED, __VA_ARGS__)
+
+// ===================================================================== properties
+
+struct PropDef { const char *key, *def, *comment; };
+
+static const PropDef PROP_DEFS[] = {
+	{ "server-name",       "Perfect World",  "Nome mostrado no console" },
+	{ "zone-id",           "1",              "ID da zona (servidor) - igual ao usado pelo client" },
+	{ "aid",               "1",              "ID da area (aid)" },
+	{ "link-port",         "29000",          "Porta TCP onde os jogadores conectam (glinkd). Libere no firewall/roteador" },
+	{ "link-bind-address", "0.0.0.0",        "Endereco em que o glinkd escuta (0.0.0.0 = todas as placas de rede)" },
+	{ "max-players",       "3000",           "Limite de jogadores conectados no glinkd" },
+	{ "auth-port",         "29200",          "Porta interna do auth embutido (gdeliveryd conecta aqui)" },
+	{ "auto-restart",      "true",           "Reiniciar automaticamente um servico que cair" },
+	{ "start-gs",          "auto",           "auto = inicia o gs se houver dados do mundo; true / false" },
+	{ "gs-instances",      "gs01",           "Instancias de mapa do gs (separadas por virgula), ex: gs01,is61" },
+	{ "gamed-dir",         "gamed",          "Pasta com os dados do servidor de jogo (config/, world/, gs.conf ...)" },
+	{ "gm-on-create",      "false",          "Contas novas ja nascem GM" },
+	{ "debug",             "false",          "Mostrar mensagens de depuracao do auth" },
+};
+
+class Properties
+{
+	std::map<std::string, std::string> v;
+public:
+	std::string path;
+
+	bool load(const std::string &p)
+	{
+		path = p;
+		bool existed = file_exists(p);
+		std::string data;
+		if (existed) read_file(p, data);
+		for (const std::string &raw : split(data, '\n')) {
+			std::string l = trim(raw);
+			if (l.empty() || l[0] == '#' || l[0] == '!') continue;
+			size_t eq = l.find('=');
+			if (eq == std::string::npos) continue;
+			v[trim(l.substr(0, eq))] = trim(l.substr(eq + 1));
+		}
+		bool missing = false;
+		for (const PropDef &d : PROP_DEFS)
+			if (!v.count(d.key)) { v[d.key] = d.def; missing = true; }
+		if (!existed || missing) save();
+		return existed;
+	}
+
+	void save()
+	{
+		std::ostringstream o;
+		o << "# Configuracao do servidor - edite e reinicie o pwserver\r\n";
+		o << "# Gerado em " << now_str("%Y-%m-%d %H:%M:%S") << "\r\n";
+		std::set<std::string> known;
+		for (const PropDef &d : PROP_DEFS) {
+			o << "\r\n# " << d.comment << "\r\n" << d.key << "=" << v[d.key] << "\r\n";
+			known.insert(d.key);
+		}
+		for (auto &kv : v)
+			if (!known.count(kv.first)) o << kv.first << "=" << kv.second << "\r\n";
+		write_file(path, o.str());
+	}
+
+	std::string get(const std::string &k) const
+	{
+		auto it = v.find(k);
+		return it == v.end() ? std::string() : it->second;
+	}
+	int geti(const std::string &k) const { return atoi(get(k).c_str()); }
+	bool getb(const std::string &k) const
+	{
+		std::string s = lower(get(k));
+		return s == "true" || s == "1" || s == "yes" || s == "sim";
+	}
+};
+
+static Properties g_props;
+
+// ===================================================================== conf (ini) patching
+
+// Sets "key = value" inside [section], keeping the file's own layout/encoding.
+// Adds the key (or the section) when missing.
+static void conf_set(std::string &text, const std::string &section, const std::string &key, const std::string &value)
+{
+	std::vector<std::string> lines = split(text, '\n');
+	std::string cur;
+	int sec_start = -1, sec_end = -1;
+	for (size_t i = 0; i < lines.size(); ++i) {
+		std::string l = trim(lines[i]);
+		if (!l.empty() && l[0] == '[') {
+			size_t e = l.find(']');
+			std::string name = e == std::string::npos ? l.substr(1) : l.substr(1, e - 1);
+			if (sec_start >= 0 && sec_end < 0) sec_end = (int)i;
+			cur = name;
+			if (name == section && sec_start < 0) sec_start = (int)i;
+			continue;
+		}
+		if (cur != section || l.empty() || l[0] == ';' || l[0] == '#') continue;
+		size_t eq = l.find('=');
+		if (eq == std::string::npos) continue;
+		if (trim(l.substr(0, eq)) != key) continue;
+		// keep everything up to and including '=' plus the whitespace after it
+		std::string &raw = lines[i];
+		size_t req = raw.find('=');
+		size_t vs = raw.find_first_not_of(" \t", req + 1);
+		std::string cr = (!raw.empty() && raw.back() == '\r') ? "\r" : "";
+		raw = raw.substr(0, vs == std::string::npos ? req + 1 : vs) + value + cr;
+		text.clear();
+		for (size_t j = 0; j < lines.size(); ++j) { text += lines[j]; if (j + 1 < lines.size()) text += '\n'; }
+		return;
+	}
+	if (sec_start < 0) {
+		if (!text.empty() && text.back() != '\n') text += "\n";
+		text += "\n[" + section + "]\n" + key + "\t\t=\t" + value + "\n";
+		return;
+	}
+	if (sec_end < 0) sec_end = (int)lines.size();
+	// insert before trailing blank lines of the section
+	int at = sec_end;
+	while (at - 1 > sec_start && trim(lines[at - 1]).empty()) --at;
+	lines.insert(lines.begin() + at, key + "\t\t=\t" + value);
+	text.clear();
+	for (size_t j = 0; j < lines.size(); ++j) { text += lines[j]; if (j + 1 < lines.size()) text += '\n'; }
+}
+
+static std::string conf_get(const std::string &text, const std::string &section, const std::string &key)
+{
+	std::string cur;
+	for (const std::string &raw : split(text, '\n')) {
+		std::string l = trim(raw);
+		if (!l.empty() && l[0] == '[') {
+			size_t e = l.find(']');
+			cur = e == std::string::npos ? l.substr(1) : l.substr(1, e - 1);
+			continue;
+		}
+		if (cur != section || l.empty() || l[0] == ';' || l[0] == '#') continue;
+		size_t eq = l.find('=');
+		if (eq != std::string::npos && trim(l.substr(0, eq)) == key) return trim(l.substr(eq + 1));
+	}
+	return std::string();
+}
+
+// ===================================================================== accounts
+
+struct Account
+{
+	int userid = 0;
+	std::string name;
+	std::string passkey;   // raw MD5(name + password), what the client derives too
+	bool gm = false;
+	long long created = 0;
+};
+
+class Accounts
+{
+	std::mutex m;
+	std::map<std::string, Account> by_name;
+	std::string path;
+	int next_id = 1024;
+
+	void save_locked()
+	{
+		std::ostringstream o;
+		o << "# Contas do servidor - use os comandos do console (account create/passwd/delete, op, deop)\r\n";
+		o << "# userid nome md5(nome+senha) gm criado\r\n";
+		std::vector<const Account *> list;
+		for (auto &kv : by_name) list.push_back(&kv.second);
+		std::sort(list.begin(), list.end(), [](const Account *a, const Account *b) { return a->userid < b->userid; });
+		for (const Account *a : list)
+			o << a->userid << " " << a->name << " " << hex((const unsigned char *)a->passkey.data(), a->passkey.size())
+			  << " " << (a->gm ? 1 : 0) << " " << a->created << "\r\n";
+		if (!write_file(path, o.str())) ERR("nao foi possivel gravar %s", path.c_str());
+	}
+
+public:
+	void load(const std::string &p)
+	{
+		std::lock_guard<std::mutex> l(m);
+		path = p;
+		std::string data;
+		if (!read_file(p, data)) { save_locked(); return; }
+		for (const std::string &raw : split(data, '\n')) {
+			std::string line = trim(raw);
+			if (line.empty() || line[0] == '#') continue;
+			std::vector<std::string> f = split_ws(line);
+			if (f.size() < 3) continue;
+			Account a;
+			a.userid = atoi(f[0].c_str());
+			a.name = f[1];
+			if (!unhex(f[2], a.passkey) || a.passkey.size() != 16) { WARN("accounts.txt: linha invalida ignorada: %s", line.c_str()); continue; }
+			a.gm = f.size() > 3 && f[3] == "1";
+			a.created = f.size() > 4 ? atoll(f[4].c_str()) : 0;
+			by_name[a.name] = a;
+			next_id = std::max(next_id, (a.userid / 16 + 1) * 16);
+		}
+	}
+
+	static bool valid_name(const std::string &n)
+	{
+		if (n.size() < 3 || n.size() > 32) return false;
+		for (char c : n) if (!isalnum((unsigned char)c) && c != '_' && c != '-' && c != '.') return false;
+		return true;
+	}
+
+	bool create(const std::string &name, const std::string &pass, bool gm, std::string &err)
+	{
+		std::lock_guard<std::mutex> l(m);
+		if (!valid_name(name)) { err = "nome invalido (3-32 caracteres: letras, numeros, _ - .)"; return false; }
+		if (pass.size() < 3) { err = "senha muito curta"; return false; }
+		if (by_name.count(name)) { err = "a conta ja existe"; return false; }
+		Account a;
+		a.userid = next_id;   // PW user ids are multiples of 16
+		next_id += 16;
+		a.name = name;
+		a.passkey = md5_raw(name + pass);
+		a.gm = gm;
+		a.created = (long long)time(NULL);
+		by_name[name] = a;
+		save_locked();
+		return true;
+	}
+
+	bool set_password(const std::string &name, const std::string &pass, std::string &err)
+	{
+		std::lock_guard<std::mutex> l(m);
+		auto it = by_name.find(name);
+		if (it == by_name.end()) { err = "conta nao encontrada"; return false; }
+		if (pass.size() < 3) { err = "senha muito curta"; return false; }
+		it->second.passkey = md5_raw(name + pass);
+		save_locked();
+		return true;
+	}
+
+	bool set_gm(const std::string &name, bool gm, std::string &err)
+	{
+		std::lock_guard<std::mutex> l(m);
+		auto it = by_name.find(name);
+		if (it == by_name.end()) { err = "conta nao encontrada"; return false; }
+		it->second.gm = gm;
+		save_locked();
+		return true;
+	}
+
+	bool remove(const std::string &name, std::string &err)
+	{
+		std::lock_guard<std::mutex> l(m);
+		if (!by_name.erase(name)) { err = "conta nao encontrada"; return false; }
+		save_locked();
+		return true;
+	}
+
+	bool find(const std::string &name, Account &out)
+	{
+		std::lock_guard<std::mutex> l(m);
+		auto it = by_name.find(name);
+		if (it == by_name.end()) return false;
+		out = it->second;
+		return true;
+	}
+
+	bool find_id(int userid, Account &out)
+	{
+		std::lock_guard<std::mutex> l(m);
+		for (auto &kv : by_name)
+			if (kv.second.userid == userid) { out = kv.second; return true; }
+		return false;
+	}
+
+	std::vector<Account> all()
+	{
+		std::lock_guard<std::mutex> l(m);
+		std::vector<Account> v;
+		for (auto &kv : by_name) v.push_back(kv.second);
+		std::sort(v.begin(), v.end(), [](const Account &a, const Account &b) { return a.userid < b.userid; });
+		return v;
+	}
+};
+
+static Accounts g_accounts;
+
+// ===================================================================== GNET wire format
+
+// Protocol frame : CompactUINT type, CompactUINT size, payload
+// Rpc payload    : uint32 xid (bit31 = request) followed by argument/result
+// Integers are big endian; Octets/vectors are CompactUINT count + data.
+class OStream
+{
+public:
+	std::string b;
+	OStream &u8(uint8_t v) { b += (char)v; return *this; }
+	OStream &u16(uint16_t v) { u8(v >> 8); return u8(v & 0xff); }
+	OStream &u32(uint32_t v) { u16(v >> 16); return u16(v & 0xffff); }
+	OStream &i32(int32_t v) { return u32((uint32_t)v); }
+	OStream &compact(uint32_t x)
+	{
+		if (x < 0x80) return u8((uint8_t)x);
+		if (x < 0x4000) return u16((uint16_t)(x | 0x8000));
+		if (x < 0x20000000) return u32(x | 0xc0000000);
+		u8(0xe0);
+		return u32(x);
+	}
+	OStream &octets(const std::string &s) { compact((uint32_t)s.size()); b += s; return *this; }
+};
+
+class IStream
+{
+	const std::string &b;
+	size_t off = 0;
+public:
+	bool ok = true;
+	explicit IStream(const std::string &s) : b(s) { }
+	bool need(size_t n) { if (off + n > b.size()) ok = false; return ok; }
+	uint8_t u8() { if (!need(1)) return 0; return (uint8_t)b[off++]; }
+	uint16_t u16() { uint16_t h = u8(); return (uint16_t)((h << 8) | u8()); }
+	uint32_t u32() { uint32_t h = u16(); return (h << 16) | u16(); }
+	int32_t i32() { return (int32_t)u32(); }
+	uint32_t compact()
+	{
+		if (!need(1)) return 0;
+		uint8_t c = (uint8_t)b[off];
+		switch (c & 0xe0) {
+		case 0xe0: off++; return u32();
+		case 0xc0: return u32() & ~0xc0000000u;
+		case 0xa0:
+		case 0x80: return u16() & ~0x8000u;
+		default: off++; return c;
+		}
+	}
+	std::string octets()
+	{
+		uint32_t n = compact();
+		if (!need(n)) return std::string();
+		std::string s = b.substr(off, n);
+		off += n;
+		return s;
+	}
+};
+
+// try to cut one frame out of buf; returns false when incomplete
+static bool take_frame(std::string &buf, uint32_t &type, std::string &payload, bool &bad)
+{
+	bad = false;
+	IStream is(buf);
+	type = is.compact();
+	uint32_t size = is.compact();
+	if (!is.ok) return false;
+	size_t head = 0;
+	{
+		// recompute header length
+		OStream h;
+		h.compact(type).compact(size);
+		head = h.b.size();
+	}
+	if (size > 16 * 1024 * 1024) { bad = true; return false; }
+	if (buf.size() < head + size) return false;
+	payload = buf.substr(head, size);
+	buf.erase(0, head + size);
+	return true;
+}
+
+static std::string frame(uint32_t type, const std::string &payload)
+{
+	OStream o;
+	o.compact(type).octets(payload);
+	return o.b;
+}
+
+// ===================================================================== built-in auth (gauthd)
+
+namespace proto {
+	enum {
+		STATUSANNOUNCE = 6, KICKOUTUSER = 10, RPC_USERLOGIN = 15, RPC_USERLOGOUT = 33, KEEPALIVE = 90,
+		RPC_GQUERYPASSWD = 502, ACCOUNTINGREQUEST = 503, QUERYUSERPRIVILEGE = 506, QUERYUSERPRIVILEGE_RE = 507,
+		QUERYUSERFORBID = 508, QUERYUSERFORBID_RE = 509, ANNOUNCEZONEID3 = 527, RPC_MATRIXPASSWD = 550,
+		AUTHDVERSION = 8010, RPC_MATRIXPASSWD2 = 8066, RPC_USERLOGIN2 = 8067,
+	};
+	enum { ERR_SUCCESS = 0, ERR_INVALID_ACCOUNT = 2, ERR_INVALID_PASSWORD = 3, ERR_LOGINFAIL = 31 };
+}
+
+// GM privileges granted to accounts marked gm (glinkd/privilege.hxx)
+static std::string gm_privileges()
+{
+	std::string p;
+	for (int i = 0; i <= 11; ++i) p += (char)i;
+	for (int i = 100; i <= 105; ++i) p += (char)i;
+	for (int i = 200; i <= 214; ++i) p += (char)i;
+	return p;
+}
+
+class AuthServer
+{
+	SOCKET listener = INVALID_SOCKET;
+	std::thread accept_thread;
+	std::atomic<bool> running{false};
+
+	std::mutex m;
+	SOCKET delivery = INVALID_SOCKET;
+	struct Online { std::string name; std::string ip; time_t since; };
+	std::map<int, Online> online;                // userid -> session
+	std::map<std::string, std::string> hwids;    // account -> last hwid
+	std::map<uint32_t, int> unknown_seen;
+
+	void send_raw(SOCKET s, const std::string &data)
+	{
+		std::lock_guard<std::mutex> l(m);
+		const char *p = data.data();
+		size_t left = data.size();
+		while (left) {
+			int n = ::send(s, p, (int)left, 0);
+			if (n <= 0) return;
+			p += n;
+			left -= (size_t)n;
+		}
+	}
+
+	void reply_rpc(SOCKET s, uint32_t type, uint32_t xid, const OStream &res)
+	{
+		OStream o;
+		o.u32(xid & 0x7fffffffu);
+		o.b += res.b;
+		send_raw(s, frame(type, o.b));
+	}
+
+	static std::string ip_str(int ip)
+	{
+		in_addr a;
+		a.s_addr = (u_long)ip;
+		return inet_ntoa(a);
+	}
+
+	void on_matrixpasswd(SOCKET s, uint32_t type, uint32_t xid, IStream &is)
+	{
+		std::string account = is.octets();
+		std::string challenge = is.octets();
+		int loginip = is.i32();
+		std::string hwid = is.octets();
+		Account a;
+		int retcode = proto::ERR_SUCCESS;
+		std::string response;
+		if (!g_accounts.find(account, a)) {
+			retcode = proto::ERR_INVALID_ACCOUNT;
+			logf("auth", C_MAGENTA, "login recusado: conta '%s' nao existe (%s)", account.c_str(), ip_str(loginip).c_str());
+		} else {
+			// The client answers HMAC_MD5(key = MD5(name+password), challenge).
+			// gdeliveryd computes that HMAC itself (CalcResponse in
+			// gdeliveryd/matrixpasswd.hrp) and caches the key, so the auth
+			// returns the stored key, not the HMAC.
+			response = a.passkey;
+			std::lock_guard<std::mutex> l(m);
+			hwids[account] = hwid;
+		}
+		OStream res;
+		res.i32(retcode).i32(a.userid).i32(0 /* algorithm */).octets(response).octets("");
+		if (type == proto::RPC_MATRIXPASSWD2) {
+			// seed, pin, rtime, au_curtime, forbid[], last_used_elec_number
+			res.octets("").octets("").i32(0).i32((int32_t)time(NULL)).compact(0).octets("");
+		}
+		reply_rpc(s, type, xid, res);
+		if (g_log.debug)
+			logf("auth", C_MAGENTA, "matrixpasswd %s challenge=%s hwid=%s -> retcode %d userid %d response=%s", account.c_str(),
+			     hex((const unsigned char *)challenge.data(), challenge.size()).c_str(),
+			     hex((const unsigned char *)hwid.data(), hwid.size()).c_str(), retcode, a.userid,
+			     hex((const unsigned char *)response.data(), response.size()).c_str());
+	}
+
+	void on_userlogin(SOCKET s, uint32_t type, uint32_t xid, IStream &is)
+	{
+		int userid = is.i32();
+		uint32_t localsid = is.u32(); (void)localsid;
+		is.u8();                 // blkickuser
+		is.i32();                // freecreatime
+		if (type == proto::RPC_USERLOGIN2) { is.i32(); is.i32(); is.i32(); }   // used_elec_number, reserved1, reserved2
+		int loginip = is.i32();
+		std::string account = is.octets();
+		Account a;
+		bool known = g_accounts.find_id(userid, a);
+		std::string hwid;
+		{
+			std::lock_guard<std::mutex> l(m);
+			hwid = hwids[account];
+		}
+		char retcode = known ? proto::ERR_SUCCESS : proto::ERR_LOGINFAIL;
+		OStream res;
+		res.u8((uint8_t)retcode).i32(0 /* remain_playtime */).i32(0 /* func */).i32(0 /* funcparm */)
+		   .u8(a.gm ? 1 : 0).i32(0 /* free_time_left */).i32(0 /* free_time_end */)
+		   .i32((int32_t)a.created).i32(0 /* adduppoint */).i32(0 /* soldpoint */);
+		if (type == proto::RPC_USERLOGIN2) {
+			// auth[], gender, remain_coupon, today_exchange_coupon, today_remain_coupon, nickname
+			res.octets(a.gm ? gm_privileges() : std::string()).u8(0).i32(0).i32(0).i32(0).octets("");
+		} else {
+			res.octets(hwid);
+		}
+		reply_rpc(s, type, xid, res);
+		if (known) {
+			{
+				std::lock_guard<std::mutex> l(m);
+				online[userid] = Online{ a.name, ip_str(loginip), time(NULL) };
+			}
+			logf("auth", C_MAGENTA, "%s entrou (userid %d, %s)%s", a.name.c_str(), userid, ip_str(loginip).c_str(), a.gm ? " [GM]" : "");
+		}
+	}
+
+	void on_userlogout(SOCKET s, uint32_t type, uint32_t xid, IStream &is)
+	{
+		int userid = is.i32();
+		OStream res;
+		res.u8(proto::ERR_SUCCESS);
+		reply_rpc(s, type, xid, res);
+		std::string name;
+		{
+			std::lock_guard<std::mutex> l(m);
+			auto it = online.find(userid);
+			if (it != online.end()) { name = it->second.name; online.erase(it); }
+		}
+		if (!name.empty()) logf("auth", C_MAGENTA, "%s saiu", name.c_str());
+	}
+
+	void handle(SOCKET s, uint32_t type, const std::string &payload)
+	{
+		if (g_log.debug)
+			logf("auth", C_GRAY, "<- tipo %u (%u bytes) %s", type, (unsigned)payload.size(),
+			     hex((const unsigned char *)payload.data(), std::min<size_t>(payload.size(), 48)).c_str());
+		IStream is(payload);
+		bool is_rpc = type == proto::RPC_MATRIXPASSWD || type == proto::RPC_MATRIXPASSWD2 || type == proto::RPC_USERLOGIN ||
+		              type == proto::RPC_USERLOGIN2 || type == proto::RPC_USERLOGOUT || type == proto::RPC_GQUERYPASSWD;
+		uint32_t xid = 0;
+		if (is_rpc) {
+			xid = is.u32();
+			if (!(xid & 0x80000000u)) return;   // a response: we never call delivery
+		}
+		switch (type) {
+		case proto::ANNOUNCEZONEID3: {
+			int zoneid = is.i32(), aid = is.i32();
+			logf("auth", C_MAGENTA, "gdeliveryd conectado (zona %d, aid %d)", zoneid, aid);
+			break;
+		}
+		case proto::RPC_MATRIXPASSWD:
+		case proto::RPC_MATRIXPASSWD2: on_matrixpasswd(s, type, xid, is); break;
+		case proto::RPC_USERLOGIN:
+		case proto::RPC_USERLOGIN2: on_userlogin(s, type, xid, is); break;
+		case proto::RPC_USERLOGOUT: on_userlogout(s, type, xid, is); break;
+		case proto::QUERYUSERPRIVILEGE: {
+			int userid = is.i32();
+			Account a;
+			std::string privs;
+			if (g_accounts.find_id(userid, a) && a.gm) privs = gm_privileges();
+			OStream o;
+			o.i32(userid).octets(privs);
+			send_raw(s, frame(proto::QUERYUSERPRIVILEGE_RE, o.b));
+			break;
+		}
+		case proto::QUERYUSERFORBID: {
+			int userid = is.i32();
+			OStream o;
+			o.i32(userid).i32(0).compact(0);
+			send_raw(s, frame(proto::QUERYUSERFORBID_RE, o.b));
+			break;
+		}
+		case proto::STATUSANNOUNCE:
+		case proto::ACCOUNTINGREQUEST:
+		case proto::KEEPALIVE:
+			break;
+		default: {
+			bool first;
+			{
+				std::lock_guard<std::mutex> l(m);
+				first = unknown_seen[type]++ == 0;
+			}
+			if (first || g_log.debug)
+				logf("auth", C_GRAY, "mensagem %u (%u bytes) ignorada", type, (unsigned)payload.size());
+		}
+		}
+	}
+
+	void serve(SOCKET s)
+	{
+		{
+			std::lock_guard<std::mutex> l(m);
+			delivery = s;
+		}
+		std::string buf;
+		char tmp[65536];
+		while (running) {
+			int n = recv(s, tmp, sizeof(tmp), 0);
+			if (n <= 0) break;
+			buf.append(tmp, (size_t)n);
+			uint32_t type;
+			std::string payload;
+			bool bad;
+			while (take_frame(buf, type, payload, bad)) handle(s, type, payload);
+			if (bad) { WARN("auth: frame invalido, desconectando"); break; }
+		}
+		{
+			std::lock_guard<std::mutex> l(m);
+			if (delivery == s) delivery = INVALID_SOCKET;
+			online.clear();
+		}
+		closesocket(s);
+		if (running) logf("auth", C_MAGENTA, "gdeliveryd desconectou");
+	}
+
+public:
+	bool start(int port)
+	{
+		listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+		BOOL excl = TRUE;
+		setsockopt(listener, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&excl, sizeof(excl));
+		sockaddr_in a = {};
+		a.sin_family = AF_INET;
+		a.sin_port = htons((u_short)port);
+		a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+		if (bind(listener, (sockaddr *)&a, sizeof(a)) != 0 || listen(listener, 8) != 0) {
+			ERR("auth: nao foi possivel escutar em 127.0.0.1:%d (porta em uso?)", port);
+			closesocket(listener);
+			listener = INVALID_SOCKET;
+			return false;
+		}
+		running = true;
+		accept_thread = std::thread([this] {
+			while (running) {
+				SOCKET c = accept(listener, NULL, NULL);
+				if (c == INVALID_SOCKET) break;
+				std::thread(&AuthServer::serve, this, c).detach();
+			}
+		});
+		logf("auth", C_MAGENTA, "auth embutido escutando em 127.0.0.1:%d", port);
+		return true;
+	}
+
+	void stop()
+	{
+		if (!running) return;
+		running = false;
+		closesocket(listener);
+		{
+			std::lock_guard<std::mutex> l(m);
+			if (delivery != INVALID_SOCKET) shutdown(delivery, SD_BOTH);
+		}
+		if (accept_thread.joinable()) accept_thread.join();
+	}
+
+	bool kick(const std::string &name)
+	{
+		std::lock_guard<std::mutex> l(m);
+		if (delivery == INVALID_SOCKET) return false;
+		for (auto &kv : online) {
+			if (kv.second.name != name) continue;
+			OStream o;
+			o.i32(kv.first).u32(0).u8(0);
+			std::string f = frame(proto::KICKOUTUSER, o.b);
+			::send(delivery, f.data(), (int)f.size(), 0);
+			return true;
+		}
+		return false;
+	}
+
+	std::vector<std::pair<std::string, std::string>> list_online()
+	{
+		std::lock_guard<std::mutex> l(m);
+		std::vector<std::pair<std::string, std::string>> v;
+		for (auto &kv : online) v.push_back({ kv.second.name, kv.second.ip });
+		return v;
+	}
+
+	bool delivery_connected()
+	{
+		std::lock_guard<std::mutex> l(m);
+		return delivery != INVALID_SOCKET;
+	}
+};
+
+static AuthServer g_auth;
+
+// ===================================================================== services
+
+static bool port_open(int port)
+{
+	SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+	sockaddr_in a = {};
+	a.sin_family = AF_INET;
+	a.sin_port = htons((u_short)port);
+	a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	bool ok = connect(s, (sockaddr *)&a, sizeof(a)) == 0;
+	closesocket(s);
+	return ok;
+}
+
+static bool port_free(int port, const char *bind_addr = "0.0.0.0")
+{
+	SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+	BOOL excl = TRUE;
+	setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&excl, sizeof(excl));
+	sockaddr_in a = {};
+	a.sin_family = AF_INET;
+	a.sin_port = htons((u_short)port);
+	a.sin_addr.s_addr = inet_addr(bind_addr);
+	bool ok = bind(s, (sockaddr *)&a, sizeof(a)) == 0;
+	closesocket(s);
+	return ok;
+}
+
+struct Service
+{
+	std::string name;
+	std::string exe;                        // file in bin/
+	std::vector<std::string> args;
+	std::string workdir;                    // absolute
+	int ready_port = 0;                     // 127.0.0.1 port that means "up"
+	int ready_timeout = 60;                 // seconds
+	std::string quit_file;                  // graceful stop: create it, wait for exit
+	int quit_timeout = 0;
+	int color = C_CYAN;
+	bool optional = false;
+
+	HANDLE proc = NULL;
+	DWORD pid = 0;
+	std::thread reader;
+	bool wanted = false;                    // should be running
+	std::atomic<bool> starting{false};      // start_one() is waiting for it
+	std::vector<time_t> crashes;
+};
+
+class Manager
+{
+public:
+	std::string base, bin, templates, run, gamed;
+	HANDLE job = NULL;
+	std::vector<std::unique_ptr<Service>> services;   // start order
+	std::recursive_mutex m;
+	std::atomic<bool> stopping{false};
+	std::atomic<bool> quit{false};
+	std::thread watchdog;
+
+	Service *find(const std::string &name)
+	{
+		for (auto &s : services) if (lower(s->name) == lower(name)) return s.get();
+		return nullptr;
+	}
+
+	// ---------------------------------------------------------------- setup
+
+	bool setup()
+	{
+		bin = base + "\\bin";
+		templates = base + "\\templates";
+		run = base + "\\run";
+		gamed = g_props.get("gamed-dir");
+		if (gamed.empty()) gamed = "gamed";
+		if (!(gamed.size() > 1 && (gamed[1] == ':' || gamed[0] == '\\' || gamed[0] == '/'))) gamed = base + "\\" + gamed;
+
+		if (!dir_exists(bin) || !dir_exists(templates)) {
+			ERR("pastas bin\\ e templates\\ nao encontradas ao lado do pwserver.exe");
+			ERR("use a pasta gerada pelo build (build-win32\\dist)");
+			return false;
+		}
+
+		job = CreateJobObjectW(NULL, NULL);
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION li = {};
+		li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+		SetInformationJobObject(job, JobObjectExtendedLimitInformation, &li, sizeof(li));
+
+		auto add = [&](const std::string &name, std::vector<std::string> args, int port, int color) -> Service * {
+			std::unique_ptr<Service> s(new Service);
+			s->name = name;
+			s->exe = name + ".exe";
+			s->args = args;
+			s->workdir = run + "\\" + name;
+			s->ready_port = port;
+			s->color = color;
+			services.push_back(std::move(s));
+			return services.back().get();
+		};
+
+		// lay out the working directories (templates are copied only once,
+		// so databases and edited files survive; gamesys.conf is regenerated
+		// from templates + server.properties on every start)
+		for (const char *d : { "logservice", "uniquenamed", "gamedbd", "gdeliveryd", "gfactiond", "glinkd" }) {
+			std::string dst = run + "\\" + d;
+			bool fresh = !dir_exists(dst);
+			copy_tree(templates + "\\" + d, dst, false);
+			if (fresh) INFO("criado run\\%s", d);
+		}
+
+		int zone = g_props.geti("zone-id"), aid = g_props.geti("aid");
+		int link_port = g_props.geti("link-port"), auth_port = g_props.geti("auth-port");
+
+		// ---- logservice
+		{
+			Service *s = add("logservice", { "logservice.conf" }, 11101, C_GRAY);
+			patch(s, "logservice.conf", [&](std::string &c) { (void)c; });
+			make_dirs(s->workdir + "\\logs");   // fd_log & co point into ./logs/
+		}
+		// ---- uniquenamed
+		{
+			Service *s = add("uniquenamed", { "gamesys.conf" }, 29401, C_CYAN);
+			s->quit_file = s->workdir + "\\.quit";
+			s->quit_timeout = 30;
+			patch(s, "gamesys.conf", [&](std::string &c) {
+				std::string t = conf_get(c, "storagewdb", "tables");
+				for (const char *need : { "logicuid", "unamefamily" })
+					if (("," + t + ",").find(std::string(",") + need + ",") == std::string::npos) t += std::string(",") + need;
+				conf_set(c, "storagewdb", "tables", t);
+				db_paths(c, "uniquenamed");
+			});
+		}
+		// ---- gamedbd
+		{
+			Service *s = add("gamedbd", { "gamesys.conf" }, 29400, C_GREEN);
+			s->quit_file = s->workdir + "\\.quit";
+			s->quit_timeout = 30;
+			patch(s, "gamesys.conf", [&](std::string &c) {
+				conf_set(c, "GameDBServer", "zoneid", std::to_string(zone));
+				conf_set(c, "GameDBServer", "aid", std::to_string(aid));
+				conf_set(c, "GameDBServer", "accepted_zone_list", std::to_string(zone));
+				db_paths(c, "gamedbd");
+			});
+		}
+		// ---- gdeliveryd
+		{
+			Service *s = add("gdeliveryd", { "gamesys.conf" }, 29100, C_YELLOW);
+			patch(s, "gamesys.conf", [&](std::string &c) {
+				conf_set(c, "GDeliveryServer", "zoneid", std::to_string(zone));
+				conf_set(c, "GDeliveryServer", "aid", std::to_string(aid));
+				conf_set(c, "GAuthClient", "address", "127.0.0.1");
+				conf_set(c, "GAuthClient", "port", std::to_string(auth_port));
+				if (conf_get(c, "SNSClient", "address") == "SNSCLIENTADDRESS") {
+					conf_set(c, "SNSClient", "address", "127.0.0.1");
+					conf_set(c, "SNSClient", "port", "29900");
+				}
+			});
+		}
+		// ---- gfactiond
+		{
+			Service *s = add("gfactiond", { "gamesys.conf" }, 29500, C_CYAN);
+			patch(s, "gamesys.conf", [&](std::string &c) { (void)c; });
+		}
+		// ---- glinkd
+		{
+			Service *s = add("glinkd", { "gamesys.conf", "1" }, link_port, C_GREEN);
+			patch(s, "gamesys.conf", [&](std::string &c) {
+				conf_set(c, "GLinkServer1", "port", std::to_string(link_port));
+				conf_set(c, "GLinkServer1", "address", g_props.get("link-bind-address"));
+				conf_set(c, "GLinkServer1", "max_users", g_props.get("max-players"));
+			});
+		}
+		// ---- gs
+		std::string start_gs = lower(g_props.get("start-gs"));
+		bool have_world = file_exists(gamed + "\\config\\elements.data") || file_exists(gamed + "\\config\\npcgen.data");
+		if (start_gs == "true" || (start_gs != "false" && have_world)) {
+			if (!dir_exists(gamed)) make_dirs(gamed);
+			copy_tree(templates + "\\gamed", gamed, false);   // gs.conf & co only when missing
+			for (const std::string &inst : split(g_props.get("gs-instances"), ',')) {
+				std::string i = trim(inst);
+				if (i.empty()) continue;
+				std::unique_ptr<Service> s(new Service);
+				s->name = i == "gs01" ? "gs" : "gs-" + i;
+				s->exe = "gs.exe";
+				s->args = { i, "gs.conf", "gmserver.conf", "gsalias.conf" };
+				s->workdir = gamed;
+				s->ready_port = 0;
+				s->color = C_WHITE;
+				services.push_back(std::move(s));
+			}
+			if (!have_world) WARN("start-gs=true mas %s\\config\\ nao tem os dados do mundo; o gs deve falhar", gamed.c_str());
+		} else if (start_gs != "false") {
+			WARN("dados do mundo nao encontrados em %s\\config\\ - o gs (servidor de mapas) nao sera iniciado", gamed.c_str());
+			WARN("coloque a pasta gamed do servidor (config\\, world\\, mapas, gs.conf...) em %s", gamed.c_str());
+		}
+		return true;
+	}
+
+	// /tmp lock files -> inside the working dir; quicker checkpoints so a
+	// graceful stop does not take a minute
+	void db_paths(std::string &c, const std::string &name)
+	{
+		(void)name;
+		for (const char *sec : { "storage", "storagewdb" }) {
+			if (conf_get(c, sec, "homedir").empty()) continue;
+			conf_set(c, sec, "backup_lockfile", "./.backup");
+			conf_set(c, sec, "quit_lockfile", "./.quit");
+			conf_set(c, sec, "checkpoint_interval", "10");
+		}
+	}
+
+	// template conf + edits -> working dir (regenerated each start)
+	void patch(Service *s, const std::string &file, std::function<void(std::string &)> edit)
+	{
+		std::string c;
+		if (!read_file(templates + "\\" + s->name + "\\" + file, c)) {
+			ERR("template %s\\%s nao encontrado", s->name.c_str(), file.c_str());
+			return;
+		}
+		edit(c);
+		write_file(s->workdir + "\\" + file, c);
+	}
+
+	// ---------------------------------------------------------------- processes
+
+	static std::string quote(const std::string &a)
+	{
+		if (!a.empty() && a.find_first_of(" \t\"") == std::string::npos) return a;
+		std::string r = "\"";
+		for (char c : a) { if (c == '"') r += '\\'; r += c; }
+		return r + "\"";
+	}
+
+	void reader_loop(Service *s, HANDLE rd)
+	{
+		std::string buf;
+		char tmp[4096];
+		DWORD n;
+		while (ReadFile(rd, tmp, sizeof(tmp), &n, NULL) && n > 0) {
+			buf.append(tmp, n);
+			size_t nl;
+			while ((nl = buf.find('\n')) != std::string::npos) {
+				std::string line = buf.substr(0, nl);
+				buf.erase(0, nl + 1);
+				while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+				if (line.empty()) continue;
+				std::string l = lower(line);
+				int col = s->color;
+				if (l.compare(0, 3, "err") == 0 || l.find("error") != std::string::npos || l.find("fail") != std::string::npos) col = C_RED;
+				else if (l.compare(0, 4, "warn") == 0) col = C_YELLOW;
+				g_log.line(s->name, line, col);
+			}
+		}
+		if (!buf.empty()) g_log.line(s->name, buf, s->color);
+		CloseHandle(rd);
+	}
+
+	bool spawn(Service *s)
+	{
+		std::string exe = bin + "\\" + s->exe;
+		if (!file_exists(exe)) { ERR("%s nao encontrado", exe.c_str()); return false; }
+		std::string cmd = quote(exe);
+		for (auto &a : s->args) cmd += " " + quote(a);
+
+		SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
+		HANDLE rd, wr;
+		if (!CreatePipe(&rd, &wr, &sa, 0)) return false;
+		SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+		HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
+
+		STARTUPINFOW si = {};
+		si.cb = sizeof(si);
+		si.dwFlags = STARTF_USESTDHANDLES;
+		si.hStdInput = nul;
+		si.hStdOutput = wr;
+		si.hStdError = wr;
+		PROCESS_INFORMATION pi = {};
+		std::wstring wcmd = widen(cmd);
+		std::wstring wdir = widen(s->workdir);
+		BOOL ok = CreateProcessW(NULL, &wcmd[0], NULL, NULL, TRUE, CREATE_SUSPENDED | CREATE_NO_WINDOW,
+		                         NULL, wdir.c_str(), &si, &pi);
+		CloseHandle(wr);
+		CloseHandle(nul);
+		if (!ok) {
+			CloseHandle(rd);
+			ERR("falha ao iniciar %s (erro %lu)", s->name.c_str(), GetLastError());
+			return false;
+		}
+		AssignProcessToJobObject(job, pi.hProcess);
+		ResumeThread(pi.hThread);
+		CloseHandle(pi.hThread);
+		if (s->reader.joinable()) s->reader.join();
+		s->proc = pi.hProcess;
+		s->pid = pi.dwProcessId;
+		s->reader = std::thread(&Manager::reader_loop, this, s, rd);
+		return true;
+	}
+
+	bool alive(Service *s)
+	{
+		return s->proc && WaitForSingleObject(s->proc, 0) == WAIT_TIMEOUT;
+	}
+
+	bool start_one(Service *s)
+	{
+		struct Flag { std::atomic<bool> &f; Flag(std::atomic<bool> &x) : f(x) { f = true; } ~Flag() { f = false; } } flag(s->starting);
+		{
+			std::lock_guard<std::recursive_mutex> l(m);
+			if (quit) return false;
+			if (alive(s)) return true;
+			if (!s->quit_file.empty()) DeleteFileW(widen(s->quit_file).c_str());
+			if (s->ready_port && port_open(s->ready_port)) {
+				ERR("a porta %d ja esta em uso - outro servidor rodando? (%s nao iniciado)", s->ready_port, s->name.c_str());
+				return false;
+			}
+			INFO("iniciando %s...", s->name.c_str());
+			if (!spawn(s)) return false;
+			s->wanted = true;
+		}
+		if (!s->ready_port) {
+			Sleep(1500);
+			if (!alive(s)) { ERR("%s terminou logo ao iniciar", s->name.c_str()); return false; }
+			return true;
+		}
+		for (int i = 0; i < s->ready_timeout * 10; ++i) {
+			if (port_open(s->ready_port)) {
+				INFO("%s pronto (porta %d)", s->name.c_str(), s->ready_port);
+				return true;
+			}
+			if (!alive(s)) {
+				DWORD code = 0;
+				GetExitCodeProcess(s->proc, &code);
+				ERR("%s terminou ao iniciar (codigo %lu) - veja as mensagens acima", s->name.c_str(), code);
+				s->wanted = false;
+				return false;
+			}
+			if (quit) return false;
+			Sleep(100);
+		}
+		ERR("%s nao abriu a porta %d em %d s", s->name.c_str(), s->ready_port, s->ready_timeout);
+		return false;
+	}
+
+	void stop_one(Service *s)
+	{
+		std::lock_guard<std::recursive_mutex> l(m);
+		s->wanted = false;
+		if (!alive(s)) { cleanup(s); return; }
+		INFO("parando %s...", s->name.c_str());
+		bool done = false;
+		if (!s->quit_file.empty()) {
+			// the storage thread quits right after its next checkpoint
+			HANDLE h = CreateFileW(widen(s->quit_file).c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+			if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+			done = WaitForSingleObject(s->proc, s->quit_timeout * 1000) == WAIT_OBJECT_0;
+			if (!done) WARN("%s nao salvou a tempo, encerrando a forca", s->name.c_str());
+		}
+		if (!done) {
+			TerminateProcess(s->proc, 0);
+			WaitForSingleObject(s->proc, 5000);
+		}
+		cleanup(s);
+	}
+
+	void cleanup(Service *s)
+	{
+		if (s->proc) { CloseHandle(s->proc); s->proc = NULL; }
+		s->pid = 0;
+		if (s->reader.joinable()) s->reader.join();
+		if (!s->quit_file.empty()) DeleteFileW(widen(s->quit_file).c_str());
+	}
+
+	bool start_all()
+	{
+		stopping = false;
+		for (auto &s : services) {
+			if (quit) return false;
+			if (!start_one(s.get())) {
+				if (s->optional) continue;
+				ERR("inicializacao interrompida em %s", s->name.c_str());
+				return false;
+			}
+		}
+		INFO("servidor iniciado - jogadores conectam na porta %d", g_props.geti("link-port"));
+		return true;
+	}
+
+	void stop_all()
+	{
+		stopping = true;
+		for (auto it = services.rbegin(); it != services.rend(); ++it) stop_one(it->get());
+	}
+
+	void watch()
+	{
+		while (!quit) {
+			Sleep(1000);
+			if (stopping) continue;
+			std::lock_guard<std::recursive_mutex> l(m);
+			for (auto &sp : services) {
+				Service *s = sp.get();
+				if (!s->wanted || s->starting || alive(s) || !s->proc) continue;
+				DWORD code = 0;
+				GetExitCodeProcess(s->proc, &code);
+				cleanup(s);
+				ERR("%s parou inesperadamente (codigo 0x%lx)", s->name.c_str(), code);
+				time_t now = time(NULL);
+				s->crashes.push_back(now);
+				while (!s->crashes.empty() && now - s->crashes.front() > 300) s->crashes.erase(s->crashes.begin());
+				if (!g_props.getb("auto-restart")) { s->wanted = false; continue; }
+				if (s->crashes.size() > 3) {
+					ERR("%s caiu %d vezes em 5 minutos - reinicio automatico desativado (use: restart %s)",
+					    s->name.c_str(), (int)s->crashes.size(), s->name.c_str());
+					s->wanted = false;
+					continue;
+				}
+				WARN("reiniciando %s...", s->name.c_str());
+				start_one(s);
+			}
+		}
+	}
+
+	void status()
+	{
+		std::lock_guard<std::recursive_mutex> l(m);
+		for (auto &s : services) {
+			bool a = alive(s.get());
+			logf("status", a ? C_GREEN : C_RED, "%-12s %-8s pid %-6lu %s", s->name.c_str(), a ? "rodando" : "parado",
+			     a ? s->pid : 0, s->ready_port ? ("porta " + std::to_string(s->ready_port)).c_str() : "");
+		}
+		logf("status", g_auth.delivery_connected() ? C_GREEN : C_RED, "%-12s %-8s", "auth", g_auth.delivery_connected() ? "conectado" : "aguardando");
+	}
+};
+
+static Manager g_mgr;
+
+// one shutdown, whoever asks first (Ctrl+C thread or main); others wait for it
+static std::once_flag g_shutdown_once;
+static void shutdown_all()
+{
+	std::call_once(g_shutdown_once, [] {
+		g_mgr.quit = true;
+		WARN("desligando (aguarde o salvamento dos bancos)...");
+		g_mgr.stop_all();
+		g_auth.stop();
+		INFO("servidor desligado");
+	});
+}
+
+// ===================================================================== console
+
+static BOOL WINAPI on_ctrl(DWORD type)
+{
+	if (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT || type == CTRL_CLOSE_EVENT || type == CTRL_SHUTDOWN_EVENT) {
+		shutdown_all();
+		ExitProcess(0);
+		return TRUE;
+	}
+	return FALSE;
+}
+
+static void help()
+{
+	const char *lines[] = {
+		"Comandos:",
+		"  status                         estado de cada servico",
+		"  list                           jogadores online",
+		"  account create <conta> <senha> criar conta",
+		"  account passwd <conta> <senha> trocar senha",
+		"  account delete <conta>         apagar conta",
+		"  accounts                       listar contas",
+		"  op <conta> / deop <conta>      dar / tirar GM",
+		"  kick <conta>                   derrubar jogador",
+		"  restart <servico>              reiniciar um servico (ex: restart gs)",
+		"  start / stop                   iniciar / parar todos os servicos",
+		"  exit                           parar tudo e sair",
+	};
+	for (const char *l : lines) logf("help", C_WHITE, "%s", l);
+}
+
+static void command(const std::string &line)
+{
+	std::vector<std::string> a = split_ws(line);
+	if (a.empty()) return;
+	std::string c = lower(a[0]);
+	std::string err;
+	if (c == "help" || c == "?") help();
+	else if (c == "status") g_mgr.status();
+	else if (c == "list") {
+		auto v = g_auth.list_online();
+		INFO("%d jogador(es) online", (int)v.size());
+		for (auto &p : v) INFO("  %s (%s)", p.first.c_str(), p.second.c_str());
+	}
+	else if (c == "accounts") {
+		auto v = g_accounts.all();
+		INFO("%d conta(s)", (int)v.size());
+		for (auto &acc : v) INFO("  %-20s userid %-6d%s", acc.name.c_str(), acc.userid, acc.gm ? " [GM]" : "");
+	}
+	else if (c == "account" && a.size() >= 2) {
+		std::string sub = lower(a[1]);
+		if (sub == "create" && a.size() == 4) {
+			if (g_accounts.create(a[2], a[3], g_props.getb("gm-on-create"), err)) {
+				Account acc;
+				g_accounts.find(a[2], acc);
+				INFO("conta '%s' criada (userid %d)", a[2].c_str(), acc.userid);
+			} else ERR("%s", err.c_str());
+		} else if (sub == "passwd" && a.size() == 4) {
+			if (g_accounts.set_password(a[2], a[3], err)) INFO("senha de '%s' alterada", a[2].c_str());
+			else ERR("%s", err.c_str());
+		} else if (sub == "delete" && a.size() == 3) {
+			if (g_accounts.remove(a[2], err)) INFO("conta '%s' apagada (personagens continuam no banco)", a[2].c_str());
+			else ERR("%s", err.c_str());
+		} else ERR("uso: account create|passwd <conta> <senha>  /  account delete <conta>");
+	}
+	else if ((c == "op" || c == "deop") && a.size() == 2) {
+		if (g_accounts.set_gm(a[1], c == "op", err))
+			INFO("'%s' %s GM (vale no proximo login)", a[1].c_str(), c == "op" ? "agora e" : "nao e mais");
+		else ERR("%s", err.c_str());
+	}
+	else if (c == "kick" && a.size() == 2) {
+		if (g_auth.kick(a[1])) INFO("'%s' derrubado", a[1].c_str());
+		else ERR("'%s' nao esta online", a[1].c_str());
+	}
+	else if (c == "restart" && a.size() == 2) {
+		Service *s = g_mgr.find(a[1]);
+		if (!s) { ERR("servico desconhecido: %s", a[1].c_str()); return; }
+		g_mgr.stop_one(s);
+		g_mgr.start_one(s);
+	}
+	else if (c == "start") g_mgr.start_all();
+	else if (c == "stop") g_mgr.stop_all();
+	else if (c == "exit" || c == "quit" || c == "end") {
+		g_mgr.quit = true;
+	}
+	else ERR("comando desconhecido: %s (digite help)", a[0].c_str());
+}
+
+int main()
+{
+	SetConsoleOutputCP(CP_UTF8);
+	SetConsoleCP(CP_UTF8);
+	WSADATA wsa;
+	WSAStartup(MAKEWORD(2, 2), &wsa);
+
+	g_mgr.base = exe_dir();
+	SetCurrentDirectoryW(widen(g_mgr.base).c_str());
+	g_log.open(g_mgr.base + "\\logs");
+
+	bool existed = g_props.load(g_mgr.base + "\\server.properties");
+	g_log.debug = g_props.getb("debug");
+	SetConsoleTitleW(widen("pwserver - " + g_props.get("server-name")).c_str());
+	INFO("pwserver %s - %s", PWSERVER_VERSION, g_props.get("server-name").c_str());
+	if (!existed) INFO("server.properties criado com os valores padrao");
+
+	g_accounts.load(g_mgr.base + "\\accounts.txt");
+	if (g_accounts.all().empty())
+		WARN("nenhuma conta cadastrada - crie uma com: account create <conta> <senha>");
+
+	if (!g_mgr.setup()) {
+		ERR("configuracao falhou; pressione Enter para sair");
+		std::string dummy;
+		std::getline(std::cin, dummy);
+		return 1;
+	}
+	SetConsoleCtrlHandler(on_ctrl, TRUE);
+
+	if (!port_free(g_props.geti("link-port"), g_props.get("link-bind-address").c_str()))
+		WARN("a porta %d ja esta em uso - outro servidor esta rodando?", g_props.geti("link-port"));
+
+	if (!g_auth.start(g_props.geti("auth-port"))) return 1;
+	g_mgr.watchdog = std::thread(&Manager::watch, &g_mgr);
+
+	std::thread starter([] { g_mgr.start_all(); });
+	starter.detach();
+	INFO("digite help para ver os comandos");
+
+	std::string line;
+	while (!g_mgr.quit && std::getline(std::cin, line)) {
+		if (g_mgr.quit) break;
+		command(trim(line));
+	}
+	shutdown_all();
+	if (g_mgr.watchdog.joinable()) g_mgr.watchdog.join();
+	return 0;
+}
