@@ -333,7 +333,7 @@ static const PropDef PROP_DEFS[] = {
 	{ "auth-port",         "29200",          "Porta interna do auth embutido (gdeliveryd conecta aqui)" },
 	{ "auto-restart",      "true",           "Reiniciar automaticamente um servico que cair" },
 	{ "start-gs",          "auto",           "auto = inicia o gs se houver dados do mundo; true / false" },
-	{ "gs-instances",      "gs01",           "Instancias de mapa do gs (separadas por virgula), ex: gs01,is61" },
+	{ "gs-instances",      "gs01,is61",      "Instancias de mapa do gs (separadas por virgula); is61 = mapa inicial dos personagens novos" },
 	{ "gamed-dir",         "gamed",          "Pasta com os dados do servidor de jogo (config/, world/, gs.conf ...)" },
 	{ "gm-on-create",      "false",          "Contas novas ja nascem GM" },
 	{ "debug",             "false",          "Mostrar mensagens de depuracao do auth" },
@@ -1197,9 +1197,15 @@ public:
 			if (!dir_exists(gamed)) make_dirs(gamed);
 			copy_tree(templates + "\\gamed", gamed, false);   // gs.conf & co only when missing
 			patch_gamed(zone);
+			std::string gsconf;
+			read_file(gamed + "\\gs.conf", gsconf);
 			for (const std::string &inst : split(g_props.get("gs-instances"), ',')) {
 				std::string i = trim(inst);
 				if (i.empty()) continue;
+				if (!gsconf.empty() && conf_get(gsconf, "World_" + i, "tag").empty() && conf_get(gsconf, "Instance_" + i, "tag").empty()) {
+					WARN("instancia %s nao existe no gs.conf - ignorada", i.c_str());
+					continue;
+				}
 				std::unique_ptr<Service> s(new Service);
 				s->name = i == "gs01" ? "gs" : "gs-" + i;
 				s->exe = "gs.exe";
