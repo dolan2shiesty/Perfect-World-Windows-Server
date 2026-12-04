@@ -272,12 +272,14 @@ public:
 		is_console = GetConsoleMode(console, &mode) != 0;
 	}
 
-	void line(const std::string &source, const std::string &text, int color)
+	// to_console=false: only logs/latest.log (used for chatty startup output)
+	void line(const std::string &source, const std::string &text, int color, bool to_console = true)
 	{
 		std::lock_guard<std::mutex> l(m);
 		std::string ts = now_str();
 		std::string msg = to_utf8_display(text);
-		if (is_console) {
+		if (!to_console) {
+		} else if (is_console) {
 			SetConsoleTextAttribute(console, C_GRAY);
 			std::string head = "[" + ts + "] ";
 			fwrite(head.data(), 1, head.size(), stdout);
@@ -455,6 +457,32 @@ static std::string conf_get(const std::string &text, const std::string &section,
 		if (eq != std::string::npos && trim(l.substr(0, eq)) == key) return trim(l.substr(eq + 1));
 	}
 	return std::string();
+}
+
+static std::vector<std::string> conf_sections(const std::string &text)
+{
+	std::vector<std::string> out;
+	for (const std::string &raw : split(text, '\n')) {
+		std::string l = trim(raw);
+		if (l.empty() || l[0] != '[') continue;
+		size_t e = l.find(']');
+		out.push_back(e == std::string::npos ? l.substr(1) : l.substr(1, e - 1));
+	}
+	return out;
+}
+
+// Linux configs let clients "connect" to 0.0.0.0 (= this machine); Winsock
+// refuses that, so every *Client section aimed at 0.0.0.0 gets 127.0.0.1
+static void conf_fix_client_addresses(std::string &c)
+{
+	for (const std::string &s : conf_sections(c))
+		if (s.find("Client") != std::string::npos && conf_get(c, s, "address") == "0.0.0.0")
+			conf_set(c, s, "address", "127.0.0.1");
+}
+
+static bool is_number(const std::string &s)
+{
+	return !s.empty() && s.find_first_not_of("0123456789") == std::string::npos;
 }
 
 // ===================================================================== accounts
@@ -1138,6 +1166,8 @@ public:
 			patch(s, "gamesys.conf", [&](std::string &c) {
 				conf_set(c, "GDeliveryServer", "zoneid", std::to_string(zone));
 				conf_set(c, "GDeliveryServer", "aid", std::to_string(aid));
+				if (!is_number(conf_get(c, "GDeliveryServer", "district_id")))   // "districtzone" placeholder
+					conf_set(c, "GDeliveryServer", "district_id", std::to_string(aid));
 				conf_set(c, "GAuthClient", "address", "127.0.0.1");
 				conf_set(c, "GAuthClient", "port", std::to_string(auth_port));
 				if (conf_get(c, "SNSClient", "address") == "SNSCLIENTADDRESS") {
@@ -1166,6 +1196,7 @@ public:
 		if (start_gs == "true" || (start_gs != "false" && have_world)) {
 			if (!dir_exists(gamed)) make_dirs(gamed);
 			copy_tree(templates + "\\gamed", gamed, false);   // gs.conf & co only when missing
+			patch_gamed(zone);
 			for (const std::string &inst : split(g_props.get("gs-instances"), ',')) {
 				std::string i = trim(inst);
 				if (i.empty()) continue;
@@ -1186,20 +1217,70 @@ public:
 		return true;
 	}
 
+	// gs.conf / gsalias.conf from a Linux server point at /PWServer/gamed/config
+	// and carry the DS_ZONE_LIST placeholder: fix them in place (the original
+	// is kept once as *.linux)
+	void patch_gamed(int zone)
+	{
+		std::string root = gamed + "\\config";
+		for (char &c : root) if (c == '\\') c = '/';
+		auto fix = [&](const std::string &file, std::function<void(std::string &)> edit) {
+			std::string path = gamed + "\\" + file, c;
+			if (!read_file(path, c)) return;
+			std::string before = c;
+			edit(c);
+			if (c == before) return;
+			if (!file_exists(path + ".linux")) write_file(path + ".linux", before);
+			write_file(path, c);
+			INFO("ajustado gamed\\%s para o Windows", file.c_str());
+		};
+		fix("gs.conf", [&](std::string &c) {
+			conf_set(c, "Template", "Root", root);
+			std::string z = conf_get(c, "General", "accepted_zone_list");
+			if (z.empty() || z == "DS_ZONE_LIST") conf_set(c, "General", "accepted_zone_list", std::to_string(zone));
+		});
+		fix("gsalias.conf", [&](std::string &c) {
+			if (!conf_get(c, "Template", "Root").empty()) conf_set(c, "Template", "Root", root + "/");
+		});
+	}
+
+	// Absolute Linux storage paths (/PWStorage/gamedbd ...) -> relative to the
+	// working dir, keeping their layout: datadir/logdir are resolved by the
+	// storage code against homedir when relative (share/storage/storagewdb.h).
 	// /tmp lock files -> inside the working dir; quicker checkpoints so a
 	// graceful stop does not take a minute
 	void db_paths(std::string &c, const std::string &name)
 	{
 		(void)name;
+		std::string first_home_abs;
 		for (const char *sec : { "storage", "storagewdb" }) {
-			if (conf_get(c, sec, "homedir").empty()) continue;
+			std::string home = conf_get(c, sec, "homedir");
+			if (home.empty()) continue;
+			if (home[0] == '/') {
+				while (home.size() > 1 && home.back() == '/') home.pop_back();
+				bool shared = first_home_abs.empty() || first_home_abs == home;
+				if (first_home_abs.empty()) first_home_abs = home;
+				conf_set(c, sec, "homedir", shared ? "./dbhome" : "./dbhome" + std::string(sec + 7));
+				std::string parent = home.substr(0, home.rfind('/'));
+				for (const char *k : { "datadir", "logdir" }) {
+					std::string v = conf_get(c, sec, k);
+					if (v.empty() || v[0] != '/') continue;
+					if (v.compare(0, home.size() + 1, home + "/") == 0) v = v.substr(home.size() + 1);
+					else if (!parent.empty() && v.compare(0, parent.size() + 1, parent + "/") == 0) v = "../" + v.substr(parent.size() + 1);
+					else v = v.substr(v.rfind('/') + 1);
+					conf_set(c, sec, k, v);
+				}
+			}
+			std::string b = conf_get(c, sec, "backupdir");
+			if (!b.empty() && b[0] == '/') conf_set(c, sec, "backupdir", "./backup");
 			conf_set(c, sec, "backup_lockfile", "./.backup");
 			conf_set(c, sec, "quit_lockfile", "./.quit");
 			conf_set(c, sec, "checkpoint_interval", "10");
 		}
 	}
 
-	// template conf + edits -> working dir (regenerated each start)
+	// template conf + edits -> working dir (regenerated each start); generic
+	// Linux->Windows fixes first, then the service's own edits
 	void patch(Service *s, const std::string &file, std::function<void(std::string &)> edit)
 	{
 		std::string c;
@@ -1207,6 +1288,10 @@ public:
 			ERR("template %s\\%s nao encontrado", s->name.c_str(), file.c_str());
 			return;
 		}
+		conf_fix_client_addresses(c);
+		for (const std::string &sec : conf_sections(c))
+			if (conf_get(c, sec, "accepted_zone_list") == "DS_ZONE_LIST")
+				conf_set(c, sec, "accepted_zone_list", std::to_string(g_props.geti("zone-id")));
 		edit(c);
 		write_file(s->workdir + "\\" + file, c);
 	}
@@ -1219,6 +1304,19 @@ public:
 		std::string r = "\"";
 		for (char c : a) { if (c == '"') r += '\\'; r += c; }
 		return r + "\"";
+	}
+
+	// lines the gs prints by the thousand while loading; kept in latest.log only
+	static bool noisy(const std::string &line)
+	{
+		static const char *const pat[] = {
+			"substance name ", "Loading Good ID:", " register a operater",
+			"OnAbortSession",
+			"\xce\xaa\xca\xb1\xd0\xa7\xce\xef\xc6\xb7",   // GBK "timed item" list
+			"\xc1\xac\xbd\xd3\xd4\xb6\xb3\xcc\xd3\xce\xcf\xb7",   // GBK "connect remote game server" list
+		};
+		for (const char *p : pat) if (line.find(p) != std::string::npos) return true;
+		return false;
 	}
 
 	void reader_loop(Service *s, HANDLE rd)
@@ -1238,7 +1336,7 @@ public:
 				int col = s->color;
 				if (l.compare(0, 3, "err") == 0 || l.find("error") != std::string::npos || l.find("fail") != std::string::npos) col = C_RED;
 				else if (l.compare(0, 4, "warn") == 0) col = C_YELLOW;
-				g_log.line(s->name, line, col);
+				g_log.line(s->name, line, col, g_log.debug || !noisy(line));
 			}
 		}
 		if (!buf.empty()) g_log.line(s->name, buf, s->color);

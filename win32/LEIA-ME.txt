@@ -29,7 +29,10 @@ do código-fonte: a pasta "gamed" de um servidor com a MESMA versão do client
 a01, a02..., gs.conf etc.).
 
 Coloque essa pasta ao lado do pwserver.exe com o nome  gamed
-(ou ajuste gamed-dir no server.properties). Sem ela, todos os outros
+(ou ajuste gamed-dir no server.properties). A pasta gamed de um servidor
+Linux funciona sem mudanças: o pwserver corrige sozinho os caminhos
+(/PWServer/gamed/config) no gs.conf e no gsalias.conf e guarda os
+originais como gs.conf.linux / gsalias.conf.linux. Sem ela, todos os outros
 serviços sobem normalmente (login, banco, facções), mas o gs não inicia e
 não é possível entrar em um mapa.
 

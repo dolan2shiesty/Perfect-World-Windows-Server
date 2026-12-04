@@ -335,7 +335,12 @@ MsgIOManager::InitClient(const sockaddr_in &my_addr, const char * servername,con
 			return false;
 		}
 
+#ifdef _WIN32
+		// no AF_UNIX sockets on Windows: always talk to the other gs over TCP
+		if(true)
+#else
 		if(in_addr.sin_addr.s_addr != my_addr.sin_addr.s_addr)
+#endif
 		{
 			printf("连接远程游戏服务器:'%s'，使用TCP方式:%x\n",token,in_addr.sin_addr.s_addr);
 			ONET::ActiveIO::Open(MsgDispatcher("MsgTCPSession",this,&in_addr,sizeof(in_addr)),
@@ -384,6 +389,7 @@ MsgIOManager::Init(const char * name,const rect & local_region,rect & inner_regi
 		return false;
 	}
 	
+#ifndef _WIN32
 	str = "MsgReceiverUNIX_";
 	str += name;
 	if(ONET::PassiveIO::Open(MsgReceiver(str.c_str(),this)) == NULL)
@@ -391,6 +397,7 @@ MsgIOManager::Init(const char * name,const rect & local_region,rect & inner_regi
 		printf("Create UNIX MsgReceiver failed\n");
 		return false;
 	}
+#endif
 
 	Conf::section_type section = "General";
 	std::string servers = conf->find(section,"world_servers").c_str();

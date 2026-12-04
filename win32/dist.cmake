@@ -36,5 +36,16 @@ tpl(gfactiond   ${C}/gfaction/gamesys.conf ${C}/gfaction/filters)
 tpl(glinkd      ${C}/glinkd/gamesys.conf)
 tpl(gamed       ${SRC}/cgame/gs/gs.conf ${SRC}/cgame/gs/gmserver.conf ${SRC}/cgame/gs/gsalias.conf
                 ${SRC}/cgame/gs/ptemplate.conf ${SRC}/cgame/gs/rare_item.conf)
+# win32/templates/<daemon>/: the configs of the live Eternal server (newer than
+# the ones in cnet/: SHADOW/FAIRY classes, home/foundryformulas tables ...),
+# laid over the defaults above
+file(GLOB overlay LIST_DIRECTORIES true ${SRC}/win32/templates/*)
+foreach(d ${overlay})
+	if(IS_DIRECTORY ${d})
+		get_filename_component(n ${d} NAME)
+		file(GLOB files ${d}/*)
+		file(COPY ${files} DESTINATION ${OUT}/templates/${n})
+	endif()
+endforeach()
 file(COPY ${SRC}/win32/LEIA-ME.txt DESTINATION ${OUT})
 message(STATUS "dist: ${OUT}")
