@@ -740,7 +740,10 @@ class AuthServer
 
 	std::mutex m;
 	SOCKET delivery = INVALID_SOCKET;
-	struct Online { std::string name; std::string ip; time_t since; };
+	struct Online {
+		std::string name; std::string ip; time_t since;
+		int roleid = 0; std::string role; int line = 0;   // character in the world (from world2.formatlog)
+	};
 	std::map<int, Online> online;                // userid -> session
 	std::map<std::string, std::string> hwids;    // account -> last hwid
 	std::map<uint32_t, int> unknown_seen;
@@ -839,7 +842,11 @@ class AuthServer
 		if (known) {
 			{
 				std::lock_guard<std::mutex> l(m);
-				online[userid] = Online{ a.name, ip_str(loginip), time(NULL) };
+				Online o;
+				o.name = a.name;
+				o.ip = ip_str(loginip);
+				o.since = time(NULL);
+				online[userid] = o;
 			}
 			logf("auth", C_MAGENTA, "%s entrou (userid %d, %s)%s", a.name.c_str(), userid, ip_str(loginip).c_str(), a.gm ? " [GM]" : "");
 		}
@@ -999,12 +1006,111 @@ public:
 		return false;
 	}
 
-	std::vector<std::pair<std::string, std::string>> list_online()
+	struct OnlineInfo { int userid; std::string account, ip, role; int roleid, line; time_t since; };
+	std::vector<OnlineInfo> list_online()
 	{
 		std::lock_guard<std::mutex> l(m);
-		std::vector<std::pair<std::string, std::string>> v;
-		for (auto &kv : online) v.push_back({ kv.second.name, kv.second.ip });
+		std::vector<OnlineInfo> v;
+		for (auto &kv : online)
+			v.push_back({ kv.first, kv.second.name, kv.second.ip, kv.second.role, kv.second.roleid, kv.second.line, kv.second.since });
 		return v;
+	}
+
+	// ---- events from world2.formatlog (glinkd): which character each account plays
+
+	void role_login(int userid, int roleid, int line)
+	{
+		std::string account;
+		{
+			std::lock_guard<std::mutex> l(m);
+			auto it = online.find(userid);
+			if (it == online.end()) return;
+			it->second.roleid = roleid;
+			it->second.line = line;
+			it->second.role.clear();
+			account = it->second.name;
+		}
+		// the name lives in gamedbd; ask it off the log thread
+		std::thread([this, userid, roleid, account] {
+			std::string name = query_role_name(roleid);
+			{
+				std::lock_guard<std::mutex> l(m);
+				auto it = online.find(userid);
+				if (it != online.end() && it->second.roleid == roleid) it->second.role = name;
+			}
+			logf("auth", C_MAGENTA, "%s entrou no mundo com %s (roleid %d)", account.c_str(),
+			     name.empty() ? "?" : name.c_str(), roleid);
+		}).detach();
+	}
+
+	void role_logout(int userid, int roleid)
+	{
+		std::lock_guard<std::mutex> l(m);
+		auto it = online.find(userid);
+		if (it != online.end() && it->second.roleid == roleid) {
+			it->second.roleid = 0;
+			it->second.role.clear();
+			it->second.line = 0;
+		}
+	}
+
+	// glinkd closed the account's connection: gdeliveryd does not always send
+	// UserLogout to the auth (locked_logout), so this is the reliable signal
+	void account_logout(int userid)
+	{
+		std::string name;
+		{
+			std::lock_guard<std::mutex> l(m);
+			auto it = online.find(userid);
+			if (it != online.end()) { name = it->second.name; online.erase(it); }
+		}
+		if (!name.empty()) logf("auth", C_MAGENTA, "%s saiu", name.c_str());
+	}
+
+	// RPC GetRoleBase (3013) to gamedbd, like gdeliveryd does; returns the
+	// character name in UTF-8, or "" on failure
+	static std::string query_role_name(int roleid)
+	{
+		SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+		if (s == INVALID_SOCKET) return std::string();
+		DWORD tmo = 3000;
+		setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tmo, sizeof(tmo));
+		sockaddr_in a = {};
+		a.sin_family = AF_INET;
+		a.sin_port = htons(29400);
+		a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+		std::string name;
+		if (connect(s, (sockaddr *)&a, sizeof(a)) == 0) {
+			OStream arg;
+			arg.u32(0x80000001u).u32((uint32_t)roleid);
+			std::string req = frame(3013, arg.b), buf;
+			::send(s, req.data(), (int)req.size(), 0);
+			char tmp[8192];
+			uint32_t type;
+			std::string payload;
+			bool bad = false;
+			for (;;) {
+				int n = recv(s, tmp, sizeof(tmp), 0);
+				if (n <= 0) break;
+				buf.append(tmp, (size_t)n);
+				if (take_frame(buf, type, payload, bad)) {
+					IStream is(payload);
+					is.u32();                        // xid
+					int retcode = is.i32();
+					is.u8();                         // version
+					is.u32();                        // id
+					std::string raw = is.octets();   // UTF-16LE
+					if (is.ok && retcode == 0 && raw.size() % 2 == 0) {
+						std::wstring w((const wchar_t *)raw.data(), raw.size() / 2);
+						name = narrow(w);
+					}
+					break;
+				}
+				if (bad) break;
+			}
+		}
+		closesocket(s);
+		return name;
 	}
 
 	bool delivery_connected()
@@ -1075,17 +1181,155 @@ public:
 	std::atomic<bool> stopping{false};
 	std::atomic<bool> quit{false};
 	std::thread watchdog;
+	std::thread follower;        // world2.formatlog
+
+	std::string gsconf;          // gamed\gs.conf (instance list)
+	bool gs_enabled = false;
 
 	Service *find(const std::string &name)
 	{
-		for (auto &s : services) if (lower(s->name) == lower(name)) return s.get();
+		std::lock_guard<std::recursive_mutex> l(m);
+		for (size_t i = 0; i < services.size(); ++i)
+			if (lower(services[i]->name) == lower(name)) return services[i].get();
 		return nullptr;
+	}
+
+	// ---------------------------------------------------------------- maps (gs instances)
+
+	struct MapInfo { std::string inst; int tag, index; std::string path; bool data; };
+
+	bool instance_exists(const std::string &inst)
+	{
+		return !conf_get(gsconf, "World_" + inst, "tag").empty() || !conf_get(gsconf, "Instance_" + inst, "tag").empty();
+	}
+
+	std::vector<MapInfo> maps()
+	{
+		std::vector<MapInfo> v;
+		for (const std::string &sec : conf_sections(gsconf)) {
+			std::string inst;
+			if (sec.compare(0, 6, "World_") == 0) inst = sec.substr(6);
+			else if (sec.compare(0, 9, "Instance_") == 0) inst = sec.substr(9);
+			else continue;
+			std::string tag = conf_get(gsconf, sec, "tag");
+			if (tag.empty()) continue;
+			MapInfo mi;
+			mi.inst = inst;
+			mi.tag = atoi(tag.c_str());
+			mi.index = atoi(conf_get(gsconf, sec, "index").c_str());
+			mi.path = conf_get(gsconf, sec, "base_path");
+			std::string p = mi.path;
+			while (!p.empty() && (p.back() == '/' || p.back() == '\\')) p.pop_back();
+			mi.data = !p.empty() && dir_exists(gamed + "\\config\\" + p);
+			v.push_back(mi);
+		}
+		return v;
+	}
+
+	static std::string gs_service_name(const std::string &inst) { return inst == "gs01" ? "gs" : "gs-" + inst; }
+
+	// "gs", "gs01", "is61", "gs-is61", or a world tag ("161") -> instance name
+	std::string resolve_instance(const std::string &arg)
+	{
+		std::string a = lower(arg);
+		if (a == "gs") return "gs01";
+		if (a.compare(0, 3, "gs-") == 0) a = a.substr(3);
+		for (const MapInfo &mi : maps()) {
+			if (lower(mi.inst) == a) return mi.inst;
+			if (is_number(a) && mi.tag == atoi(a.c_str())) return mi.inst;
+		}
+		return std::string();
+	}
+
+	Service *add_gs(const std::string &inst)
+	{
+		std::lock_guard<std::recursive_mutex> l(m);
+		if (Service *s = find(gs_service_name(inst))) return s;
+		std::unique_ptr<Service> s(new Service);
+		s->name = gs_service_name(inst);
+		s->exe = "gs.exe";
+		s->args = { inst, "gs.conf", "gmserver.conf", "gsalias.conf" };
+		s->workdir = gamed;
+		s->ready_port = 0;
+		s->color = C_WHITE;
+		services.push_back(std::move(s));
+		return services.back().get();
+	}
+
+	// map name for a gs id (glinkd lineid = gs.conf index)
+	std::string map_of_line(int line)
+	{
+		for (const MapInfo &mi : maps()) if (mi.index == line) return mi.inst;
+		return std::string();
+	}
+
+	// ---------------------------------------------------------------- world2.formatlog
+
+	// glinkd logs rolelogin/rolelogout/logout through the logservice; follow
+	// the file to know which character each account is playing
+	void follow_formatlog()
+	{
+		std::string conf, path = "./logs/world2.formatlog";
+		if (read_file(run + "\\logservice\\logservice.conf", conf)) {
+			std::string p = conf_get(conf, "logservice", "fd_formatlog");
+			if (!p.empty()) path = p;
+		}
+		for (char &c : path) if (c == '/') c = '\\';
+		if (!(path.size() > 1 && path[1] == ':')) path = run + "\\logservice\\" + path;
+		long long pos = -1;   // -1: start at the current end (old sessions are history)
+		std::string partial;
+		while (!quit) {
+			Sleep(500);
+			HANDLE h = CreateFileW(widen(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+			                       NULL, OPEN_EXISTING, 0, NULL);
+			if (h == INVALID_HANDLE_VALUE) { if (pos < 0) pos = 0; continue; }
+			LARGE_INTEGER size;
+			GetFileSizeEx(h, &size);
+			if (pos < 0 || size.QuadPart < pos) pos = pos < 0 ? size.QuadPart : 0;
+			if (size.QuadPart > pos) {
+				LARGE_INTEGER off;
+				off.QuadPart = pos;
+				SetFilePointerEx(h, off, NULL, FILE_BEGIN);
+				std::string data((size_t)std::min<long long>(size.QuadPart - pos, 4 << 20), '\0');
+				DWORD n = 0;
+				ReadFile(h, &data[0], (DWORD)data.size(), &n, NULL);
+				data.resize(n);
+				pos += n;
+				partial += data;
+				size_t nl;
+				while ((nl = partial.find('\n')) != std::string::npos) {
+					formatlog_line(partial.substr(0, nl));
+					partial.erase(0, nl + 1);
+				}
+			}
+			CloseHandle(h);
+		}
+	}
+
+	static int field(const std::string &line, const char *key)
+	{
+		std::string k = std::string(":") + key + "=";
+		size_t p = line.find(k);
+		return p == std::string::npos ? 0 : atoi(line.c_str() + p + k.size());
+	}
+
+	void formatlog_line(const std::string &line)
+	{
+		size_t p = line.find("formatlog:");
+		if (p == std::string::npos) return;
+		std::string rest = line.substr(p + 10);
+		std::string kind = rest.substr(0, rest.find(':'));
+		std::string args = rest.substr(kind.size());   // ":k=v:k=v..."
+		if (kind == "rolelogin") g_auth.role_login(field(args, "userid"), field(args, "roleid"), field(args, "lineid"));
+		else if (kind == "rolelogout") g_auth.role_logout(field(args, "userid"), field(args, "roleid"));
+		else if (kind == "logout") g_auth.account_logout(field(args, "userid"));
 	}
 
 	// ---------------------------------------------------------------- setup
 
 	bool setup()
 	{
+		services.reserve(512);   // maps are added at runtime: keep pointers/iterators stable
 		bin = base + "\\bin";
 		templates = base + "\\templates";
 		run = base + "\\run";
@@ -1197,23 +1441,16 @@ public:
 			if (!dir_exists(gamed)) make_dirs(gamed);
 			copy_tree(templates + "\\gamed", gamed, false);   // gs.conf & co only when missing
 			patch_gamed(zone);
-			std::string gsconf;
 			read_file(gamed + "\\gs.conf", gsconf);
+			gs_enabled = true;
 			for (const std::string &inst : split(g_props.get("gs-instances"), ',')) {
 				std::string i = trim(inst);
 				if (i.empty()) continue;
-				if (!gsconf.empty() && conf_get(gsconf, "World_" + i, "tag").empty() && conf_get(gsconf, "Instance_" + i, "tag").empty()) {
+				if (!gsconf.empty() && !instance_exists(i)) {
 					WARN("instancia %s nao existe no gs.conf - ignorada", i.c_str());
 					continue;
 				}
-				std::unique_ptr<Service> s(new Service);
-				s->name = i == "gs01" ? "gs" : "gs-" + i;
-				s->exe = "gs.exe";
-				s->args = { i, "gs.conf", "gmserver.conf", "gsalias.conf" };
-				s->workdir = gamed;
-				s->ready_port = 0;
-				s->color = C_WHITE;
-				services.push_back(std::move(s));
+				add_gs(i);
 			}
 			if (!have_world) WARN("start-gs=true mas %s\\config\\ nao tem os dados do mundo; o gs deve falhar", gamed.c_str());
 		} else if (start_gs != "false") {
@@ -1565,8 +1802,10 @@ static void help()
 		"  accounts                       listar contas",
 		"  op <conta> / deop <conta>      dar / tirar GM",
 		"  kick <conta>                   derrubar jogador",
-		"  restart <servico>              reiniciar um servico (ex: restart gs)",
+		"  restart <servico|mapa>         reiniciar um servico ou mapa (ex: restart gs, restart is61)",
 		"  start / stop                   iniciar / parar todos os servicos",
+		"  start <mapa> / stop <mapa>     iniciar / parar um mapa (ex: start is05, stop gs-is05)",
+		"  maps [filtro]                  mapas (instancias do gs.conf) e quais estao rodando",
 		"  exit                           parar tudo e sair",
 	};
 	for (const char *l : lines) logf("help", C_WHITE, "%s", l);
@@ -1583,7 +1822,62 @@ static void command(const std::string &line)
 	else if (c == "list") {
 		auto v = g_auth.list_online();
 		INFO("%d jogador(es) online", (int)v.size());
-		for (auto &p : v) INFO("  %s (%s)", p.first.c_str(), p.second.c_str());
+		time_t now = time(NULL);
+		for (auto &p : v) {
+			int mins = (int)((now - p.since) / 60);
+			std::string role;
+			if (p.roleid) {
+				role = (p.role.empty() ? std::string("?") : p.role) + " (roleid " + std::to_string(p.roleid) + ")";
+				std::string map = g_mgr.map_of_line(p.line);
+				if (!map.empty()) role += " entrou por " + map;
+			} else role = "selecionando personagem";
+			INFO("  %-16s userid %-6d %-15s %3dh%02d  %s", p.account.c_str(), p.userid, p.ip.c_str(), mins / 60, mins % 60, role.c_str());
+		}
+	}
+	else if (c == "maps") {
+		if (!g_mgr.gs_enabled) { ERR("o gs nao esta habilitado (sem dados do mundo em gamed\\config)"); return; }
+		std::string filter = a.size() > 1 ? lower(a[1]) : std::string();
+		auto all = g_mgr.maps();
+		std::sort(all.begin(), all.end(), [](const Manager::MapInfo &x, const Manager::MapInfo &y) {
+			// is2 < is10: letters first, then the number
+			size_t i = x.inst.find_first_of("0123456789"), j = y.inst.find_first_of("0123456789");
+			std::string px = x.inst.substr(0, i), py = y.inst.substr(0, j);
+			if (px != py) return px < py;
+			int nx = i == std::string::npos ? 0 : atoi(x.inst.c_str() + i), ny = j == std::string::npos ? 0 : atoi(y.inst.c_str() + j);
+			return nx != ny ? nx < ny : x.inst < y.inst;
+		});
+		std::vector<std::string> stopped, nodata;
+		std::set<std::string> seen;
+		int running = 0;
+		for (auto &mi : all) {
+			if (!seen.insert(mi.inst).second) continue;   // listed twice in gs.conf
+			if (!filter.empty() && lower(mi.inst).find(filter) == std::string::npos && std::to_string(mi.tag) != filter &&
+			    lower(mi.path).find(filter) == std::string::npos) continue;
+			Service *s = g_mgr.find(Manager::gs_service_name(mi.inst));
+			bool on = s && g_mgr.alive(s);
+			std::string label = mi.inst + "(" + std::to_string(mi.tag) + ")";
+			if (on) {
+				++running;
+				logf("maps", C_GREEN, "%-10s tag %-4d rodando  pid %-6lu %s", mi.inst.c_str(), mi.tag, s->pid, mi.path.c_str());
+			} else if (mi.data) stopped.push_back(label);
+			else nodata.push_back(label);
+		}
+		auto rows = [](const char *title, int color, const std::vector<std::string> &v) {
+			if (v.empty()) return;
+			logf("maps", color, "%s (%d):", title, (int)v.size());
+			for (size_t i = 0; i < v.size(); i += 6) {
+				std::string line;
+				for (size_t k = i; k < v.size() && k < i + 6; ++k) {
+					std::string cell = v[k];
+					cell.resize(std::max<size_t>(cell.size() + 1, 13), ' ');
+					line += cell;
+				}
+				logf("maps", color, "  %s", line.c_str());
+			}
+		};
+		rows("parados", C_GRAY, stopped);
+		if (!filter.empty()) rows("sem dados em gamed\\config (nao iniciam)", C_RED, nodata);
+		INFO("%d rodando, %d parado(s) - mapa(tag); use: start <mapa> / stop <mapa> / maps <filtro>", running, (int)stopped.size());
 	}
 	else if (c == "accounts") {
 		auto v = g_accounts.all();
@@ -1615,11 +1909,26 @@ static void command(const std::string &line)
 		if (g_auth.kick(a[1])) INFO("'%s' derrubado", a[1].c_str());
 		else ERR("'%s' nao esta online", a[1].c_str());
 	}
-	else if (c == "restart" && a.size() == 2) {
-		Service *s = g_mgr.find(a[1]);
-		if (!s) { ERR("servico desconhecido: %s", a[1].c_str()); return; }
-		g_mgr.stop_one(s);
-		g_mgr.start_one(s);
+	else if ((c == "restart" || c == "start" || c == "stop") && a.size() >= 2) {
+		for (size_t i = 1; i < a.size(); ++i) {
+			// a service (gdeliveryd, gs-is61...) or a map from gs.conf (is61, 161...)
+			Service *s = g_mgr.find(a[i]);
+			if (!s && g_mgr.gs_enabled) {
+				std::string inst = g_mgr.resolve_instance(a[i]);
+				if (!inst.empty()) s = c == "stop" ? g_mgr.find(Manager::gs_service_name(inst)) : g_mgr.add_gs(inst);
+				else { ERR("servico ou mapa desconhecido: %s (veja: status, maps)", a[i].c_str()); continue; }
+				if (!s) { ERR("o mapa %s nao esta rodando", inst.c_str()); continue; }
+			}
+			if (!s) { ERR("servico desconhecido: %s", a[i].c_str()); continue; }
+			if (c == "stop" && !g_mgr.alive(s)) { INFO("%s ja esta parado", s->name.c_str()); s->wanted = false; continue; }
+			if (c != "start") {
+				if (s->exe == "gs.exe" && g_mgr.alive(s)) WARN("jogadores em %s serao desconectados", s->name.c_str());
+				g_mgr.stop_one(s);
+			}
+			if (c == "stop") continue;
+			if (c == "start" && g_mgr.alive(s)) { INFO("%s ja esta rodando", s->name.c_str()); continue; }
+			if (g_mgr.start_one(s) && s->exe == "gs.exe") INFO("%s iniciado (o mapa leva alguns segundos para carregar)", s->name.c_str());
+		}
 	}
 	else if (c == "start") g_mgr.start_all();
 	else if (c == "stop") g_mgr.stop_all();
@@ -1663,6 +1972,7 @@ int main()
 
 	if (!g_auth.start(g_props.geti("auth-port"))) return 1;
 	g_mgr.watchdog = std::thread(&Manager::watch, &g_mgr);
+	g_mgr.follower = std::thread(&Manager::follow_formatlog, &g_mgr);
 
 	std::thread starter([] { g_mgr.start_all(); });
 	starter.detach();
@@ -1675,5 +1985,6 @@ int main()
 	}
 	shutdown_all();
 	if (g_mgr.watchdog.joinable()) g_mgr.watchdog.join();
+	if (g_mgr.follower.joinable()) g_mgr.follower.join();
 	return 0;
 }
