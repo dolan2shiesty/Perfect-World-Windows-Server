@@ -37,7 +37,7 @@ class Octets
 		{
 			__asm__ __volatile__ (
 				"lock; add $1, %0	\n"
-				: "=m"(ref)
+				: "+m"(ref) : : "memory"
 			);
 		}
 		void release()
@@ -45,7 +45,7 @@ class Octets
 			size_t old;
 			__asm__ __volatile__ (
 				"lock; xadd  %2, %0	\n"
-				: "=m"(ref), "=r"(old)
+				: "+m"(ref), "=r"(old)
 				: "1"(-1) : "memory"
 			);
 

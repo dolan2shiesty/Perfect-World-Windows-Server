@@ -273,14 +273,14 @@ namespace Thread
 				"	xchg	%0, %1	\n"
 				"	test	%1, %1	\n"
 				"	je	1b	\n"
-				: "=m"(locker), "=r"(tmp)
+				: "+m"(locker), "=r"(tmp) : : "memory"
 			);
 		}
 		void UNLock()
 		{
 			__asm__ __volatile__ (
 				"	movl $1, %0		\n"
-				: "=m"(locker)
+				: "=m"(locker) : : "memory"
 			);
 		}
 #endif

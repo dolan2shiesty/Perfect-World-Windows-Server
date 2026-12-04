@@ -1073,11 +1073,46 @@ int munlock(const void *addr, size_t len) { (void)addr; (void)len; return 0; }
  *  on a crash). Make them unbuffered unless they are a real console.
  * ====================================================================== */
 namespace {
+/* Crash report: on an unhandled exception print the code, the faulting
+ * address and the return addresses found on the stack, all as offsets into
+ * the exe, so they can be resolved later with
+ *   addr2line -f -C -e <daemon>.exe 0x<0x400000 + offset> ...
+ * (frame pointers are omitted at -O2, so the stack is scanned instead of
+ * walked: some entries may be stale, the first ones are the useful part). */
+LONG WINAPI pw_crash_filter(EXCEPTION_POINTERS *ep)
+{
+	static volatile LONG once = 0;
+	if (InterlockedExchange(&once, 1)) return EXCEPTION_CONTINUE_SEARCH;
+	unsigned long base = (unsigned long)GetModuleHandleA(NULL);
+	IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+	unsigned long end = base + nt->OptionalHeader.SizeOfImage;
+	EXCEPTION_RECORD *er = ep->ExceptionRecord;
+	CONTEXT *cx = ep->ContextRecord;
+	unsigned long eip = (unsigned long)er->ExceptionAddress;
+	fprintf(stderr, "[crash] excecao 0x%08lx em exe+0x%lx", er->ExceptionCode,
+	        eip >= base && eip < end ? eip - base : eip);
+	if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2)
+		fprintf(stderr, " (%s no endereco 0x%lx)", er->ExceptionInformation[0] ? "escrita" : "leitura",
+		        (unsigned long)er->ExceptionInformation[1]);
+	fprintf(stderr, " thread %lu\n[crash] pilha:", GetCurrentThreadId());
+	NT_TIB *tib = (NT_TIB *)NtCurrentTeb();
+	unsigned long *sp = (unsigned long *)cx->Esp, *top = (unsigned long *)tib->StackBase;
+	int found = 0;
+	for (; sp < top && found < 40; ++sp) {
+		unsigned long v = *sp;
+		if (v > base + 0x1000 && v < end) { fprintf(stderr, " %lx", v - base); ++found; }
+	}
+	fprintf(stderr, "\n");
+	fflush(NULL);
+	return EXCEPTION_CONTINUE_SEARCH;
+}
+
 struct PwStdioInit {
 	PwStdioInit()
 	{
 		if (!_isatty(_fileno(stdout))) setvbuf(stdout, NULL, _IONBF, 0);
 		if (!_isatty(_fileno(stderr))) setvbuf(stderr, NULL, _IONBF, 0);
+		SetUnhandledExceptionFilter(pw_crash_filter);
 	}
 } pw_stdio_init;
 }
