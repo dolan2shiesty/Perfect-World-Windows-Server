@@ -17,6 +17,10 @@
 #include <hashmap.h>
 #include "threadusage.h"
 #include "global_controller.h"
+#ifndef PW_TM_GMTOFF
+#define PW_TM_GMTOFF(tmv) ((tmv).tm_gmtoff)
+#endif
+
 
 bool g_mobile_server = false;
 
@@ -154,7 +158,7 @@ int main(int argn, char **argv)
 	time_t now = time(NULL);
 	struct tm tm1;
 	localtime_r(&now, &tm1);
-	if (tm1.tm_gmtoff == 28800) //北京时区才修改TZ 环境变量
+	if (PW_TM_GMTOFF(tm1) == 28800) //北京时区才修改TZ 环境变量
 	{
 		putenv("TZ=Asia/Shanghai");
 	}

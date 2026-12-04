@@ -6,6 +6,10 @@
 #include "template/itemdataman.h"
 #include "template/globaldataman.h"
 #include "worldmanager.h"
+#ifndef PW_TM_GMTOFF
+#define PW_TM_GMTOFF(tmv) ((tmv).tm_gmtoff)
+#endif
+
 
 namespace netgame{
 
@@ -192,7 +196,7 @@ InitMall(netgame::mall & __mall, itemdataman & dataman, const abase::vector<MALL
 		time_t t1 = time(NULL);
 		struct tm tm1;
 		localtime_r(&t1, &tm1);
-		int tz_adjust = - tm1.tm_gmtoff;	//gshop编辑器保存的时间是gmtime,sale_time根据gs运行的时区进行调整
+		int tz_adjust = - PW_TM_GMTOFF(tm1);	//gshop编辑器保存的时间是gmtime,sale_time根据gs运行的时区进行调整
 		for(size_t j = 0; j < 4;  j ++)
 		{
 			if(__list[i].list[j].cash_need <= 0) break;

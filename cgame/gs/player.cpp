@@ -48,6 +48,10 @@
 #include "global_controller.h"
 #include "item/item_townscroll.h"
 #include "task/TaskProcess.h"
+#ifndef PW_TM_GMTOFF
+#define PW_TM_GMTOFF(tmv) ((tmv).tm_gmtoff)
+#endif
+
 
 DEFINE_SUBSTANCE_ABSTRACT(switch_additional_data, substance, CLS_SWITCH_ADDITIONAL_DATA);
 DEFINE_SUBSTANCE(countryterritory_switch_data, switch_additional_data, CLS_COUNTRYTERRITORY_SWITCH_DATA);
@@ -4561,7 +4565,7 @@ void gplayer_dispatcher::send_timestamp()
 	time_t t1 = time(NULL);
 	struct tm tm1;
 	localtime_r(&t1, &tm1);
-	CMD::Make<CMD::server_timestamp>::From(_tbuf, t1, -(tm1.tm_gmtoff / 60), world_manager::GetLuaVersion());
+	CMD::Make<CMD::server_timestamp>::From(_tbuf, t1, -(PW_TM_GMTOFF(tm1) / 60), world_manager::GetLuaVersion());
 	send_ls_msg(pPlayer, _tbuf);
 }
 

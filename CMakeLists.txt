@@ -194,3 +194,146 @@ pw_daemon(gfactiond ${CNET}/gfaction SINGLE
 pw_objs(LOGSERVICE_SRC ${CNET}/logservice logdispatch logservice stubs state logservicetcpserver logserviceserver)
 pw_daemon(logservice ${CNET}/logservice MULTI NOLOG
 	SOURCES ${LOGSERVICE_SRC})
+
+# ====================================================================
+#  gs (game server): cgame + cskill + the cnet client libraries
+# ====================================================================
+
+# iolib/inc holds symlinks on Linux; recreate it as plain copies
+set(IOLIB_INC ${CMAKE_BINARY_DIR}/iolib_inc)
+foreach(h gamed/auctionsyslib.h gamed/sysauctionlib.h gdbclient/db_if.h gamed/factionlib.h
+          gamed/gsp_if.h gamed/mailsyslib.h gamed/privilege.hxx gamed/sellpointlib.h
+          gamed/stocklib.h gamed/webtradesyslib.h gamed/kingelectionsyslib.h gamed/pshopsyslib.h)
+	get_filename_component(_n ${h} NAME)
+	configure_file(${CNET}/${h} ${IOLIB_INC}/${_n} COPYONLY)
+endforeach()
+configure_file(${SHARE}/common/glog.h ${IOLIB_INC}/glog.h COPYONLY)
+
+# object library helper (the Linux build extracts the .a files and links
+# every object, so object libraries reproduce it exactly)
+function(pw_objlib name)
+	cmake_parse_arguments(L "STATIC" "" "SOURCES;DEFINES;INCLUDES;OPTIONS" ${ARGN})
+	set_source_files_properties(${L_SOURCES} PROPERTIES LANGUAGE CXX)
+	if(L_STATIC)
+		add_library(${name} STATIC ${L_SOURCES})
+	else()
+		add_library(${name} OBJECT ${L_SOURCES})
+	endif()
+	target_include_directories(${name} BEFORE PRIVATE ${PW}/win32/include ${L_INCLUDES})
+	target_compile_definitions(${name} PRIVATE ${L_DEFINES})
+	if(L_OPTIONS)
+		target_compile_options(${name} PRIVATE ${L_OPTIONS})
+	endif()
+endfunction()
+
+set(GNET_MT_DEFS _GNU_SOURCE _REENTRANT_ _FILE_OFFSET_BITS=64)
+
+# libgsio.a
+pw_objlib(gs_gsio SOURCES ${SHARE_SRC} DEFINES ${GNET_MT_DEFS} INCLUDES ${SHARE}/io ${SHARE_INC})
+
+# liblogCli.a
+pw_objlib(gs_logcli
+	SOURCES ${CNET}/logclient/logclientclient.cpp ${CNET}/logclient/logclienttcpclient.cpp
+	        ${CNET}/logclient/state.cxx ${CNET}/logclient/stubs.cxx
+	        ${CNET}/logclient/glog.cpp ${CNET}/logclient/log.cpp
+	DEFINES ${GNET_MT_DEFS} USE_LOGCLIENT
+	INCLUDES ${CNET}/logclient ${SHARE_INC})
+
+# libgsPro2.a
+pw_objs(GSPRO_SRC ${CNET}/gamed gsp_if factionlib mailsyslib auctionsyslib stubs state gproviderclient
+	gmattr sellpointlib stocklib webtradesyslib sysauctionlib kingelectionsyslib pshopsyslib)
+pw_objlib(gs_gspro
+	SOURCES ${GSPRO_SRC} ${SHARE}/common/matcher.cpp
+	DEFINES ${GNET_MT_DEFS} __USE_SPEC_GAMEDATASEND__ USE_LOGCLIENT
+	INCLUDES ${CNET}/gamed ${CNET}/gamed/header ${CNET}/gamed/header/include ${CNET}/gamed/header/include/common ${SHARE_INC})
+
+# libdbCli.a
+pw_objs(DBCLI_SRC ${CNET}/gdbclient state stubs db_if gamedbclient)
+pw_objlib(gs_dbcli
+	SOURCES ${DBCLI_SRC}
+	DEFINES ${GNET_MT_DEFS} USE_LOGCLIENT
+	INCLUDES ${CNET}/gdbclient ${SHARE_INC})
+
+# libskill.a (sources are GBK encoded)
+file(GLOB SKILL_STUBS ${CSKILL}/skills/stubs*.cpp)
+pw_objlib(gs_skill
+	SOURCES ${CSKILL}/skill/skill.cpp ${CSKILL}/skill/skillwrapper.cpp ${CSKILL}/skill/playerwrapper.cpp
+	        ${CSKILL}/skill/skillfilter.cpp ${SKILL_STUBS}
+	DEFINES _SKILL_SERVER
+	INCLUDES ${CSKILL}/skill ${CGAME}/gs ${CSKILL}/header/include ${CSKILL}/skills
+	OPTIONS -finput-charset=GBK)
+
+# cgame common defines (Rules.make)
+set(CGAME_DEFS LINUX _DEBUG __THREAD_SPIN_LOCK__ USE_LOGCLIENT _REENTRANT _THREAD_SAFE)
+set(CGAME_INC ${CGAME}/include ${CGAME} ${IOLIB_INC} ${CGAME}/libcommon)
+
+# libcommon.a
+pw_objs(LIBCOMMON_SRC ${CGAME}/libcommon allocator base64 mtime rwlock strfunc verbose astring crc parse
+	spinlock strtok verifyname csection interlocked cmnet timer conf threadpool amemory arandomgen ASSERT)
+pw_objlib(gs_libcommon STATIC SOURCES ${LIBCOMMON_SRC} DEFINES ${CGAME_DEFS} INCLUDES ${CGAME_INC})
+set(LIBCOMMON_C_SRC ${LIBCOMMON_SRC})
+list(FILTER LIBCOMMON_C_SRC INCLUDE REGEX "\.c$")
+set_source_files_properties(${LIBCOMMON_C_SRC} PROPERTIES LANGUAGE C)
+
+# libonline.a
+pw_objlib(gs_online STATIC SOURCES ${CGAME}/io/pollio.cpp DEFINES ${CGAME_DEFS} INCLUDES ${CGAME}/io ${CGAME_INC})
+
+# libTrace.a
+pw_objs(TRACE_SRC ${CGAME}/collision A3DCollision A3DFuncs A3DGeometry A3DMatrix A3DQuaternion BrushMan
+	BrushTree CDBrush ConvexHullData Face HalfSpace NmdChd NmdTree SMTree traceman)
+pw_objlib(gs_trace STATIC SOURCES ${TRACE_SRC} DEFINES ${CGAME_DEFS} INCLUDES ${CGAME}/collision ${CGAME_INC})
+
+# gs itself
+set(GSD ${CGAME}/gs)
+pw_objs(GS_BASE ${GSD}
+	playersolochallenge playermnfaction property playerinstancereenter playersanctuarycheck moving_action
+	moving_action_env random_maze mapresman playerclock fateringmanager playerfatering staticmap autoteamman
+	playertrickbattle playerbattlebase playergiftcard historymanager uniquedataclient player_reincarnation
+	playerdailysign playertitle titlemanager touchtrade meridianmanager global_controller gt_award_filter
+	playercountrybattle nonpenalty_pvp_filter pk_protected_filter threadusage online_award_filter online_award
+	playerforce dpsrankmanager playerfaction wedding_filter teamrelationjob weddingmanager shielduser_filter
+	multi_exp_ctrl public_quest invisible_filter playermisc antiwallow playermall pet_filter global_drop
+	towerbuild_filter amemobj siegenpc playerbattle petman petdataman mount_filter playerbind duel_filter
+	playerduel aiman serverstat aitrigger dbgprt petnpc userlogin aei_filter effect_filter player_pvp
+	breath_ctrl cooldown patrol_agent npc_filter gm_player travel_filter playerstall pvplimit_filter
+	sitdown_filter invincible_filter worldmanager playertrashbox playerinvade rune_filter skill_filter
+	fly_filter potion_filter obj_interface objmanager playertrade guardnpc servicenpc serviceprovider
+	playerteam terrain npcgenerator playertemplate playerctrl aipolicy playercmd ainpc npcsession actsession
+	aggrolist item_list attack filter_man filter matter item actobject msgqueue substance gimp npc player
+	usermsg world netmsg grid object start player_arena_pvp player_arena_pvp_respawn player_single_arena
+	global_world_stubs global_manager global_message global_userlogin)
+pw_objs(GS_IO ${GSD}/io msgio)
+pw_objs(GS_ITEM ${GSD}/item equip_item item_stone item_addon item_potion item_flysword item_tossmatter
+	item_townscroll item_rune item_taskdice fashion_item item_skilltome item_effect item_savescroll
+	item_mobgen item_petegg item_petfood item_control item_fireworks item_skilltrigger item_dummy item_bugle
+	item_bible item_amulet item_dbexp item_opentrash item_elf item_elf_exppill item_elf_equip item_stallcard
+	item_skilltrigger2 item_queryotherproperty item_incskillability item_wedding item_sharpener
+	item_congregate item_forceticket item_dynskill set_addon item_generalcard generalcard_set_man
+	item_generalcard_dice item_soul item_astrolabe item_occuppackage item_fixpositiontransmit)
+pw_objs(GS_TEMPLATE ${GSD}/template elementdataman setclassid npcgendata itemdataman el_precinct city_region
+	el_region a3dmatrix sevbezier pathman globaldataman extra_drop_table el_randommapinfo)
+pw_objs(GS_TASK ${GSD}/task TaskProcess TaskTempl TaskTemplMan TaskServer taskman)
+pw_objs(GS_PF ${GSD}/pathfinding CompactSpacePassableOctree GlobalSPMap GlobalWaterAreaMap HalfSpace
+	NPCChaseInWaterAgent NPCChaseInWaterPFAgent NPCChaseOnAirAgent NPCChaseOnAirPFAgent NPCChaseOnGroundAgent
+	NPCDisperseChaseOnGroundAgent NPCFleeInWaterAgent NPCFleeOnAirAgent NPCFleeOnGroundAgent NPCMoveAgent
+	NPCMoveMap NPCRambleInWaterAgent NPCRambleOnAirAgent NPCRambleOnGroundAgent PathFollowing
+	SpatialPathFinding WaterAreaMap pathfinding NPCChaseSpatiallyPFAgent PathFinding2D Pf2DBfs
+	NPCChaseOnGroundNoBlockAgent CMap)
+pw_objs(GS_INSTANCE ${GSD}/instance instance_world_message instance_manager instance_userlogin
+	faction_world_message battleground_manager bg_world_message battleground_ctrl faction_world_ctrl
+	countrybattle_manager countrybattle_world_message countrybattle_ctrl parallel_world_manager
+	trickbattle_manager trickbattle_ctrl countryterritory_manager mnfaction_manager mnfaction_world_message
+	mnfaction_ctrl arenabattle_manager arenabattle_world_message arenabattle_ctrl)
+pw_objs(GS_AI ${GSD}/ai policy policy_loader)
+pw_objs(GS_WALLOW ${GSD}/wallow addiction)
+pw_objs(GS_MOBILE ${GSD}/mobile mobile_world_manager mobile_player)
+
+set(GS_ALL ${GS_BASE} ${GS_IO} ${GS_ITEM} ${GS_TEMPLATE} ${GS_TASK} ${GS_PF} ${GS_INSTANCE} ${GS_AI} ${GS_WALLOW} ${GS_MOBILE})
+set_source_files_properties(${GS_ALL} PROPERTIES LANGUAGE CXX)
+add_executable(gs ${GS_ALL}
+	$<TARGET_OBJECTS:gs_gsio> $<TARGET_OBJECTS:gs_logcli> $<TARGET_OBJECTS:gs_gspro>
+	$<TARGET_OBJECTS:gs_dbcli> $<TARGET_OBJECTS:gs_skill>)
+target_include_directories(gs BEFORE PRIVATE ${PW}/win32/include ${GSD} ${CGAME_INC})
+target_compile_definitions(gs PRIVATE ${CGAME_DEFS} VIP)
+target_link_libraries(gs PRIVATE gs_libcommon gs_online gs_trace perf pwcompat ssl crypto crypt32 iconv ${PW_SYS_LIBS})
+target_link_options(gs PRIVATE ${PW_LINK_FLAGS})

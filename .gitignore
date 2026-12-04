@@ -33,4 +33,6 @@ cnet/logservice/logservice
 iolib
 cgame/gs/foo
 cnet/uniquenamed/uniquenamed
-cnet/gfaction/gfactiondbuild-win32/
+cnet/gfaction/gfactiond
+build-win32/
+build-*/

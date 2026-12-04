@@ -37,6 +37,25 @@
 #define _POSIX_THREAD_SAFE_FUNCTIONS 200112L  /* localtime_r & co */
 #endif
 
+#include <assert.h>
+/* NTFS is case-insensitive: when a project dir holding ASSERT.h (cgame/libcommon,
+ * cskill/header/include, cnet/gamed/header/include) is on the -I path, the
+ * <assert.h> above resolves to that file instead of the CRT one and the
+ * standard assert() is never defined. Provide it the same way MinGW does. */
+#ifndef assert
+# ifdef NDEBUG
+#  define assert(_E) ((void)0)
+# else
+#  ifdef __cplusplus
+extern "C" {
+#  endif
+__declspec(dllimport) void __cdecl _assert(const char *_Message, const char *_File, unsigned _Line);
+#  ifdef __cplusplus
+}
+#  endif
+#  define assert(_E) (__builtin_expect(!!(_E), 1) ? (void)0 : _assert(#_E, __FILE__, __LINE__))
+# endif
+#endif
 #include <stdint.h>
 #include <stddef.h>
 #include <stdarg.h>
@@ -122,6 +141,7 @@ int scandir(const char *dir, struct dirent ***namelist,
             int (*compar)(const struct dirent **, const struct dirent **));
 int alphasort(const struct dirent **a, const struct dirent **b);
 long pw_tm_gmtoff(const struct tm *tm);   /* replacement for tm->tm_gmtoff */
+#define PW_TM_GMTOFF(tmv) pw_tm_gmtoff(&(tmv))
 
 /* ---- signals ------------------------------------------------------- */
 #ifndef SIGHUP
