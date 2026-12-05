@@ -1,7 +1,6 @@
 @echo off
 rem Native Windows build of the PW server - needs MSYS2 (https://www.msys2.org)
-rem with: pacman -S mingw-w64-i686-gcc mingw-w64-i686-cmake mingw-w64-i686-ninja
-rem       mingw-w64-i686-openssl mingw-w64-i686-libxml2 mingw-w64-i686-pcre2 mingw-w64-i686-python
+rem and the packages installed by win32\setup-msys2.bat
 setlocal
 if "%MSYS2_ROOT%"=="" set MSYS2_ROOT=C:\msys64
 if not exist "%MSYS2_ROOT%\mingw32\bin\g++.exe" (

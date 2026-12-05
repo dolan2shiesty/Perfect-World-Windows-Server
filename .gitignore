@@ -36,3 +36,6 @@ cnet/uniquenamed/uniquenamed
 cnet/gfaction/gfactiond
 build-win32/
 build-*/
+
+# original source archive (kept outside the repo)
+*.tar
