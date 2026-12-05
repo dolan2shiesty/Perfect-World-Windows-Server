@@ -249,15 +249,18 @@ public:
 		msg_receiver_map[id] = false;
 	}
 	
-	void AddDispatcher(int id, MsgDispatcher * runner,int world_tag)
+	// false: another live connection to this gs is already registered (two
+	// gs.conf peers pointing at the same address). The old code deleted that
+	// dispatcher while its NetIO still owned it, and every gs crashed when the
+	// peer went down; now the duplicate stays idle instead.
+	bool AddDispatcher(int id, MsgDispatcher * runner,int world_tag)
 	{
 		if(id >= 0 && id < (int)msg_runner_map.size())
 		{
 			wrlock_scoped alock1(_list_lock);
 			wrlock_scoped alock2(msg_runner_lock[id]);
-			MsgDispatcher * old_runner = msg_runner_map[id];
+			if(msg_runner_map[id] && msg_runner_map[id] != runner) return false;
 			msg_runner_map[id] = runner;
-			delete old_runner;
 			AddGSNode(id, runner->GetRegion(), world_tag);
 	/*		if(is_instance) 
 				AddInstanceGSNode(id, runner->GetRegion());
@@ -268,14 +271,16 @@ public:
 		{
 			ASSERT(false);
 		}
+		return true;
 	}
 
-	void DelDispatcher(int id)
+	void DelDispatcher(int id, MsgDispatcher * runner)
 	{
 		if(id >= 0 && id < (int)msg_runner_map.size())
 		{
 			wrlock_scoped alock1(_list_lock);
 			wrlock_scoped alock2(msg_runner_lock[id]);
+			if(msg_runner_map[id] != runner) return;   // not the registered one
 			msg_runner_map[id] = NULL;
 			DelGSNode(id);
 		}

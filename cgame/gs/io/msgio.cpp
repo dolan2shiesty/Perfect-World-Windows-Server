@@ -144,8 +144,10 @@ MsgDispatcher::OnRecv(NetIO *io, Octets &ibuf)
 				_peer_id = msg->source.id;
 				_peer_tag = msg->param;
 				ibuf.clear();
-				printf("Add dispatcher %d\n",_peer_id);
-				_manager->AddDispatcher(_peer_id,this,msg->param);
+				if(_manager->AddDispatcher(_peer_id,this,msg->param))
+					printf("Add dispatcher %d\n",_peer_id);
+				else
+					printf("Duplicate dispatcher %d ignored (gs.conf: two servers with the same address?)\n",_peer_id);
 			}
 			else
 			{
@@ -183,7 +185,7 @@ void
 MsgDispatcher::OnClose(const NetIO *io)
 {
 	//printf("msgdispatcher OnClose %p %d\n",this,_peer_id);
-	if(_peer_id >= 0) _manager->DelDispatcher(_peer_id);
+	if(_peer_id >= 0) _manager->DelDispatcher(_peer_id, this);
 	OnAbort(io);
 }
 
