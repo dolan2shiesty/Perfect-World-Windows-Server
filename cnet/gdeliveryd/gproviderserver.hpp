@@ -161,6 +161,18 @@ public:
 		}
 		return _GAMESERVER_ID_INVALID;
 	}
+	// Windows port: the role's map is not running -> log in at pwserver's
+	// fallback point in the main world (env PW_FALLBACK_POS = "x y z", tag 1).
+	// On success worldtag/pos are changed to the fallback.
+	static int FallbackGameServer(int &worldtag, point_t &pos)
+	{
+		const char *e = getenv("PW_FALLBACK_POS");
+		point_t p;
+		if (!e || sscanf(e, "%f %f %f", &p.x, &p.y, &p.z) != 3) return _GAMESERVER_ID_INVALID;
+		int gs = FindGameServer(p, 1);
+		if (gs != _GAMESERVER_ID_INVALID) { worldtag = 1; pos = p; }
+		return gs;
+	}
 	//find gameserver by session ID
 	int FindGameServer(Session::ID sid)
 	{

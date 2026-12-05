@@ -253,6 +253,14 @@ void WaitQueueManager::ContinueLogin(int userid,int roleid,int linkid)
 		LOG_TRACE("PlayerLogin on phone. userid %d roleid %d usbbind %d gs_id=%d", userid, roleid, usbbind, gs_id);
 	}
 
+	if (gs_id == _GAMESERVER_ID_INVALID && !pinfo->is_phone)
+	{
+		int r = roleid % MAX_ROLE_COUNT, oldtag = pinfo->worldtag[r];
+		gs_id = GProviderServer::FallbackGameServer(pinfo->worldtag[r], *(GProviderServer::point_t*)(&pinfo->role_pos[r]));
+		if (gs_id != _GAMESERVER_ID_INVALID)
+			Log::log(LOG_INFO,"PlayerLogin: userid %d roleid %d map %d is offline, sent to the main world (fallback-pos) gs_id=%d", userid, roleid, oldtag, gs_id);
+	}
+
 	if (gs_id!=_GAMESERVER_ID_INVALID)
 	{
 		if(GProviderServer::GetInstance()->DispatchProtocol(gs_id,

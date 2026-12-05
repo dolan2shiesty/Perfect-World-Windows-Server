@@ -342,6 +342,7 @@ static const PropDef PROP_DEFS[] = {
 	{ "exp-rate-until",    "0",              "Fim do evento de EXP (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
 	{ "drop-rate",         "1",              "Drop de itens: 1 = normal, 2 = em dobro - use o comando drop" },
 	{ "drop-rate-until",   "0",              "Fim do evento de drop (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
+	{ "fallback-pos",      "510 650",        "Jogador cujo mapa esta desligado entra no mundo (gs01) nesta coordenada: X Y como no mapa do jogo, e a altura opcional (sem altura = no chao). Vazio = desligado. Vale ao reiniciar gs e gdeliveryd" },
 };
 
 class Properties
@@ -1767,8 +1768,23 @@ public:
 		CloseHandle(rd);
 	}
 
+	// fallback-pos "X Y [altura]" (in-game map coordinates) -> PW_FALLBACK_POS
+	// "x y z" in world units for gdeliveryd and the gs (0 height = ground)
+	static void set_fallback_env()
+	{
+		double X, Y, H = 0;
+		std::string v = g_props.get("fallback-pos");
+		for (char &ch : v) if (ch == ',' || ch == ';') ch = ' ';
+		int n = sscanf(v.c_str(), "%lf %lf %lf", &X, &Y, &H);
+		if (n < 2) { SetEnvironmentVariableW(L"PW_FALLBACK_POS", NULL); return; }
+		char buf[96];
+		snprintf(buf, sizeof(buf), "%.1f %.1f %.1f", (X - 400) * 10, n >= 3 ? H : 0.0, (Y - 550) * 10);
+		SetEnvironmentVariableW(L"PW_FALLBACK_POS", widen(buf).c_str());
+	}
+
 	bool spawn(Service *s)
 	{
+		set_fallback_env();
 		std::string exe = bin + "\\" + s->exe;
 		if (!file_exists(exe)) { ERR("%s nao encontrado", exe.c_str()); return false; }
 		std::string cmd = quote(exe);

@@ -100,6 +100,22 @@ LoginTask::OnGetRole(int id,const GDB::base_info * pInfo, const GDB::vecdata * d
 	}
 
 	//手机用户服务器不检查玩家位置
+	// Windows port: gdeliveryd sends a role whose map is offline to the main
+	// world; place it at pwserver's fallback point (env PW_FALLBACK_POS)
+	A3DVECTOR login_pos(pInfo->posx, pInfo->posy, pInfo->posz);
+	if(!world_manager::GetInstance()->IsMobileWorld() && pInfo->worldtag != world_manager::GetWorldTag()
+	   && world_manager::GetWorldTag() == 1 && getenv("PW_FALLBACK_POS"))
+	{
+		float fx, fy, fz;
+		if(sscanf(getenv("PW_FALLBACK_POS"), "%f %f %f", &fx, &fy, &fz) == 3)
+		{
+			if(fy <= 0.f) fy = _plane->GetHeightAt(fx, fz) + 0.5f;   // 0 = on the ground
+			GLog::log(GLOG_INFO,"user %d: map %d offline, logging in at fallback (%.1f %.1f %.1f)",id,pInfo->worldtag,fx,fy,fz);
+			login_pos = A3DVECTOR(fx, fy, fz);
+			const_cast<GDB::base_info *>(pInfo)->worldtag = world_manager::GetWorldTag();
+		}
+	}
+
 	if(!world_manager::GetInstance()->IsMobileWorld() && pInfo->worldtag != world_manager::GetWorldTag())
 	{
 		GMSV::SendLoginRe(_cs_index,_uid,_cs_sid,1,_flag);	// login failed
@@ -150,7 +166,7 @@ LoginTask::OnGetRole(int id,const GDB::base_info * pInfo, const GDB::vecdata * d
 	if(_isshielduser)
 		_player->object_state |= gactive_object::STATE_SHIELD_USER; 
 	
-	do_player_login(A3DVECTOR(pInfo->posx, pInfo->posy, pInfo->posz), pInfo,data,user,_flag);
+	do_player_login(login_pos, pInfo,data,user,_flag);
 
 	if(_player->imp)
 	{
