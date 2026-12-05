@@ -14,4 +14,4 @@ if "%BUILD_TYPE%"=="" set BUILD_TYPE=RelWithDebInfo
 cmake -S "%~dp0." -B "%BUILD_DIR%" -G Ninja -DCMAKE_BUILD_TYPE=%BUILD_TYPE% || exit /b 1
 cmake --build "%BUILD_DIR%" %* || exit /b 1
 echo.
-echo [build] OK - binaries in %BUILD_DIR%\bin
+echo [build] OK - server ready in %BUILD_DIR%\dist (see docs\TUTORIAL.md)

@@ -6,6 +6,9 @@ nativamente no Windows (32 bits, MinGW). Um gerenciador próprio, o
 estilo de um servidor de Minecraft: um `server.properties` e comandos no
 console.
 
+**Começando do zero?** Siga o [tutorial passo a passo](docs/TUTORIAL.md):
+compilar, montar a pasta do servidor, configurar o client e jogar.
+
 O guia para quem opera o servidor (comandos, configurações, arquivos)
 está em [win32/LEIA-ME.txt](win32/LEIA-ME.txt), que também vai junto na
 pasta pronta (`dist`).
