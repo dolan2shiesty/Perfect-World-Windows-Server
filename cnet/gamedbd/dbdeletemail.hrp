@@ -13,6 +13,9 @@
 namespace GNET
 {
 
+// a letter with money/items can only be deleted by the player this long after it was sent
+#define MAIL_DELETE_PROTECT_SECONDS 60
+
 class DBDeleteMail : public Rpc
 {
 #define	RPC_BASECLASS	Rpc
@@ -59,18 +62,18 @@ class DBDeleteMail : public Rpc
 							return;
 						}
 						int age = box.timestamp-it->header.send_time;
-						if(age<600)
+						if(age<MAIL_DELETE_PROTECT_SECONDS)
 						{
 							// protection: a letter with money/items can only be deleted by the
-							// player 10 minutes after it was sent
+							// player MAIL_DELETE_PROTECT_SECONDS after it was sent (original: 600 s)
 							int attr = it->header.attribute;
 							const char *what = (attr&(1<<_MA_ATTACH_OBJ)) ?
 								((attr&(1<<_MA_ATTACH_MONEY)) ? "item e moedas" : "item") :
 								((attr&(1<<_MA_ATTACH_MONEY)) ? "moedas" : "conteudo reservado");
-							int left = 600-age;
+							int left = MAIL_DELETE_PROTECT_SECONDS-age;
 							Log::log(LOG_WARNING,"Correio: roleid=%d tentou apagar a carta %d com anexo (%s), "
 								"protegida por mais %d min %02d s (cartas com anexo so podem ser apagadas "
-								"10 minutos apos o envio)\n", arg->roleid, arg->mailid[i], what, left/60, left%60);
+								"1 minuto apos o envio)\n", arg->roleid, arg->mailid[i], what, left/60, left%60);
 							res->retcode = ERR_NOTFOUND;
 							return;
 						}
