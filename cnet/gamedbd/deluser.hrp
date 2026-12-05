@@ -28,10 +28,14 @@ class DelUser : public Rpc
 		try
 		{
 			StorageEnv::Storage * puser = StorageEnv::GetStorage("user");
-			StorageEnv::AtomTransaction txn;
+			StorageEnv::Storage * puserstore = StorageEnv::GetStorage("userstore");
+			StorageEnv::CommonTransaction txn;
 			try
 			{
+				// the account warehouse is keyed by userid too: a deleted
+				// account must not leave it to whoever gets the id next
 				puser->del( Marshal::OctetsStream() << *arg, txn );
+				puserstore->del( Marshal::OctetsStream() << *arg, txn );
 				res->retcode = ERR_SUCCESS;
 			}
 			catch ( DbException e ) { throw; }

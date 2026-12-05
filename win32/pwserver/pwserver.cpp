@@ -502,13 +502,20 @@ class Accounts
 	std::map<std::string, Account> by_name;
 	std::string path;
 	int next_id = 1024;
+	std::set<int> free_ids;      // ids of deleted accounts whose data was wiped: reused by create
+	std::set<int> freed_now;     // freed in this session: gdeliveryd still caches them until a restart
 
 	void save_locked()
 	{
 		std::ostringstream o;
 		o << "# Contas do servidor - use os comandos do console (account create/passwd/delete, op, deop)\r\n";
 		o << "# userid nome md5(nome+senha) gm criado\r\n";
-		o << "# next_userid " << next_id << " (ids de contas apagadas nao sao reutilizados)\r\n";
+		o << "# next_userid " << next_id << "\r\n";
+		if (!free_ids.empty()) {
+			o << "# free_userids";   // deleted accounts; reused after the next server restart
+			for (int id : free_ids) o << " " << id;
+			o << "\r\n";
+		}
 		std::vector<const Account *> list;
 		for (auto &kv : by_name) list.push_back(&kv.second);
 		std::sort(list.begin(), list.end(), [](const Account *a, const Account *b) { return a->userid < b->userid; });
@@ -528,6 +535,8 @@ public:
 		for (const std::string &raw : split(data, '\n')) {
 			std::string line = trim(raw);
 			if (line.compare(0, 14, "# next_userid ") == 0) next_id = std::max(next_id, atoi(line.c_str() + 14));
+			if (line.compare(0, 15, "# free_userids ") == 0)
+				for (const std::string &f : split_ws(line.substr(15))) if (atoi(f.c_str()) > 0) free_ids.insert(atoi(f.c_str()));
 			if (line.empty() || line[0] == '#') continue;
 			std::vector<std::string> f = split_ws(line);
 			if (f.size() < 3) continue;
@@ -556,8 +565,17 @@ public:
 		if (pass.size() < 3) { err = "senha muito curta"; return false; }
 		if (by_name.count(name)) { err = "a conta ja existe"; return false; }
 		Account a;
-		a.userid = next_id;   // PW user ids are multiples of 16
-		next_id += 16;
+		a.userid = 0;
+		for (int id : free_ids) {   // smallest id freed before this session
+			bool used = false;      // accounts.txt edited by hand?
+			for (auto &kv : by_name) used = used || kv.second.userid == id;
+			if (!used && !freed_now.count(id)) { a.userid = id; break; }
+		}
+		if (a.userid) free_ids.erase(a.userid);
+		else {
+			a.userid = next_id;   // PW user ids are multiples of 16
+			next_id += 16;
+		}
 		a.name = name;
 		a.passkey = md5_raw(name + pass);
 		a.gm = gm;
@@ -586,6 +604,15 @@ public:
 		it->second.gm = gm;
 		save_locked();
 		return true;
+	}
+
+	// the deleted account's data is gone from the databases: its id may be reused
+	void free_id(int userid)
+	{
+		std::lock_guard<std::mutex> l(m);
+		free_ids.insert(userid);
+		freed_now.insert(userid);
+		save_locked();
 	}
 
 	bool remove(const std::string &name, std::string &err)
@@ -1917,6 +1944,18 @@ static void delete_account(const std::string &name)
 	}
 	if (roles.empty()) INFO("a conta nao tinha personagens");
 	else INFO("%d de %d personagem(ns) apagado(s)", ok, (int)roles.size());
+
+	// account record (gold, money, bans) and account warehouse (DelUser 3003):
+	// only once nothing of the account is left can its userid be reused
+	if (ok == (int)roles.size()) {
+		OStream arg;
+		arg.i32(acc.userid);
+		std::string res;
+		if (gnet_rpc(29400, 3003, arg.b, res) && res.size() >= 4 && IStream(res).i32() == 0) {
+			g_accounts.free_id(acc.userid);
+			INFO("dados da conta (gold, armazem da conta) apagados; o userid %d sera reutilizado apos reiniciar o servidor", acc.userid);
+		} else WARN("nao foi possivel apagar os dados da conta no gamedbd; o userid %d nao sera reutilizado", acc.userid);
+	} else WARN("algum personagem nao foi apagado; o userid %d nao sera reutilizado", acc.userid);
 }
 
 static void command(const std::string &line)
