@@ -23,6 +23,7 @@ namespace GNET
 	void SetDoubleSP(unsigned char blOn);
 	void SetNoSellPoint(unsigned char blOn);
 	void SetPVP(unsigned char blOn);
+	void UnstuckPlayer(int roleid);   // pwserver unstuck command (attribute 230)
 }
 #endif
 

@@ -78,6 +78,14 @@ namespace GNET
 					SetPVP(blOn);
 				}
 				break;
+			case 230:   // pwserver: unstuck <roleid>
+				{
+					Marshal::OctetsStream os(value);
+					int roleid = 0;
+					os >> roleid;
+					UnstuckPlayer(roleid);
+				}
+				break;
 			}//end of switch
 		}
 		catch ( Marshal::Exception e )

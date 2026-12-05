@@ -2187,6 +2187,7 @@ static void help()
 		"  op <conta> / deop <conta>      dar / tirar GM",
 		"  kick <conta>                   derrubar jogador",
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
+		"  unstuck <roleid>               leva o jogador (online) para a cidade mais proxima",
 		"  gold <conta> <quantidade>      envia gold (loja) para a conta (ex: gold dolan 1000)",
 		"  exp [<mult> [duracao] | off]   evento de EXP do servidor (ex: exp 2 3h, exp 1.5 1d, exp off)",
 		"  drop [on [duracao] | off]      evento de drop de itens em dobro (ex: drop on 3h, drop off)",
@@ -2421,6 +2422,31 @@ static int event_wanted(RateEvent &e)
 // GMSetGameAttri (377) to gdeliveryd. pwserver announces itself as a web tool
 // (AnnounceLinkType 372, type 0) so gdeliveryd does not take the short
 // connection for a glinkd. The value is the factor x10 (gs serverstat.cpp)
+// unstuck <roleid>: the player must be in game. GMSetGameAttri with the
+// pwserver-only attribute 230 (value = roleid): gdeliveryd passes it to every
+// gs without storing it, and the gs that has the player sends it to the
+// nearest town (else fallback-pos). The gs prints the result.
+static void unstuck_command(const std::string &arg)
+{
+	if (!is_number(arg)) { ERR("uso: unstuck <id do personagem> (o roleid aparece em: list)"); return; }
+	int roleid = atoi(arg.c_str());
+	std::string who;
+	for (auto &o : g_auth.list_online())
+		if (o.roleid == roleid) who = o.role.empty() ? o.account : o.role + " (conta " + o.account + ")";
+	if (who.empty()) { ERR("o personagem %d nao esta no jogo - o unstuck so funciona com o jogador online (veja: list)", roleid); return; }
+	OStream val;
+	val.i32(roleid);
+	OStream arg2;
+	arg2.i32(0).u32(0).u8(230).octets(val.b);
+	OStream lt;
+	lt.u8(0);
+	std::string res;
+	if (gnet_rpc(29100, 377, arg2.b, res, 5000, frame(372, lt.b)) && res.size() >= 4 && IStream(res).i32() == 0)
+		INFO("unstuck enviado para %s - o mapa onde ele esta mostra o resultado", who.c_str());
+	else
+		ERR("gdeliveryd recusou ou nao respondeu");
+}
+
 static bool event_apply(RateEvent &e, int factor)
 {
 	OStream val;
@@ -2693,6 +2719,8 @@ static void command(const std::string &line)
 	}
 	else if (c == "give" && (a.size() == 3 || a.size() == 4)) give_item(a[1], a[2], a.size() == 4 ? a[3] : std::string());
 	else if (c == "give") ERR("uso: give <id do personagem> <id do item> [quantidade]");
+	else if (c == "unstuck" && a.size() == 2) unstuck_command(a[1]);
+	else if (c == "unstuck") ERR("uso: unstuck <id do personagem> (o roleid aparece em: list)");
 	else if (c == "gold" && a.size() == 3) give_gold(a[1], a[2]);
 	else if (c == "gold") ERR("uso: gold <conta ou userid> <quantidade> (ex: gold dolan 1000)");
 	else if (c == "exp") event_command(g_exp_event, a);

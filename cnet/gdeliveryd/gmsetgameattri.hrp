@@ -89,6 +89,16 @@ class GMSetGameAttri : public Rpc
 	{
 		GMSetGameAttriArg *arg = (GMSetGameAttriArg *)argument;
 		GMSetGameAttriRes *res = (GMSetGameAttriRes *)result;
+		if ( arg->attribute == 230 )
+		{
+			// pwserver "unstuck <roleid>": one-shot order for every gs, not kept
+			// in GameAttrMap (a gs that connects later must not replay it)
+			QueryGameServerAttr_Re qgsa_re;
+			qgsa_re.attr.push_back( GameAttr(arg->attribute,arg->value) );
+			GProviderServer::GetInstance()->BroadcastProtocol( qgsa_re );
+			res->retcode=ERR_SUCCESS;
+			return;
+		}
 		if ( arg->attribute != Privilege::PRV_PVP && GameAttrMap::Put( arg->attribute,arg->value ) )
 		{
 			res->retcode=ERR_SUCCESS;

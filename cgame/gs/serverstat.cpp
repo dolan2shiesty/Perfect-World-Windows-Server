@@ -1,5 +1,8 @@
 #include "world.h"
 #include "worldmanager.h"
+#include "player_imp.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <glog.h>
 
 /*
@@ -84,6 +87,48 @@ void SetDoubleObject(unsigned char blOn)
 	world_manager::GetWorldParam().double_drop = blOn;	
 }
 
+
+// pwserver "unstuck <roleid>": every gs gets the order; the one that has the
+// player sends it to a safe place: the nearest town (the same point used to
+// revive), else pwserver's fallback-pos in the main world
+void UnstuckPlayer(int roleid)
+{
+	int index;
+	gplayer *pPlayer = world_manager::GetInstance()->FindPlayer(roleid, index);
+	if(!pPlayer) return;   // not on this gs
+	spin_autolock keeper(pPlayer->spinlock);
+	if(pPlayer->ID.id != roleid || !pPlayer->IsActived() || !pPlayer->imp) return;
+	gplayer_imp *pImp = (gplayer_imp *)pPlayer->imp;
+
+	A3DVECTOR pos;
+	int tag = 0;
+	const char *how = "cidade mais proxima";
+	if(!world_manager::GetInstance()->GetTownPosition(pImp, pPlayer->pos, pos, tag) || tag <= 0)
+	{
+		float fx, fy, fz;
+		const char *e = getenv("PW_FALLBACK_POS");
+		if(!e || sscanf(e, "%f %f %f", &fx, &fy, &fz) != 3)
+		{
+			printf("unstuck: roleid %d - sem cidade proxima e sem fallback-pos\n", roleid);
+			fflush(stdout);
+			return;
+		}
+		pos = A3DVECTOR(fx, fy, fz);
+		tag = 1;
+		how = "fallback-pos";
+	}
+	if(tag == world_manager::GetWorldTag())
+	{
+		float h = pImp->_plane->GetHeightAt(pos.x, pos.z);
+		if(pos.y < h) pos.y = h;   // same world: no height fix on the way
+	}
+	if(pImp->LongJump(pos, tag))
+		printf("unstuck: roleid %d enviado para %s (mundo %d, %.0f %.0f %.0f)\n", roleid, how, tag, pos.x, pos.y, pos.z);
+	else
+		printf("unstuck: roleid %d nao pode ser movido agora (morto, em combate ou ocupado?)\n", roleid);
+	fflush(stdout);
+	GLog::log(GLOG_INFO, "GM: unstuck roleid %d -> tag %d (%f,%f,%f)", roleid, tag, pos.x, pos.y, pos.z);
+}
 
 void SetDoubleSP(unsigned char blOn)
 {
