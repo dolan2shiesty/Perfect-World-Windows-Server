@@ -1,6 +1,6 @@
-# Eternal PW Server — Windows
+# PW Server — Windows
 
-Código-fonte do servidor Perfect World 1.5.x (Eternal), portado para rodar
+Código-fonte do servidor Perfect World 1.5.3, portado para rodar
 nativamente no Windows (32 bits, MinGW). Um gerenciador próprio, o
 `pwserver.exe`, sobe todos os serviços numa única janela de console, no
 estilo de um servidor de Minecraft: um `server.properties` e comandos no
@@ -86,5 +86,4 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 ## Linux
 
 Este repositório compila só para Windows. O build Linux original
-(Makefiles e scripts) foi removido; ele continua no histórico do git, no
-primeiro commit ("Original Eternal server source").
+(Makefiles e scripts) foi removido; ele continua no histórico do git.
