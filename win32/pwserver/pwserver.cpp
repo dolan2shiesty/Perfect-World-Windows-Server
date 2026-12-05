@@ -508,6 +508,7 @@ class Accounts
 		std::ostringstream o;
 		o << "# Contas do servidor - use os comandos do console (account create/passwd/delete, op, deop)\r\n";
 		o << "# userid nome md5(nome+senha) gm criado\r\n";
+		o << "# next_userid " << next_id << " (ids de contas apagadas nao sao reutilizados)\r\n";
 		std::vector<const Account *> list;
 		for (auto &kv : by_name) list.push_back(&kv.second);
 		std::sort(list.begin(), list.end(), [](const Account *a, const Account *b) { return a->userid < b->userid; });
@@ -526,6 +527,7 @@ public:
 		if (!read_file(p, data)) { save_locked(); return; }
 		for (const std::string &raw : split(data, '\n')) {
 			std::string line = trim(raw);
+			if (line.compare(0, 14, "# next_userid ") == 0) next_id = std::max(next_id, atoi(line.c_str() + 14));
 			if (line.empty() || line[0] == '#') continue;
 			std::vector<std::string> f = split_ws(line);
 			if (f.size() < 3) continue;
@@ -708,6 +710,53 @@ static std::string frame(uint32_t type, const std::string &payload)
 	OStream o;
 	o.compact(type).octets(payload);
 	return o.b;
+}
+
+// one RPC to a local service (gamedbd 29400, uniquenamed 29401, gfactiond
+// 29500), the way gdeliveryd calls them; result = payload after the xid
+static bool gnet_rpc(int port, uint32_t type, const std::string &arg, std::string &result, int timeout_ms = 10000)
+{
+	SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+	if (s == INVALID_SOCKET) return false;
+	DWORD tmo = (DWORD)timeout_ms;
+	setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tmo, sizeof(tmo));
+	sockaddr_in a = {};
+	a.sin_family = AF_INET;
+	a.sin_port = htons((u_short)port);
+	a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	bool ok = false;
+	if (connect(s, (sockaddr *)&a, sizeof(a)) == 0) {
+		OStream body;
+		body.u32(0x80000001u);
+		body.b += arg;
+		std::string req = frame(type, body.b), buf;
+		::send(s, req.data(), (int)req.size(), 0);
+		char tmp[8192];
+		uint32_t t;
+		std::string payload;
+		bool bad = false;
+		for (;;) {
+			int n = recv(s, tmp, sizeof(tmp), 0);
+			if (n <= 0) break;
+			buf.append(tmp, (size_t)n);
+			if (take_frame(buf, t, payload, bad)) {
+				if (payload.size() >= 4) {
+					result = payload.substr(4);
+					ok = true;
+				}
+				break;
+			}
+			if (bad) break;
+		}
+	}
+	closesocket(s);
+	return ok;
+}
+
+static std::string utf16_to_utf8(const std::string &raw)
+{
+	if (raw.size() % 2) return std::string();
+	return narrow(std::wstring((const wchar_t *)raw.data(), raw.size() / 2));
 }
 
 // ===================================================================== built-in auth (gauthd)
@@ -1071,46 +1120,33 @@ public:
 	// character name in UTF-8, or "" on failure
 	static std::string query_role_name(int roleid)
 	{
-		SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-		if (s == INVALID_SOCKET) return std::string();
-		DWORD tmo = 3000;
-		setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tmo, sizeof(tmo));
-		sockaddr_in a = {};
-		a.sin_family = AF_INET;
-		a.sin_port = htons(29400);
-		a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-		std::string name;
-		if (connect(s, (sockaddr *)&a, sizeof(a)) == 0) {
-			OStream arg;
-			arg.u32(0x80000001u).u32((uint32_t)roleid);
-			std::string req = frame(3013, arg.b), buf;
-			::send(s, req.data(), (int)req.size(), 0);
-			char tmp[8192];
-			uint32_t type;
-			std::string payload;
-			bool bad = false;
-			for (;;) {
-				int n = recv(s, tmp, sizeof(tmp), 0);
-				if (n <= 0) break;
-				buf.append(tmp, (size_t)n);
-				if (take_frame(buf, type, payload, bad)) {
-					IStream is(payload);
-					is.u32();                        // xid
-					int retcode = is.i32();
-					is.u8();                         // version
-					is.u32();                        // id
-					std::string raw = is.octets();   // UTF-16LE
-					if (is.ok && retcode == 0 && raw.size() % 2 == 0) {
-						std::wstring w((const wchar_t *)raw.data(), raw.size() / 2);
-						name = narrow(w);
-					}
-					break;
-				}
-				if (bad) break;
-			}
-		}
-		closesocket(s);
-		return name;
+		OStream arg;
+		arg.u32((uint32_t)roleid);
+		std::string res;
+		if (!gnet_rpc(29400, 3013, arg.b, res, 3000)) return std::string();
+		IStream is(res);
+		int retcode = is.i32();
+		is.u8();                         // version
+		is.u32();                        // id
+		std::string raw = is.octets();   // UTF-16LE
+		return is.ok && retcode == 0 ? utf16_to_utf8(raw) : std::string();
+	}
+
+	bool is_online(int userid)
+	{
+		std::lock_guard<std::mutex> l(m);
+		return online.count(userid) != 0;
+	}
+
+	bool kick_id(int userid)
+	{
+		std::lock_guard<std::mutex> l(m);
+		if (delivery == INVALID_SOCKET || !online.count(userid)) return false;
+		OStream o;
+		o.i32(userid).u32(0).u8(0);
+		std::string f = frame(proto::KICKOUTUSER, o.b);
+		::send(delivery, f.data(), (int)f.size(), 0);
+		return true;
 	}
 
 	bool delivery_connected()
@@ -1555,6 +1591,7 @@ public:
 		static const char *const pat[] = {
 			"substance name ", "Loading Good ID:", " register a operater",
 			"OnAbortSession",
+			"GameDBServer::OnAddSession", "GameDBServer::OnDelSession",   // pwserver's own queries (list, account delete)
 			"\xce\xaa\xca\xb1\xd0\xa7\xce\xef\xc6\xb7",   // GBK "timed item" list
 			"\xc1\xac\xbd\xd3\xd4\xb6\xb3\xcc\xd3\xce\xcf\xb7",   // GBK "connect remote game server" list
 		};
@@ -1798,7 +1835,7 @@ static void help()
 		"  list                           jogadores online",
 		"  account create <conta> <senha> criar conta",
 		"  account passwd <conta> <senha> trocar senha",
-		"  account delete <conta>         apagar conta",
+		"  account delete <conta>         apagar conta e personagens (derruba se online)",
 		"  accounts                       listar contas",
 		"  op <conta> / deop <conta>      dar / tirar GM",
 		"  kick <conta>                   derrubar jogador",
@@ -1809,6 +1846,77 @@ static void help()
 		"  exit                           parar tudo e sair",
 	};
 	for (const char *l : lines) logf("help", C_WHITE, "%s", l);
+}
+
+// account delete: block new logins, kick the player, then delete every
+// character the way gdeliveryd does (DBDeleteRole in gamedbd, name freed in
+// uniquenamed, faction told to gfactiond)
+static void delete_account(const std::string &name)
+{
+	Account acc;
+	if (!g_accounts.find(name, acc)) { ERR("conta nao encontrada"); return; }
+
+	// characters of the account (GetUserRoles 3401); also proves gamedbd is up
+	std::vector<std::pair<int, std::string>> roles;
+	{
+		OStream arg;
+		arg.i32(acc.userid);
+		std::string res;
+		if (!gnet_rpc(29400, 3401, arg.b, res)) {
+			ERR("gamedbd nao respondeu - o servidor precisa estar rodando para apagar os personagens; nada foi apagado");
+			return;
+		}
+		IStream is(res);
+		int retcode = is.i32();
+		if (retcode == 0) {
+			uint32_t n = is.compact();
+			for (uint32_t i = 0; i < n && is.ok; ++i) {
+				int rid = is.i32();
+				std::string raw = is.octets();
+				if (is.ok) roles.push_back({ rid, utf16_to_utf8(raw) });
+			}
+		}   // otherwise the account never created a character
+	}
+
+	std::string err;
+	if (!g_accounts.remove(name, err)) { ERR("%s", err.c_str()); return; }   // no new logins from here on
+	INFO("conta '%s' apagada", name.c_str());
+
+	if (g_auth.is_online(acc.userid)) {
+		INFO("'%s' esta online - desconectando...", name.c_str());
+		g_auth.kick_id(acc.userid);
+		for (int i = 0; i < 300 && g_auth.is_online(acc.userid); ++i) Sleep(100);
+		if (g_auth.is_online(acc.userid)) WARN("'%s' nao saiu em 30 s; apagando os personagens mesmo assim", name.c_str());
+		Sleep(3000);   // let the gs finish saving the character before it is deleted
+	}
+
+	int zone = g_props.geti("zone-id"), ok = 0;
+	for (auto &r : roles) {
+		OStream arg;
+		arg.i32(r.first).u8(0);   // create_rollback = false
+		std::string res;
+		if (!gnet_rpc(29400, 3008, arg.b, res)) { ERR("  %s (roleid %d): gamedbd nao respondeu", r.second.c_str(), r.first); continue; }
+		IStream is(res);
+		int retcode = is.i32();
+		int userid = is.i32();
+		is.u32();                               // rolelist
+		uint32_t faction = is.u32();
+		std::string rolename = is.octets();     // UTF-16LE, as stored
+		if (!is.ok || retcode != 0) { ERR("  %s (roleid %d): erro %d no gamedbd", r.second.c_str(), r.first, retcode); continue; }
+		std::string ignored;
+		OStream un;
+		un.i32(userid).i32(zone).i32(r.first).octets(rolename);
+		if (!gnet_rpc(29401, 3039, un.b, ignored)) WARN("  %s: uniquenamed nao respondeu (o nome pode continuar reservado)", r.second.c_str());
+		if (faction) {
+			OStream fa;
+			fa.i32(r.first).u8((uint8_t)zone).u32(faction);
+			if (!gnet_rpc(29500, 4811, fa.b, ignored)) WARN("  %s: gfactiond nao respondeu (a faccao atualiza ao reiniciar)", r.second.c_str());
+		}
+		INFO("  personagem %s (roleid %d) apagado%s", r.second.c_str(), r.first, faction ? " e removido da faccao" : "");
+		++ok;
+	}
+	if (roles.empty()) INFO("a conta nao tinha personagens");
+	else INFO("%d de %d personagem(ns) apagado(s)", ok, (int)roles.size());
 }
 
 static void command(const std::string &line)
@@ -1896,8 +2004,7 @@ static void command(const std::string &line)
 			if (g_accounts.set_password(a[2], a[3], err)) INFO("senha de '%s' alterada", a[2].c_str());
 			else ERR("%s", err.c_str());
 		} else if (sub == "delete" && a.size() == 3) {
-			if (g_accounts.remove(a[2], err)) INFO("conta '%s' apagada (personagens continuam no banco)", a[2].c_str());
-			else ERR("%s", err.c_str());
+			delete_account(a[2]);
 		} else ERR("uso: account create|passwd <conta> <senha>  /  account delete <conta>");
 	}
 	else if ((c == "op" || c == "deop") && a.size() == 2) {
