@@ -327,8 +327,8 @@ struct PropDef { const char *key, *def, *comment; };
 
 static const PropDef PROP_DEFS[] = {
 	{ "server-name",       "Perfect World",  "Nome mostrado no console" },
-	{ "zone-id",           "1",              "ID da zona (servidor) - igual ao usado pelo client" },
-	{ "aid",               "1",              "ID da area (aid)" },
+	{ "zone-id",           "1",              "ID da zona (numero do servidor) - preferencialmente deixe 1" },
+	{ "aid",               "1",              "ID da area (grupo de servidores) - preferencialmente deixe 1" },
 	{ "link-port",         "29000",          "Porta TCP onde os jogadores conectam (glinkd). Libere no firewall/roteador" },
 	{ "link-bind-address", "0.0.0.0",        "Endereco em que o glinkd escuta (0.0.0.0 = todas as placas de rede)" },
 	{ "max-players",       "3000",           "Limite de jogadores conectados no glinkd" },
@@ -368,8 +368,11 @@ public:
 			v[trim(l.substr(0, eq))] = trim(l.substr(eq + 1));
 		}
 		bool missing = false;
-		for (const PropDef &d : PROP_DEFS)
+		for (const PropDef &d : PROP_DEFS) {
 			if (!v.count(d.key)) { v[d.key] = d.def; missing = true; }
+			// a description changed in a new pwserver: rewrite (values are kept)
+			if (data.find(std::string("# ") + d.comment + "\r\n") == std::string::npos) missing = true;
+		}
 		if (!existed || missing) save();
 		return existed;
 	}
