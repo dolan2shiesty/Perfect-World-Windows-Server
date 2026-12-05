@@ -340,6 +340,8 @@ static const PropDef PROP_DEFS[] = {
 	{ "debug",             "false",          "Mostrar mensagens de depuracao do auth" },
 	{ "exp-rate",          "1",              "Multiplicador de EXP do servidor (1 a 10, em passos de 0.5) - use o comando exp" },
 	{ "exp-rate-until",    "0",              "Fim do evento de EXP (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
+	{ "drop-rate",         "1",              "Drop de itens: 1 = normal, 2 = em dobro - use o comando drop" },
+	{ "drop-rate-until",   "0",              "Fim do evento de drop (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
 };
 
 class Properties
@@ -1946,6 +1948,7 @@ static void help()
 		"  kick <conta>                   derrubar jogador",
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
 		"  exp [<mult> [duracao] | off]   evento de EXP do servidor (ex: exp 2 3h, exp 1.5 1d, exp off)",
+		"  drop [on [duracao] | off]      evento de drop de itens em dobro (ex: drop on 3h, drop off)",
 		"  restart <servico|mapa>         reiniciar um servico ou mapa (ex: restart gs, restart is61)",
 		"  start / stop                   iniciar / parar todos os servicos",
 		"  start <mapa> / stop <mapa>     iniciar / parar um mapa (ex: start is05, stop gs-is05)",
@@ -2111,78 +2114,100 @@ static std::string format_duration(long long secs)
 	return b;
 }
 
-static std::mutex g_exp_m;
-static int g_exp_gen = 0;           // gdeliveryd connection the rate was applied to
-static int g_exp_applied = 10;      // factor x10 in effect there (10 = normal)
+// Server-wide rate events (exp, drop): a multiplier, optionally until a time,
+// kept in server.properties and pushed to gdeliveryd, which tells every gs.
+struct RateEvent
+{
+	const char *cmd;            // console command
+	const char *what;           // shown to the admin
+	const char *prop_rate, *prop_until;
+	uint8_t attr;               // Privilege::PRV_*
+	bool switch_only;           // the server only knows on (2x) / off for it
+	std::mutex m;
+	int gen = 0;                // gdeliveryd connection the rate was applied to
+	int applied = 10;           // factor x10 in effect there (10 = normal)
+};
+// EXP takes a multiplier (gs: factor x10, 1.0 .. 10.0); the item drop is the
+// server's on/off "double drop" switch (gs: double_drop = 2 rolls per kill)
+static RateEvent g_exp_event  = { "exp",  "EXP",            "exp-rate",  "exp-rate-until",  204 /* PRV_DOUBLEEXP */,    false };
+static RateEvent g_drop_event = { "drop", "drop de itens",  "drop-rate", "drop-rate-until", 212 /* PRV_DOUBLEOBJECT */, true };
 
 // factor x10 the server should have now; ends an expired event
-static int exp_wanted()
+static int event_wanted(RateEvent &e)
 {
-	int factor = (int)(atof(g_props.get("exp-rate").c_str()) * 10 + 0.5);
+	int factor = (int)(atof(g_props.get(e.prop_rate).c_str()) * 10 + 0.5);
 	if (factor < 10 || factor > 100 || factor % 5) factor = 10;
-	time_t until = parse_when(g_props.get("exp-rate-until"));
+	if (e.switch_only && factor != 10) factor = 20;
+	time_t until = parse_when(g_props.get(e.prop_until));
 	if (factor != 10 && until && time(NULL) >= until) {
-		g_props.set("exp-rate", "1");
-		g_props.set("exp-rate-until", "0");
+		g_props.set(e.prop_rate, "1");
+		g_props.set(e.prop_until, "0");
 		g_props.save();
-		logf("exp", C_YELLOW, "o evento de EXP terminou - EXP de volta ao normal (1x)");
+		logf(e.cmd, C_YELLOW, "o evento de %s terminou - de volta ao normal (1x)", e.what);
 		factor = 10;
 	}
 	return factor;
 }
 
-// GMSetGameAttri (377) PRV_DOUBLEEXP (204) to gdeliveryd, which tells every gs.
-// pwserver announces itself as a web tool (AnnounceLinkType 372, type 0) so
-// gdeliveryd does not take the short connection for a glinkd
-static bool exp_apply(int factor)
+// GMSetGameAttri (377) to gdeliveryd. pwserver announces itself as a web tool
+// (AnnounceLinkType 372, type 0) so gdeliveryd does not take the short
+// connection for a glinkd. The value is the factor x10 (gs serverstat.cpp)
+static bool event_apply(RateEvent &e, int factor)
 {
 	OStream val;
-	val.u8((uint8_t)factor);
+	val.u8(e.switch_only ? (factor > 10 ? 1 : 0) : (uint8_t)factor);
 	OStream arg;
-	arg.i32(0 /* gmroleid */).u32(0 /* localsid */).u8(204).octets(val.b);
+	arg.i32(0 /* gmroleid */).u32(0 /* localsid */).u8(e.attr).octets(val.b);
 	OStream lt;
 	lt.u8(0);   // LINK_TYPE_IWEB
 	std::string res;
 	return gnet_rpc(29100, 377, arg.b, res, 5000, frame(372, lt.b)) && res.size() >= 4 && IStream(res).i32() == 0;
 }
 
-static void exp_tick()
+static void event_tick(RateEvent &e)
 {
-	std::lock_guard<std::mutex> l(g_exp_m);
-	int factor = exp_wanted();
+	std::lock_guard<std::mutex> l(e.m);
+	int factor = event_wanted(e);
 	int gen = g_auth.generation();
-	if (!gen) return;                                       // gdeliveryd not connected
-	if (gen != g_exp_gen) { g_exp_gen = gen; g_exp_applied = 10; }   // fresh gdeliveryd starts at 1x
-	if (factor == g_exp_applied) return;
-	if (exp_apply(factor)) {
-		g_exp_applied = factor;
-		logf("exp", C_GREEN, "EXP do servidor agora: %gx", factor / 10.0);
+	if (!gen) return;                                    // gdeliveryd not connected
+	if (gen != e.gen) { e.gen = gen; e.applied = 10; }   // a fresh gdeliveryd starts at 1x
+	if (factor == e.applied) return;
+	if (event_apply(e, factor)) {
+		e.applied = factor;
+		logf(e.cmd, C_GREEN, "%s do servidor agora: %gx", e.what, factor / 10.0);
 	}
 }
 
-static void exp_loop()
+static void events_loop()
 {
 	while (!g_mgr.quit) {
-		exp_tick();
+		event_tick(g_exp_event);
+		event_tick(g_drop_event);
 		for (int i = 0; i < 20 && !g_mgr.quit; ++i) Sleep(100);
 	}
 }
 
-static void exp_command(const std::vector<std::string> &a)
+static void event_command(RateEvent &e, const std::vector<std::string> &a)
 {
 	if (a.size() == 1) {
-		int factor = exp_wanted();
-		time_t until = parse_when(g_props.get("exp-rate-until"));
-		if (factor == 10) INFO("EXP do servidor: 1x (normal) - para um evento: exp <multiplicador> [duracao], ex: exp 2 3h");
-		else if (until) INFO("EXP do servidor: %gx ate %s (faltam %s)", factor / 10.0, format_when(until).c_str(),
+		int factor = event_wanted(e);
+		time_t until = parse_when(g_props.get(e.prop_until));
+		if (factor == 10) INFO("%s do servidor: 1x (normal) - para um evento: %s %s [duracao], ex: %s %s 3h", e.what, e.cmd,
+		                       e.switch_only ? "on" : "<multiplicador>", e.cmd, e.switch_only ? "on" : "2");
+		else if (until) INFO("%s do servidor: %gx ate %s (faltam %s)", e.what, factor / 10.0, format_when(until).c_str(),
 		                     format_duration(until - time(NULL)).c_str());
-		else INFO("EXP do servidor: %gx (sem prazo; termine com: exp off)", factor / 10.0);
-		if (g_auth.generation() && g_exp_applied != factor) WARN("ainda nao aplicado no gdeliveryd");
+		else INFO("%s do servidor: %gx (sem prazo; termine com: %s off)", e.what, factor / 10.0, e.cmd);
+		if (g_auth.generation() && e.applied != factor) WARN("ainda nao aplicado no gdeliveryd");
 		return;
 	}
 	std::string m = lower(a[1]);
 	for (char &ch : m) if (ch == ',') ch = '.';
 	if (!m.empty() && m.back() == 'x') m.pop_back();
+	if (e.switch_only && (m == "on" || m == "2")) m = "2";
+	else if (e.switch_only && m != "off" && m != "1") {
+		ERR("uso: %s on [duracao] (drop em dobro) ou %s off - ex: %s on 3h", e.cmd, e.cmd, e.cmd);
+		return;
+	}
 	double rate = m == "off" || m == "normal" ? 1.0 : atof(m.c_str());
 	int factor = (int)(rate * 10 + 0.5);
 	if (rate <= 0 || factor < 10 || factor > 100 || factor % 5 || std::fabs(rate * 10 - factor) > 0.01) {
@@ -2196,15 +2221,15 @@ static void exp_command(const std::vector<std::string> &a)
 	}
 	char rs[16];
 	snprintf(rs, sizeof(rs), "%g", factor / 10.0);
-	g_props.set("exp-rate", rs);
-	g_props.set("exp-rate-until", factor != 10 && secs ? format_when(time(NULL) + (time_t)secs) : "0");
+	g_props.set(e.prop_rate, rs);
+	g_props.set(e.prop_until, factor != 10 && secs ? format_when(time(NULL) + (time_t)secs) : "0");
 	g_props.save();
-	if (factor == 10) INFO("evento de EXP encerrado - EXP normal (1x)");
-	else if (secs) INFO("evento de EXP: %gx por %s (ate %s)", factor / 10.0, format_duration(secs).c_str(),
-	                    g_props.get("exp-rate-until").c_str());
-	else INFO("evento de EXP: %gx sem prazo (termine com: exp off)", factor / 10.0);
+	if (factor == 10) INFO("evento de %s encerrado - normal (1x)", e.what);
+	else if (secs) INFO("evento de %s: %gx por %s (ate %s)", e.what, factor / 10.0, format_duration(secs).c_str(),
+	                    g_props.get(e.prop_until).c_str());
+	else INFO("evento de %s: %gx sem prazo (termine com: %s off)", e.what, factor / 10.0, e.cmd);
 	if (!g_auth.generation()) WARN("gdeliveryd nao esta conectado - sera aplicado quando o servidor subir");
-	exp_tick();
+	event_tick(e);
 }
 
 // account delete: block new logins, kick the player, then delete every
@@ -2385,7 +2410,8 @@ static void command(const std::string &line)
 	}
 	else if (c == "give" && (a.size() == 3 || a.size() == 4)) give_item(a[1], a[2], a.size() == 4 ? a[3] : std::string());
 	else if (c == "give") ERR("uso: give <id do personagem> <id do item> [quantidade]");
-	else if (c == "exp") exp_command(a);
+	else if (c == "exp") event_command(g_exp_event, a);
+	else if (c == "drop") event_command(g_drop_event, a);
 	else if (c == "kick" && a.size() == 2) {
 		if (g_auth.kick(a[1])) INFO("'%s' derrubado", a[1].c_str());
 		else ERR("'%s' nao esta online", a[1].c_str());
@@ -2454,7 +2480,7 @@ int main()
 	if (!g_auth.start(g_props.geti("auth-port"))) return 1;
 	g_mgr.watchdog = std::thread(&Manager::watch, &g_mgr);
 	g_mgr.follower = std::thread(&Manager::follow_formatlog, &g_mgr);
-	std::thread(exp_loop).detach();
+	std::thread(events_loop).detach();
 
 	std::thread starter([] { g_mgr.start_all(); });
 	starter.detach();
