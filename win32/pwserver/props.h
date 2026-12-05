@@ -1,0 +1,185 @@
+// server.properties and the INI (gamesys.conf) patching helpers
+#pragma once
+#include "common.h"
+
+struct PropDef { const char *key, *def, *comment; };
+
+inline const PropDef PROP_DEFS[] = {
+	{ "server-name",       "Perfect World",  "Nome mostrado no console" },
+	{ "zone-id",           "1",              "ID da zona (numero do servidor) - preferencialmente deixe 1" },
+	{ "aid",               "1",              "ID da area (grupo de servidores) - preferencialmente deixe 1" },
+	{ "link-port",         "29000",          "Porta TCP onde os jogadores conectam (glinkd). Libere no firewall/roteador" },
+	{ "link-bind-address", "0.0.0.0",        "Endereco em que o glinkd escuta (0.0.0.0 = todas as placas de rede)" },
+	{ "max-players",       "3000",           "Limite de jogadores conectados no glinkd" },
+	{ "auth-port",         "29200",          "Porta interna do auth embutido (gdeliveryd conecta aqui)" },
+	{ "auto-restart",      "true",           "Reiniciar automaticamente um servico que cair" },
+	{ "start-gs",          "auto",           "auto = inicia o gs se houver dados do mundo; true / false" },
+	{ "gs-instances",      "gs01,is61",      "Instancias de mapa do gs (separadas por virgula); is61 = mapa inicial dos personagens novos" },
+	{ "gamed-dir",         "gamed",          "Pasta com os dados do servidor de jogo (config/, world/, gs.conf ...)" },
+	{ "gm-on-create",      "false",          "Contas novas ja nascem GM" },
+	{ "accounts-db",       "accounts.db",    "Banco de contas (SQLite), relativo a pasta do pwserver ou caminho completo" },
+	{ "debug",             "false",          "Mostrar mensagens de depuracao do auth" },
+	{ "exp-rate",          "1",              "Multiplicador de EXP do servidor (1 a 10, em passos de 0.5) - use o comando exp" },
+	{ "exp-rate-until",    "0",              "Fim do evento de EXP (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
+	{ "drop-rate",         "1",              "Drop de itens: 1 = normal, 2 = em dobro - use o comando drop" },
+	{ "drop-rate-until",   "0",              "Fim do evento de drop (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
+	{ "fallback-pos",      "510 650",        "Jogador cujo mapa esta desligado entra no mundo (gs01) nesta coordenada: X Y como no mapa do jogo, e a altura opcional (sem altura = no chao). Vazio = desligado. Vale ao reiniciar gs e gdeliveryd" },
+};
+
+class Properties
+{
+	std::map<std::string, std::string> v;
+	mutable std::recursive_mutex mu;   // the console and the exp event thread both use it
+public:
+	std::string path;
+
+	bool load(const std::string &p)
+	{
+		path = p;
+		bool existed = file_exists(p);
+		std::string data;
+		if (existed) read_file(p, data);
+		for (const std::string &raw : split(data, '\n')) {
+			std::string l = trim(raw);
+			if (l.empty() || l[0] == '#' || l[0] == '!') continue;
+			size_t eq = l.find('=');
+			if (eq == std::string::npos) continue;
+			v[trim(l.substr(0, eq))] = trim(l.substr(eq + 1));
+		}
+		bool missing = false;
+		for (const PropDef &d : PROP_DEFS) {
+			if (!v.count(d.key)) { v[d.key] = d.def; missing = true; }
+			// a description changed in a new pwserver: rewrite (values are kept)
+			if (data.find(std::string("# ") + d.comment + "\r\n") == std::string::npos) missing = true;
+		}
+		if (!existed || missing) save();
+		return existed;
+	}
+
+	void set(const std::string &k, const std::string &value)
+	{
+		std::lock_guard<std::recursive_mutex> l(mu);
+		v[k] = value;
+	}
+
+	void save()
+	{
+		std::lock_guard<std::recursive_mutex> l(mu);
+		std::ostringstream o;
+		o << "# Configuracao do servidor - edite e reinicie o pwserver\r\n";
+		o << "# Gerado em " << now_str("%Y-%m-%d %H:%M:%S") << "\r\n";
+		std::set<std::string> known;
+		for (const PropDef &d : PROP_DEFS) {
+			o << "\r\n# " << d.comment << "\r\n" << d.key << "=" << v[d.key] << "\r\n";
+			known.insert(d.key);
+		}
+		for (auto &kv : v)
+			if (!known.count(kv.first)) o << kv.first << "=" << kv.second << "\r\n";
+		write_file(path, o.str());
+	}
+
+	std::string get(const std::string &k) const
+	{
+		std::lock_guard<std::recursive_mutex> l(mu);
+		auto it = v.find(k);
+		return it == v.end() ? std::string() : it->second;
+	}
+	int geti(const std::string &k) const { return atoi(get(k).c_str()); }
+	bool getb(const std::string &k) const
+	{
+		std::string s = lower(get(k));
+		return s == "true" || s == "1" || s == "yes" || s == "sim";
+	}
+};
+
+inline Properties g_props;
+
+// ===================================================================== conf (ini) patching
+
+// Sets "key = value" inside [section], keeping the file's own layout/encoding.
+// Adds the key (or the section) when missing.
+inline void conf_set(std::string &text, const std::string &section, const std::string &key, const std::string &value)
+{
+	std::vector<std::string> lines = split(text, '\n');
+	std::string cur;
+	int sec_start = -1, sec_end = -1;
+	for (size_t i = 0; i < lines.size(); ++i) {
+		std::string l = trim(lines[i]);
+		if (!l.empty() && l[0] == '[') {
+			size_t e = l.find(']');
+			std::string name = e == std::string::npos ? l.substr(1) : l.substr(1, e - 1);
+			if (sec_start >= 0 && sec_end < 0) sec_end = (int)i;
+			cur = name;
+			if (name == section && sec_start < 0) sec_start = (int)i;
+			continue;
+		}
+		if (cur != section || l.empty() || l[0] == ';' || l[0] == '#') continue;
+		size_t eq = l.find('=');
+		if (eq == std::string::npos) continue;
+		if (trim(l.substr(0, eq)) != key) continue;
+		// keep everything up to and including '=' plus the whitespace after it
+		std::string &raw = lines[i];
+		size_t req = raw.find('=');
+		size_t vs = raw.find_first_not_of(" \t", req + 1);
+		std::string cr = (!raw.empty() && raw.back() == '\r') ? "\r" : "";
+		raw = raw.substr(0, vs == std::string::npos ? req + 1 : vs) + value + cr;
+		text.clear();
+		for (size_t j = 0; j < lines.size(); ++j) { text += lines[j]; if (j + 1 < lines.size()) text += '\n'; }
+		return;
+	}
+	if (sec_start < 0) {
+		if (!text.empty() && text.back() != '\n') text += "\n";
+		text += "\n[" + section + "]\n" + key + "\t\t=\t" + value + "\n";
+		return;
+	}
+	if (sec_end < 0) sec_end = (int)lines.size();
+	// insert before trailing blank lines of the section
+	int at = sec_end;
+	while (at - 1 > sec_start && trim(lines[at - 1]).empty()) --at;
+	lines.insert(lines.begin() + at, key + "\t\t=\t" + value);
+	text.clear();
+	for (size_t j = 0; j < lines.size(); ++j) { text += lines[j]; if (j + 1 < lines.size()) text += '\n'; }
+}
+
+inline std::string conf_get(const std::string &text, const std::string &section, const std::string &key)
+{
+	std::string cur;
+	for (const std::string &raw : split(text, '\n')) {
+		std::string l = trim(raw);
+		if (!l.empty() && l[0] == '[') {
+			size_t e = l.find(']');
+			cur = e == std::string::npos ? l.substr(1) : l.substr(1, e - 1);
+			continue;
+		}
+		if (cur != section || l.empty() || l[0] == ';' || l[0] == '#') continue;
+		size_t eq = l.find('=');
+		if (eq != std::string::npos && trim(l.substr(0, eq)) == key) return trim(l.substr(eq + 1));
+	}
+	return std::string();
+}
+
+inline std::vector<std::string> conf_sections(const std::string &text)
+{
+	std::vector<std::string> out;
+	for (const std::string &raw : split(text, '\n')) {
+		std::string l = trim(raw);
+		if (l.empty() || l[0] != '[') continue;
+		size_t e = l.find(']');
+		out.push_back(e == std::string::npos ? l.substr(1) : l.substr(1, e - 1));
+	}
+	return out;
+}
+
+// Linux configs let clients "connect" to 0.0.0.0 (= this machine); Winsock
+// refuses that, so every *Client section aimed at 0.0.0.0 gets 127.0.0.1
+inline void conf_fix_client_addresses(std::string &c)
+{
+	for (const std::string &s : conf_sections(c))
+		if (s.find("Client") != std::string::npos && conf_get(c, s, "address") == "0.0.0.0")
+			conf_set(c, s, "address", "127.0.0.1");
+}
+
+inline bool is_number(const std::string &s)
+{
+	return !s.empty() && s.find_first_not_of("0123456789") == std::string::npos;
+}

@@ -1,0 +1,315 @@
+// pwserver: includes, small helpers and the console/file logger
+#pragma once
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <io.h>
+#include <fcntl.h>
+
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
+#include <openssl/rand.h>
+#include <sqlite3.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <cmath>
+#include <condition_variable>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+inline const char *PWSERVER_VERSION = "1.0";
+
+// ===================================================================== utils
+
+inline std::string trim(const std::string &s)
+{
+	size_t b = s.find_first_not_of(" \t\r\n");
+	if (b == std::string::npos) return std::string();
+	size_t e = s.find_last_not_of(" \t\r\n");
+	return s.substr(b, e - b + 1);
+}
+
+inline std::string lower(std::string s)
+{
+	for (char &c : s) c = (char)tolower((unsigned char)c);
+	return s;
+}
+
+inline std::vector<std::string> split(const std::string &s, char sep)
+{
+	std::vector<std::string> v;
+	std::string cur;
+	for (char c : s) {
+		if (c == sep) { v.push_back(cur); cur.clear(); }
+		else cur += c;
+	}
+	v.push_back(cur);
+	return v;
+}
+
+inline std::vector<std::string> split_ws(const std::string &s)
+{
+	std::vector<std::string> v;
+	std::istringstream is(s);
+	std::string w;
+	while (is >> w) v.push_back(w);
+	return v;
+}
+
+inline std::wstring widen(const std::string &s)
+{
+	if (s.empty()) return std::wstring();
+	int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), NULL, 0);
+	std::wstring w(n, L'\0');
+	MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], n);
+	return w;
+}
+
+inline std::string narrow(const std::wstring &w)
+{
+	if (w.empty()) return std::string();
+	int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), NULL, 0, NULL, NULL);
+	std::string s(n, '\0');
+	WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), &s[0], n, NULL, NULL);
+	return s;
+}
+
+inline bool valid_utf8(const std::string &s)
+{
+	return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), (int)s.size(), NULL, 0) > 0 || s.empty();
+}
+
+// daemons print GBK (Chinese) text; show it readable on a UTF-8 console
+inline std::string to_utf8_display(const std::string &s)
+{
+	if (valid_utf8(s)) return s;
+	int n = MultiByteToWideChar(936, 0, s.data(), (int)s.size(), NULL, 0);
+	if (n <= 0) return s;
+	std::wstring w(n, L'\0');
+	MultiByteToWideChar(936, 0, s.data(), (int)s.size(), &w[0], n);
+	return narrow(w);
+}
+
+inline bool file_exists(const std::string &p)
+{
+	DWORD a = GetFileAttributesW(widen(p).c_str());
+	return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+inline bool dir_exists(const std::string &p)
+{
+	DWORD a = GetFileAttributesW(widen(p).c_str());
+	return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+inline void make_dirs(const std::string &p)
+{
+	for (size_t i = 1; i <= p.size(); ++i)
+		if (i == p.size() || p[i] == '/' || p[i] == '\\')
+			CreateDirectoryW(widen(p.substr(0, i)).c_str(), NULL);
+}
+
+inline bool read_file(const std::string &p, std::string &out)
+{
+	std::ifstream f(widen(p).c_str(), std::ios::binary);
+	if (!f) return false;
+	std::ostringstream ss;
+	ss << f.rdbuf();
+	out = ss.str();
+	return true;
+}
+
+inline bool write_file(const std::string &p, const std::string &data)
+{
+	std::string tmp = p + ".tmp";
+	{
+		std::ofstream f(widen(tmp).c_str(), std::ios::binary | std::ios::trunc);
+		if (!f) return false;
+		f << data;
+		if (!f) return false;
+	}
+	return MoveFileExW(widen(tmp).c_str(), widen(p).c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+}
+
+inline bool copy_file(const std::string &from, const std::string &to, bool overwrite)
+{
+	return CopyFileW(widen(from).c_str(), widen(to).c_str(), overwrite ? FALSE : TRUE) != 0;
+}
+
+// recursive copy of a template directory; existing files are kept unless overwrite
+inline void copy_tree(const std::string &from, const std::string &to, bool overwrite)
+{
+	make_dirs(to);
+	WIN32_FIND_DATAW fd;
+	HANDLE h = FindFirstFileW(widen(from + "\\*").c_str(), &fd);
+	if (h == INVALID_HANDLE_VALUE) return;
+	do {
+		std::string name = narrow(fd.cFileName);
+		if (name == "." || name == "..") continue;
+		std::string src = from + "\\" + name, dst = to + "\\" + name;
+		if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) copy_tree(src, dst, overwrite);
+		else copy_file(src, dst, overwrite);
+	} while (FindNextFileW(h, &fd));
+	FindClose(h);
+}
+
+inline std::string exe_dir()
+{
+	wchar_t buf[MAX_PATH * 2];
+	DWORD n = GetModuleFileNameW(NULL, buf, sizeof(buf) / sizeof(buf[0]));
+	std::wstring p(buf, n);
+	size_t i = p.find_last_of(L"\\/");
+	return narrow(i == std::wstring::npos ? L"." : p.substr(0, i));
+}
+
+inline std::string now_str(const char *fmt = "%H:%M:%S")
+{
+	time_t t = time(NULL);
+	struct tm tmv;
+	localtime_s(&tmv, &t);
+	char b[64];
+	strftime(b, sizeof(b), fmt, &tmv);
+	return b;
+}
+
+inline std::string hex(const unsigned char *p, size_t n)
+{
+	static const char *d = "0123456789abcdef";
+	std::string s;
+	for (size_t i = 0; i < n; ++i) { s += d[p[i] >> 4]; s += d[p[i] & 15]; }
+	return s;
+}
+
+inline bool unhex(const std::string &s, std::string &out)
+{
+	if (s.size() % 2) return false;
+	out.clear();
+	for (size_t i = 0; i < s.size(); i += 2) {
+		auto v = [](char c) -> int {
+			if (c >= '0' && c <= '9') return c - '0';
+			c = (char)tolower((unsigned char)c);
+			if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+			return -1;
+		};
+		int a = v(s[i]), b = v(s[i + 1]);
+		if (a < 0 || b < 0) return false;
+		out += (char)(a * 16 + b);
+	}
+	return true;
+}
+
+inline std::string md5_raw(const std::string &data)
+{
+	unsigned char out[EVP_MAX_MD_SIZE];
+	unsigned int n = 0;
+	EVP_Digest(data.data(), data.size(), out, &n, EVP_md5(), NULL);
+	return std::string((char *)out, n);
+}
+
+// ===================================================================== logging
+
+enum Color { C_DEFAULT = 7, C_GRAY = 8, C_GREEN = 10, C_CYAN = 11, C_RED = 12, C_MAGENTA = 13, C_YELLOW = 14, C_WHITE = 15 };
+
+class Logger
+{
+	std::mutex m;
+	FILE *file = nullptr;
+	HANDLE console = INVALID_HANDLE_VALUE;
+	bool is_console = false;
+public:
+	bool debug = false;
+
+	void open(const std::string &dir)
+	{
+		make_dirs(dir);
+		std::string latest = dir + "\\latest.log";
+		if (file_exists(latest)) {
+			// keep the previous run, like Minecraft does
+			WIN32_FILE_ATTRIBUTE_DATA a;
+			std::string stamp = now_str("%Y-%m-%d_%H-%M-%S");
+			if (GetFileAttributesExW(widen(latest).c_str(), GetFileExInfoStandard, &a)) {
+				SYSTEMTIME st;
+				FILETIME lt;
+				FileTimeToLocalFileTime(&a.ftLastWriteTime, &lt);
+				FileTimeToSystemTime(&lt, &st);
+				char b[64];
+				snprintf(b, sizeof(b), "%04d-%02d-%02d_%02d-%02d-%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+				stamp = b;
+			}
+			MoveFileExW(widen(latest).c_str(), widen(dir + "\\" + stamp + ".log").c_str(), MOVEFILE_REPLACE_EXISTING);
+		}
+		file = _wfopen(widen(latest).c_str(), L"ab");
+		console = GetStdHandle(STD_OUTPUT_HANDLE);
+		DWORD mode;
+		is_console = GetConsoleMode(console, &mode) != 0;
+	}
+
+	// to_console=false: only logs/latest.log (used for chatty startup output)
+	void line(const std::string &source, const std::string &text, int color, bool to_console = true)
+	{
+		std::lock_guard<std::mutex> l(m);
+		std::string ts = now_str();
+		std::string msg = to_utf8_display(text);
+		if (!to_console) {
+		} else if (is_console) {
+			SetConsoleTextAttribute(console, C_GRAY);
+			std::string head = "[" + ts + "] ";
+			fwrite(head.data(), 1, head.size(), stdout);
+			SetConsoleTextAttribute(console, (WORD)color);
+			std::string src = "[" + source + "] ";
+			fwrite(src.data(), 1, src.size(), stdout);
+			SetConsoleTextAttribute(console, (WORD)(color == C_RED || color == C_YELLOW ? color : C_DEFAULT));
+			fwrite(msg.data(), 1, msg.size(), stdout);
+			fputc('\n', stdout);
+			SetConsoleTextAttribute(console, C_DEFAULT);
+		} else {
+			std::string s = "[" + ts + "] [" + source + "] " + msg + "\n";
+			fwrite(s.data(), 1, s.size(), stdout);
+		}
+		fflush(stdout);
+		if (file) {
+			std::string s = "[" + now_str("%Y-%m-%d %H:%M:%S") + "] [" + source + "] " + msg + "\n";
+			fwrite(s.data(), 1, s.size(), file);
+			fflush(file);
+		}
+	}
+};
+
+inline Logger g_log;
+
+inline void logf(const char *src, int color, const char *fmt, ...)
+{
+	char buf[4096];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+	g_log.line(src, buf, color);
+}
+
+#define INFO(...)  logf("pwserver", C_WHITE, __VA_ARGS__)
+#define WARN(...)  logf("pwserver", C_YELLOW, __VA_ARGS__)
+#define ERR(...)   logf("pwserver", C_RED, __VA_ARGS__)
