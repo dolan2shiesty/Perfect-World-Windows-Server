@@ -5,8 +5,8 @@ Como usar
 ---------
 1. Dê dois cliques em pwserver.exe.
    Na primeira vez ele cria:
-     server.properties   configurações (porta, zona, limite de jogadores...)
-     accounts.txt        contas dos jogadores
+     server.properties   configurações (portas, zona, mapas, eventos...)
+     accounts.db         banco de contas dos jogadores (SQLite)
      run\                pastas de trabalho e bancos de dados de cada serviço
      logs\latest.log     log completo (o log anterior é guardado com data)
 
@@ -36,21 +36,74 @@ originais como gs.conf.linux / gsalias.conf.linux. Sem ela, todos os outros
 serviços sobem normalmente (login, banco, facções), mas o gs não inicia e
 não é possível entrar em um mapa.
 
+Os nomes dos mapas mostrados no comando maps vêm de gamed\maps.txt
+(uma linha por mapa:  is05=Nome do mapa).
+
 
 Comandos do console
 -------------------
   help                             lista de comandos
   status                           estado de cada serviço
-  list                             jogadores online
-  accounts                         lista de contas
+  list                             jogadores online (com o roleid de cada personagem)
+
+Contas
+  accounts                         lista de contas (com o último login)
   account create <conta> <senha>   cria conta
   account passwd <conta> <senha>   troca a senha
-  account delete <conta>           apaga a conta
+  account delete <conta>           apaga a conta e os personagens (derruba se online)
   op <conta> / deop <conta>        dá / tira GM (vale no próximo login)
   kick <conta>                     derruba o jogador
-  restart <serviço>                reinicia um serviço (ex: restart gs)
+  backup                           cópia do banco de contas em backups\
+                                   (pode rodar com o servidor ligado)
+
+Jogadores
+  give <roleid> <item> [qtd]       envia itens pelo correio (ex: give 1024 19)
+  gold <conta> <quantidade>        envia gold da loja para a conta (ex: gold dolan 1000)
+  unstuck <roleid>                 leva o jogador (online) para a cidade mais próxima
+
+Eventos
+  exp [<mult> [duração] | off]     evento de EXP: 1 a 10, em passos de 0.5
+                                   (ex: exp 2 3h, exp 1.5 1d, exp off)
+  drop [on [duração] | off]        drop de itens em dobro (ex: drop on 3h, drop off)
+  Duração: 30m, 3h, 1d... Sem duração, o evento vale até ser desligado.
+  O evento continua valendo se o servidor for reiniciado.
+
+Serviços e mapas
+  maps [filtro]                    mapas do gs.conf e quais estão rodando
+  start <mapa> / stop <mapa>       liga / desliga um mapa (ex: start is05)
+  restart <serviço|mapa>           reinicia um serviço ou mapa (ex: restart glinkd)
   start / stop                     inicia / para todos os serviços
   exit                             desliga tudo e fecha
+
+
+Configurações (server.properties)
+---------------------------------
+Edite o arquivo e reinicie o pwserver. Cada opção tem a descrição no
+próprio arquivo. As principais:
+
+  link-port         porta dos jogadores (padrão 29000)
+  max-players       limite de jogadores conectados
+  gs-instances      mapas ligados ao iniciar (ex: gs01,is61,is05)
+  gamed-dir         pasta com os dados do mundo
+  fallback-pos      onde entra o jogador cujo mapa está desligado: "X Y" como
+                    no mapa do jogo, no mundo principal (gs01). Vazio = desligado
+  accounts-db       arquivo do banco de contas
+  zone-id / aid     identificação do servidor - preferencialmente deixe 1
+  exp-rate / drop-rate e *-until
+                    eventos em andamento (use os comandos exp e drop)
+
+
+Ping e intervalo de envio
+-------------------------
+O glinkd junta os pacotes de cada jogador e os envia em intervalos. O
+intervalo muda conforme o número de jogadores no jogo, pela linha
+sender_interval_steps de templates\glinkd\gamesys.conf:
+
+  sender_interval_steps = 0:10000, 51:20000, 200:35000, 500:50000, 800:80000
+
+Cada par é  jogadores:microssegundos  (10000 = 10 ms). Intervalos menores
+dão ping menor; maiores economizam rede e CPU com muitos jogadores. A cada
+troca de faixa o console mostra:  glinkd: N jogadores, intervalo de envio X ms
 
 
 Ordem de inicialização
@@ -62,11 +115,34 @@ Cada serviço só inicia depois que o anterior está pronto. Se um serviço
 cair, o pwserver o reinicia sozinho (auto-restart=true), até 3 vezes em
 5 minutos.
 
+Se um mapa cair com jogadores dentro, eles podem entrar de novo: quem estava
+no mundo entra em fallback-pos; quem estava numa instância (dungeon) volta
+para a entrada dela no mundo.
+
 
 Arquivos
 --------
-  server.properties     edite e reinicie o pwserver para aplicar
-  templates\            configurações originais de cada serviço
-  run\<serviço>\        cópia de trabalho; o gamesys.conf é regerado a
-                        cada início a partir do template + server.properties
+  pwserver.exe          o gerenciador (é ele que você abre)
+  bin\                  os serviços do servidor
+  server.properties     configurações - edite e reinicie o pwserver
+  accounts.db           contas (SQLite) - faça backup! (comando backup)
+  templates\            configurações de cada serviço. Para mudar uma
+                        configuração de serviço, edite AQUI
+  run\<serviço>\        cópia de trabalho; o gamesys.conf é recriado a
+                        partir de templates\ + server.properties toda vez
+                        que o pwserver inicia (o comando restart de um
+                        serviço não recria: reinicie o pwserver)
   run\gamedbd\          banco de dados dos personagens: faça backup!
+  gamed\                dados do mundo, gs.conf, maps.txt
+  logs\                 latest.log e os logs anteriores
+  backups\              cópias criadas pelo comando backup
+
+
+Atualizar o servidor
+--------------------
+Com o servidor desligado, copie da pasta dist nova:
+  pwserver.exe          -> pasta do servidor
+  bin\*.exe             -> bin\
+  templates\            -> templates\ (se a versão nova trouxer mudanças;
+                           guarde antes as suas alterações)
+Não substitua accounts.db, run\, gamed\ nem server.properties.
