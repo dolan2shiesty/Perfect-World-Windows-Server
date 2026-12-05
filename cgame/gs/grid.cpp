@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 #include <ASSERT.h>
 #include "grid.h"
 #include "config.h"
@@ -63,6 +64,9 @@ bool grid::Create(int row,int column,float step,float sx,float sz)
 
 	int total = row * column;
 	pTable = (slice *)abase::fast_allocator::raw_alloc(total*sizeof(slice));
+	// Linux mmap gave zeroed pages; on Windows the memory is not cleared, which left
+	// random spinlock/list values in the slices (instance worlds crashed in operator=)
+	memset(pTable, 0, total*sizeof(slice));
 	int i;
 	for(i = 0; i < row*column; i ++)
 	{

@@ -1339,7 +1339,32 @@ public:
 
 	// ---------------------------------------------------------------- maps (gs instances)
 
-	struct MapInfo { std::string inst; int tag, index; std::string path; bool data; };
+	struct MapInfo { std::string inst; int tag, index; std::string path; bool data; std::string name; };
+
+	// gamed\maps.txt: "instance=name", editable by the admin
+	std::map<std::string, std::string> map_names()
+	{
+		std::map<std::string, std::string> names;
+		std::string text;
+		if (!read_file(gamed + "\\maps.txt", text)) return names;
+		if (text.compare(0, 3, "\xEF\xBB\xBF") == 0) text.erase(0, 3);   // UTF-8 BOM
+		for (const std::string &raw : split(text, '\n')) {
+			std::string l = trim(raw);
+			if (l.empty() || l[0] == '#' || l[0] == ';') continue;
+			size_t eq = l.find('=');
+			if (eq == std::string::npos) continue;
+			std::string v = trim(l.substr(eq + 1));
+			names[lower(trim(l.substr(0, eq)))] = valid_utf8(v) ? v : to_utf8_display(v);
+		}
+		return names;
+	}
+
+	std::string map_label(const std::string &inst)
+	{
+		for (const MapInfo &mi : maps())
+			if (mi.inst == inst) return mi.name.empty() ? inst : inst + " (" + mi.name + ")";
+		return inst;
+	}
 
 	bool instance_exists(const std::string &inst)
 	{
@@ -1349,6 +1374,7 @@ public:
 	std::vector<MapInfo> maps()
 	{
 		std::vector<MapInfo> v;
+		std::map<std::string, std::string> names = map_names();
 		for (const std::string &sec : conf_sections(gsconf)) {
 			std::string inst;
 			if (sec.compare(0, 6, "World_") == 0) inst = sec.substr(6);
@@ -1364,6 +1390,8 @@ public:
 			std::string p = mi.path;
 			while (!p.empty() && (p.back() == '/' || p.back() == '\\')) p.pop_back();
 			mi.data = !p.empty() && dir_exists(gamed + "\\config\\" + p);
+			auto nm = names.find(lower(inst));
+			if (nm != names.end()) mi.name = nm->second;
 			v.push_back(mi);
 		}
 		return v;
@@ -2333,6 +2361,7 @@ static void command(const std::string &line)
 			if (p.roleid) {
 				role = (p.role.empty() ? std::string("?") : p.role) + " (roleid " + std::to_string(p.roleid) + ")";
 				std::string map = g_mgr.map_of_line(p.line);
+				if (!map.empty()) map = g_mgr.map_label(map);
 				if (!map.empty()) role += " entrou por " + map;
 			} else role = "selecionando personagem";
 			INFO("  %-16s userid %-6d %-15s %3dh%02d  %s", p.account.c_str(), p.userid, p.ip.c_str(), mins / 60, mins % 60, role.c_str());
@@ -2350,38 +2379,40 @@ static void command(const std::string &line)
 			int nx = i == std::string::npos ? 0 : atoi(x.inst.c_str() + i), ny = j == std::string::npos ? 0 : atoi(y.inst.c_str() + j);
 			return nx != ny ? nx < ny : x.inst < y.inst;
 		});
+		// "is05     105  Firecrag Grotto (19-People)", padded by characters (names may be UTF-8)
+		auto cell = [](const Manager::MapInfo &mi, size_t width) {
+			char head[32];
+			snprintf(head, sizeof(head), "%-7s %4d  ", mi.inst.c_str(), mi.tag);
+			std::wstring w = widen(head + (mi.name.empty() ? std::string("-") : mi.name));
+			if (w.size() > width) w = w.substr(0, width - 1) + L"~";
+			w.resize(width, L' ');
+			return narrow(w);
+		};
 		std::vector<std::string> stopped, nodata;
 		std::set<std::string> seen;
 		int running = 0;
 		for (auto &mi : all) {
 			if (!seen.insert(mi.inst).second) continue;   // listed twice in gs.conf
 			if (!filter.empty() && lower(mi.inst).find(filter) == std::string::npos && std::to_string(mi.tag) != filter &&
-			    lower(mi.path).find(filter) == std::string::npos) continue;
+			    lower(mi.path).find(filter) == std::string::npos && lower(mi.name).find(filter) == std::string::npos) continue;
 			Service *s = g_mgr.find(Manager::gs_service_name(mi.inst));
 			bool on = s && g_mgr.alive(s);
-			std::string label = mi.inst + "(" + std::to_string(mi.tag) + ")";
 			if (on) {
-				++running;
-				logf("maps", C_GREEN, "%-10s tag %-4d rodando  pid %-6lu %s", mi.inst.c_str(), mi.tag, s->pid, mi.path.c_str());
-			} else if (mi.data) stopped.push_back(label);
-			else nodata.push_back(label);
+				if (!running++) logf("maps", C_GREEN, "rodando:");
+				logf("maps", C_GREEN, "  %s pid %lu", cell(mi, 48).c_str(), s->pid);
+			} else if (mi.data) stopped.push_back(cell(mi, 48));
+			else nodata.push_back(cell(mi, 48));
 		}
 		auto rows = [](const char *title, int color, const std::vector<std::string> &v) {
 			if (v.empty()) return;
 			logf("maps", color, "%s (%d):", title, (int)v.size());
-			for (size_t i = 0; i < v.size(); i += 6) {
-				std::string line;
-				for (size_t k = i; k < v.size() && k < i + 6; ++k) {
-					std::string cell = v[k];
-					cell.resize(std::max<size_t>(cell.size() + 1, 13), ' ');
-					line += cell;
-				}
-				logf("maps", color, "  %s", line.c_str());
-			}
+			for (size_t i = 0; i < v.size(); i += 2)
+				logf("maps", color, "  %s%s", v[i].c_str(), i + 1 < v.size() ? v[i + 1].c_str() : "");
 		};
 		rows("parados", C_GRAY, stopped);
 		if (!filter.empty()) rows("sem dados em gamed\\config (nao iniciam)", C_RED, nodata);
-		INFO("%d rodando, %d parado(s) - mapa(tag); use: start <mapa> / stop <mapa> / maps <filtro>", running, (int)stopped.size());
+		INFO("%d rodando, %d parado(s) - use: start <mapa> / stop <mapa> / maps <filtro> (nomes em gamed\\maps.txt)",
+		     running, (int)stopped.size());
 	}
 	else if (c == "accounts") {
 		auto v = g_accounts.all();
@@ -2427,14 +2458,16 @@ static void command(const std::string &line)
 				if (!s) { ERR("o mapa %s nao esta rodando", inst.c_str()); continue; }
 			}
 			if (!s) { ERR("servico desconhecido: %s", a[i].c_str()); continue; }
-			if (c == "stop" && !g_mgr.alive(s)) { INFO("%s ja esta parado", s->name.c_str()); s->wanted = false; continue; }
+			bool is_map = s->exe == "gs.exe" && !s->args.empty();
+			std::string label = is_map ? g_mgr.map_label(s->args[0]) : s->name;   // "is05 (Firecrag Grotto ...)"
+			if (c == "stop" && !g_mgr.alive(s)) { INFO("%s ja esta parado", label.c_str()); s->wanted = false; continue; }
 			if (c != "start") {
-				if (s->exe == "gs.exe" && g_mgr.alive(s)) WARN("jogadores em %s serao desconectados", s->name.c_str());
+				if (is_map && g_mgr.alive(s)) WARN("jogadores em %s serao desconectados", label.c_str());
 				g_mgr.stop_one(s);
 			}
 			if (c == "stop") continue;
-			if (c == "start" && g_mgr.alive(s)) { INFO("%s ja esta rodando", s->name.c_str()); continue; }
-			if (g_mgr.start_one(s) && s->exe == "gs.exe") INFO("%s iniciado (o mapa leva alguns segundos para carregar)", s->name.c_str());
+			if (c == "start" && g_mgr.alive(s)) { INFO("%s ja esta rodando", label.c_str()); continue; }
+			if (g_mgr.start_one(s) && is_map) INFO("%s iniciado (o mapa leva alguns segundos para carregar)", label.c_str());
 		}
 	}
 	else if (c == "start") g_mgr.start_all();
