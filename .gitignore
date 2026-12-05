@@ -39,3 +39,6 @@ build-*/
 
 # original source archive (kept outside the repo)
 *.tar
+
+# original live server data (gamed, pwadmin, configs) kept next to the code
+EternalServerFull/
