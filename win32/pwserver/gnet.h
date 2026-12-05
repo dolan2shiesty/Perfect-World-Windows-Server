@@ -31,6 +31,7 @@ class IStream
 public:
 	bool ok = true;
 	explicit IStream(const std::string &s) : b(s) { }
+	size_t offset() const { return off; }
 	bool need(size_t n) { if (off + n > b.size()) ok = false; return ok; }
 	uint8_t u8() { if (!need(1)) return 0; return (uint8_t)b[off++]; }
 	uint16_t u16() { uint16_t h = u8(); return (uint16_t)((h << 8) | u8()); }

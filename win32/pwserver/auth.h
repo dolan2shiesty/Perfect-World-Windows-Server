@@ -12,6 +12,7 @@ namespace proto {
 		AUTHDVERSION = 8010, RPC_MATRIXPASSWD2 = 8066, RPC_USERLOGIN2 = 8067,
 		SYSSENDMAIL = 4214, SYSSENDMAIL_RE = 4215,
 		ADDCASH = 515, ADDCASH_RE = 516,
+		SSOGETTICKETREQ = 8016, SSOGETTICKETREP = 8017,
 	};
 	enum { ERR_SUCCESS = 0, ERR_INVALID_ACCOUNT = 2, ERR_INVALID_PASSWORD = 3, ERR_LOGINFAIL = 31 };
 }
@@ -228,6 +229,28 @@ class AuthServer
 				mail_results[tid] = retcode;
 			}
 			mail_cv.notify_all();
+			break;
+		}
+		case proto::SSOGETTICKETREQ: {
+			// single sign-on ticket for the game's web links (web shop, quick pay,
+			// newbie gift...). There is no web site behind this server: answer
+			// with an error so the client re-enables the button and shows
+			// "esse tipo de conta e vedada a auto-login" (string 9680+6) instead of
+			// waiting forever. The SSOUser is echoed back as it came.
+			size_t begin = 0;
+			is.u8();                                   // user.isagent
+			is.u32(); is.u32();                        // user.userid (int64)
+			is.octets(); is.octets(); is.octets();     // account, agentname, agentaccount
+			size_t user_len = is.offset() - begin;
+			is.i32(); is.i32(); is.i32();              // loginip, toaid, tozoneid
+			is.octets();                               // info
+			std::string context = is.octets();         // local_context
+			if (!is.ok) break;
+			OStream o;
+			o.i32(6);                                  // retcode
+			o.b += payload.substr(begin, user_len);    // user
+			o.octets(std::string()).octets(context).octets(std::string());   // ticket, local_context, reserved
+			send_raw(s, frame(proto::SSOGETTICKETREP, o.b));
 			break;
 		}
 		case proto::STATUSANNOUNCE:
