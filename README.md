@@ -1,6 +1,6 @@
 # Eternal PW Server — Windows
 
-Código-fonte do servidor Perfect World 1.3.x (Eternal), portado para rodar
+Código-fonte do servidor Perfect World 1.5.x (Eternal), portado para rodar
 nativamente no Windows (32 bits, MinGW). Um gerenciador próprio, o
 `pwserver.exe`, sobe todos os serviços numa única janela de console, no
 estilo de um servidor de Minecraft: um `server.properties` e comandos no
