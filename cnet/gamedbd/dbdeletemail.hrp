@@ -49,20 +49,28 @@ class DBDeleteMail : public Rpc
 						continue;
 					if(it->header.attribute&MAIL_RESERVED)
 					{
-						if(arg->reason!=MAIL_FORCE_DELETE||box.timestamp-it->header.send_time<600)
+						if(arg->reason!=MAIL_FORCE_DELETE)
 						{
+							// automatic cleanup never removes a letter that still has money/items
 							Log::log(LOG_ERR,"DBDeleteMail, illegal delete roleid=%d mailid=%d"
 								"reason=%d attr=%d\n", arg->roleid, arg->mailid[i], 
 								arg->reason, it->header.attribute );
 							res->retcode = ERR_NOTFOUND;
 							return;
 						}
-						if((it->header.attribute&MAIL_ATTACHED) 
-								&& box.timestamp-it->header.send_time<600)
+						int age = box.timestamp-it->header.send_time;
+						if(age<600)
 						{
-							Log::log(LOG_ERR,"DBDeleteMail, attach protection, roleid=%d"
-								"mailid=%d attr=%d\n", 
-								arg->roleid, arg->mailid[i], it->header.attribute );
+							// protection: a letter with money/items can only be deleted by the
+							// player 10 minutes after it was sent
+							int attr = it->header.attribute;
+							const char *what = (attr&(1<<_MA_ATTACH_OBJ)) ?
+								((attr&(1<<_MA_ATTACH_MONEY)) ? "item e moedas" : "item") :
+								((attr&(1<<_MA_ATTACH_MONEY)) ? "moedas" : "conteudo reservado");
+							int left = 600-age;
+							Log::log(LOG_WARNING,"Correio: roleid=%d tentou apagar a carta %d com anexo (%s), "
+								"protegida por mais %d min %02d s (cartas com anexo so podem ser apagadas "
+								"10 minutos apos o envio)\n", arg->roleid, arg->mailid[i], what, left/60, left%60);
 							res->retcode = ERR_NOTFOUND;
 							return;
 						}
