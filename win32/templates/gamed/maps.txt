@@ -91,7 +91,6 @@ is87=Arena2
 is88=Arena3
 is89=Arena4
 is94=gvg
-is122=newmap
 is113=teasas
 is130=trasmutada1
 is131=trasmutada2

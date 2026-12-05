@@ -566,6 +566,10 @@ class Accounts
 		return false;
 	}
 
+	// copy the WAL into accounts.db after each change, so the .db file alone
+	// is complete (a copy or a backup of just accounts.db loses nothing)
+	void flush() { if (db) sqlite3_wal_checkpoint_v2(db, NULL, SQLITE_CHECKPOINT_PASSIVE, NULL, NULL); }
+
 	static const char *COLS() { return "userid, name, passkey, gm, created, last_login, last_ip"; }
 	static Account row(Stmt &q)
 	{
@@ -691,25 +695,30 @@ public:
 		   .bind(4, gm ? 1 : 0).bind(5, (long long)time(NULL));
 		if (!ins.exec()) { err = std::string("erro no banco: ") + sqlite3_errmsg(db); exec("ROLLBACK"); return false; }
 		exec("COMMIT");
+		flush();
 		return true;
 	}
 
 	bool set_password(const std::string &name, const std::string &pass, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
+		if (!db) { err = "banco de contas indisponivel"; return false; }
 		if (pass.size() < 3) { err = "senha muito curta"; return false; }
 		std::string key = md5_raw(name + pass);
 		Stmt(db, "UPDATE accounts SET passkey = ? WHERE name = ?")
 			.bind(1, hex((const unsigned char *)key.data(), key.size())).bind(2, name).exec();
 		if (sqlite3_changes(db) == 0) { err = "conta nao encontrada"; return false; }
+		flush();
 		return true;
 	}
 
 	bool set_gm(const std::string &name, bool gm, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
+		if (!db) { err = "banco de contas indisponivel"; return false; }
 		Stmt(db, "UPDATE accounts SET gm = ? WHERE name = ?").bind(1, gm ? 1 : 0).bind(2, name).exec();
 		if (sqlite3_changes(db) == 0) { err = "conta nao encontrada"; return false; }
+		flush();
 		return true;
 	}
 
@@ -718,23 +727,29 @@ public:
 	void free_id(int userid)
 	{
 		std::lock_guard<std::mutex> l(m);
+		if (!db) return;
 		Stmt(db, "INSERT INTO free_userids(userid, reusable) VALUES(?, 0) ON CONFLICT(userid) DO UPDATE SET reusable = 0")
 			.bind(1, userid).exec();
+		flush();
 	}
 
 	bool remove(const std::string &name, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
+		if (!db) { err = "banco de contas indisponivel"; return false; }
 		Stmt(db, "DELETE FROM accounts WHERE name = ?").bind(1, name).exec();
 		if (sqlite3_changes(db) == 0) { err = "conta nao encontrada"; return false; }
+		flush();
 		return true;
 	}
 
 	void record_login(int userid, const std::string &ip)
 	{
 		std::lock_guard<std::mutex> l(m);
+		if (!db) return;
 		Stmt(db, "UPDATE accounts SET last_login = ?, last_ip = ? WHERE userid = ?")
 			.bind(1, (long long)time(NULL)).bind(2, ip).bind(3, userid).exec();
+		flush();
 	}
 
 	bool find(const std::string &name, Account &out)
@@ -773,6 +788,7 @@ public:
 	bool backup(const std::string &to, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
+		if (!db) { err = "banco de contas indisponivel"; return false; }
 		Stmt q(db, "VACUUM INTO ?");
 		q.bind(1, to);
 		if (!q.exec()) { err = sqlite3_errmsg(db); return false; }
@@ -780,6 +796,15 @@ public:
 	}
 
 	const std::string &file() const { return path; }
+
+	// on shutdown: closing the last connection checkpoints and removes the
+	// -wal/-shm files
+	void close()
+	{
+		std::lock_guard<std::mutex> l(m);
+		if (db) sqlite3_close_v2(db);
+		db = nullptr;
+	}
 };
 
 static Accounts g_accounts;
@@ -937,6 +962,7 @@ namespace proto {
 		QUERYUSERFORBID = 508, QUERYUSERFORBID_RE = 509, ANNOUNCEZONEID3 = 527, RPC_MATRIXPASSWD = 550,
 		AUTHDVERSION = 8010, RPC_MATRIXPASSWD2 = 8066, RPC_USERLOGIN2 = 8067,
 		SYSSENDMAIL = 4214, SYSSENDMAIL_RE = 4215,
+		ADDCASH = 515, ADDCASH_RE = 516,
 	};
 	enum { ERR_SUCCESS = 0, ERR_INVALID_ACCOUNT = 2, ERR_INVALID_PASSWORD = 3, ERR_LOGINFAIL = 31 };
 }
@@ -967,6 +993,7 @@ class AuthServer
 	std::map<std::string, std::string> hwids;    // account -> last hwid
 	std::map<uint32_t, int> unknown_seen;
 	std::map<uint32_t, int> mail_results;        // SysSendMail tid -> retcode
+	std::map<long long, int> cash_results;   // (userid << 32 | sn) -> AddCash_Re retcode
 	std::condition_variable mail_cv;
 	uint32_t next_tid = 0x40000000u;             // >= 0x40000000: gdeliveryd answers the auth
 	int delivery_generation = 0;                 // bumps on every gdeliveryd (re)connection
@@ -1130,6 +1157,18 @@ class AuthServer
 			OStream o;
 			o.i32(userid).i32(0).compact(0);
 			send_raw(s, frame(proto::QUERYUSERFORBID_RE, o.b));
+			break;
+		}
+		case proto::ADDCASH_RE: {
+			int retcode = is.i32();
+			int uid = is.i32();
+			is.i32();   // zoneid
+			int sn = is.i32();
+			{
+				std::lock_guard<std::mutex> l(m);
+				cash_results[((long long)uid << 32) | (uint32_t)sn] = retcode;
+			}
+			mail_cv.notify_all();
 			break;
 		}
 		case proto::SYSSENDMAIL_RE: {
@@ -1367,6 +1406,34 @@ public:
 		int r = mail_results[tid];
 		mail_results.erase(tid);
 		return r;
+	}
+
+	// shop gold (cash) for an account: the serial from gamedbd (GetAddCashSN),
+	// then AddCash through gdeliveryd, which tells the gs when the player is
+	// in game so the shop balance updates at once. cash is in 1/100 gold.
+	// Returns the retcode (0 = ok), -1 not connected, -2 timeout, -3 no serial
+	int add_cash(int userid, int cash, int zoneid)
+	{
+		if (!delivery_connected()) return -1;
+		OStream q;
+		q.i32(userid).i32(zoneid);
+		std::string res;
+		if (!gnet_rpc(29400, 514, q.b, res, 10000) || res.size() < 16) return -3;
+		IStream r(res);
+		int rc = r.i32();
+		r.i32();
+		r.i32();
+		int sn = r.i32();
+		if (rc != 0) return rc;
+		OStream o;
+		o.i32(userid).i32(zoneid).i32(sn).i32(cash);
+		send_raw(delivery_socket(), frame(proto::ADDCASH, o.b));
+		long long key = ((long long)userid << 32) | (uint32_t)sn;
+		std::unique_lock<std::mutex> l(m);
+		if (!mail_cv.wait_for(l, std::chrono::seconds(10), [&] { return cash_results.count(key) != 0; })) return -2;
+		int ret = cash_results[key];
+		cash_results.erase(key);
+		return ret;
 	}
 
 	SOCKET delivery_socket()
@@ -2089,6 +2156,7 @@ static void shutdown_all()
 		WARN("desligando (aguarde o salvamento dos bancos)...");
 		g_mgr.stop_all();
 		g_auth.stop();
+		g_accounts.close();
 		INFO("servidor desligado");
 	});
 }
@@ -2119,6 +2187,7 @@ static void help()
 		"  op <conta> / deop <conta>      dar / tirar GM",
 		"  kick <conta>                   derrubar jogador",
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
+		"  gold <conta> <quantidade>      envia gold (loja) para a conta (ex: gold dolan 1000)",
 		"  exp [<mult> [duracao] | off]   evento de EXP do servidor (ex: exp 2 3h, exp 1.5 1d, exp off)",
 		"  drop [on [duracao] | off]      evento de drop de itens em dobro (ex: drop on 3h, drop off)",
 		"  restart <servico|mapa>         reiniciar um servico ou mapa (ex: restart gs, restart is61)",
@@ -2237,6 +2306,34 @@ static void give_item(const std::string &role_arg, const std::string &item_arg, 
 	}
 	if (sent) INFO("enviado(s) %lld x %s para %s (roleid %d) pelo correio", sent, iname.c_str(), role.c_str(), roleid);
 	if (sent && sent < qty) WARN("faltaram %lld - tente de novo depois que o jogador esvaziar o correio", qty - sent);
+}
+
+// gold <conta|userid> <quantidade>: shop gold (cash) for an account
+static void give_gold(const std::string &who, const std::string &amount_arg)
+{
+	std::string am = amount_arg;
+	for (char &ch : am) if (ch == ',') ch = '.';
+	char *end = nullptr;
+	double gold = strtod(am.c_str(), &end);
+	long long cash = (long long)std::llround(gold * 100);
+	if (am.empty() || *end || cash <= 0) {
+		ERR("uso: gold <conta ou userid> <quantidade> (ex: gold dolan 1000, gold 1024 2.5)");
+		return;
+	}
+	if (cash > 2000000000LL) { ERR("quantidade grande demais (maximo 20000000 gold de uma vez)"); return; }
+	Account acc;
+	if (!g_accounts.find(who, acc) && !(is_number(who) && g_accounts.find_id(atoi(who.c_str()), acc))) {
+		ERR("conta '%s' nao encontrada (veja: accounts)", who.c_str());
+		return;
+	}
+	if (!g_auth.delivery_connected()) { ERR("gdeliveryd nao esta conectado - o servidor esta rodando?"); return; }
+	int r = g_auth.add_cash(acc.userid, (int)cash, g_props.geti("zone-id"));
+	if (r == 0) INFO("%g gold enviado(s) para a conta %s (userid %d)", cash / 100.0, acc.name.c_str(), acc.userid);
+	else if (r == -1) ERR("gdeliveryd desconectou");
+	else if (r == -2) ERR("gdeliveryd nao respondeu");
+	else if (r == -3) ERR("gamedbd nao respondeu - o servidor esta rodando?");
+	else if (r == -19) ERR("a conta passaria do limite de gold (ou o saldo precisa ser recalculado no proximo login)");
+	else ERR("o gamedbd recusou o gold (erro %d)", r);
 }
 
 // ===================================================================== exp event
@@ -2596,6 +2693,8 @@ static void command(const std::string &line)
 	}
 	else if (c == "give" && (a.size() == 3 || a.size() == 4)) give_item(a[1], a[2], a.size() == 4 ? a[3] : std::string());
 	else if (c == "give") ERR("uso: give <id do personagem> <id do item> [quantidade]");
+	else if (c == "gold" && a.size() == 3) give_gold(a[1], a[2]);
+	else if (c == "gold") ERR("uso: gold <conta ou userid> <quantidade> (ex: gold dolan 1000)");
 	else if (c == "exp") event_command(g_exp_event, a);
 	else if (c == "drop") event_command(g_drop_event, a);
 	else if (c == "kick" && a.size() == 2) {
