@@ -30,6 +30,14 @@ class PassiveIO : public PollIO
 		if (type == STREAM)
 		{
 			int s = accept(fd, 0, 0);
+#ifdef _WIN32
+			if (s != -1)
+			{	// Windows: keep the listening socket's TCP_NODELAY on the accepted one
+				int nd = 0; socklen_t len = sizeof(nd);
+				if (getsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &nd, &len) == 0 && nd)
+					setsockopt(s, IPPROTO_TCP, TCP_NODELAY, &nd, sizeof(nd));
+			}
+#endif
 			if (s != -1)
 				PollIO::Register(new StreamIO(s, assoc_session->Clone()), true, false);
 		}
