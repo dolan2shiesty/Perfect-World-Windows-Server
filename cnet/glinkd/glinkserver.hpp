@@ -149,6 +149,7 @@ public:
 	bool IsListening() { return passiveio!=NULL; }
 	void TriggerListen();
 	void SetEdition(Octets& _edition) { edition = _edition;}
+	size_t SenderLoad() { return roleinfomap.size(); }   // players in game, for sender_interval_steps
 	void SetUserCountLimit(size_t size) { user_count_limit = size > __USERCOUNT_MIN ? size:__USERCOUNT_MIN; }
 	void SetHalfLoginLimit(size_t size) { halflogin_limit = size > __HALFLOGIN_DEFAULT ? size: __HALFLOGIN_DEFAULT; }
 	bool ExceedHalfloginLimit(size_t size) { return size >= halflogin_limit+__HALFLOGIN_THRESHOLD; }

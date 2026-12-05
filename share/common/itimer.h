@@ -32,6 +32,7 @@ public:
 		virtual ~Observer() {}
 		virtual bool Update() = 0;
 		virtual size_t GetInterval() { return interval;}
+		void SetInterval(size_t i) { interval = i > 0 ? i : 1; }   // next period, in ticks
 	};
 
 private:

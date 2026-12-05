@@ -61,10 +61,22 @@ int main(int argc, char *argv[])
 		Timer::Attach(manager);	
 		manager->SetSectionNum(sect);
 		manager->SetAccumulate(atoi(conf->find(manager->Identification(), "accumulate").c_str()));
-		IntervalTimer::StartTimer(100000);
+		// 10 ms ticks (was 100 ms): sender_interval can go below 100 ms
+		IntervalTimer::StartTimer(10000);
 		manager->SetCompress(atoi(conf->find(manager->Identification(), "compress").c_str()));		
 		manager->SetTimerSenderSize(atoi(conf->find(manager->Identification(), "accumu_packets").c_str()));
-		manager->RunTimerSender(atoi(conf->find(manager->Identification(), "sender_interval").c_str())/100000 );
+		{
+			std::string steps = conf->find(manager->Identification(), "sender_interval_steps");
+			if (!steps.empty())
+			{
+				if (manager->SetSenderSteps(steps))
+					fprintf(stderr, "info : glinkd: intervalo de envio dinamico (%s)\n", steps.c_str());
+				else
+					fprintf(stderr, "info : glinkd: sender_interval_steps invalido, usando sender_interval fixo\n");
+				fflush(stderr);
+			}
+		}
+		manager->RunTimerSender(atoi(conf->find(manager->Identification(), "sender_interval").c_str())/IntervalTimer::Resolution() );
 
 		manager->SetUserCountLimit(atoi(conf->find(manager->Identification(), "max_users").c_str()));
 		manager->SetHalfLoginLimit(atoi(conf->find(manager->Identification(), "halflogin_users").c_str()));

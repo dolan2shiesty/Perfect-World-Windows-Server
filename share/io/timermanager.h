@@ -8,6 +8,10 @@
 #include "thread.h"
 #include "binder.h"
 #include "maperaser.h"
+#include <vector>
+#include <string>
+#include <stdlib.h>
+#include <stdio.h>
 
 namespace GNET
 {
@@ -64,6 +68,26 @@ namespace GNET
 			}
 		}
 
+		// dynamic sender interval: "players:usec, players:usec, ..." - from N
+		// players on, flush every usec. Goes down only 10% below a step's
+		// threshold, so it does not flip around a limit.
+		struct SenderStep { size_t players; size_t ticks; size_t usec; };
+		std::vector<SenderStep> sender_steps;
+		size_t sender_step;
+		size_t NextSenderTicks()
+		{
+			size_t n = SenderLoad();
+			size_t c = sender_step;
+			while (c + 1 < sender_steps.size() && n >= sender_steps[c + 1].players) ++c;
+			while (c > 0 && n * 10 < sender_steps[c].players * 9) --c;
+			if (c != sender_step)
+			{
+				sender_step = c;
+				fprintf(stderr, "info : glinkd: %u jogadores, intervalo de envio %u ms\n", (unsigned)n, (unsigned)(sender_steps[c].usec / 1000));
+				fflush(stderr);
+			}
+			return sender_steps[c].ticks;
+		}
 		class Timer : public IntervalTimer::Observer
 		{
 		public:
@@ -74,12 +98,14 @@ namespace GNET
 			bool Update( )
 			{
 				manager->FlushBuffer();
+				if (!manager->sender_steps.empty())
+					SetInterval(manager->NextSenderTicks());
 				return true;
 			}
 		};
 		TimerManager::Timer	timer;
 	public:
-		explicit TimerManager() : locker("TimerManager::locker"), compress(false), size_threshold(0), flush_count(0), timer(this)
+		explicit TimerManager() : locker("TimerManager::locker"), compress(false), size_threshold(0), flush_count(0), sender_step(0), timer(this)
 		{
 		}
 
@@ -94,7 +120,40 @@ namespace GNET
 
 		void RunTimerSender( size_t ticks=1 )
 		{
+			if (!sender_steps.empty()) ticks = sender_steps[0].ticks;
 			IntervalTimer::Attach( &timer, ticks );
+		}
+		// players used to pick the sender interval (glinkd: roles in game)
+		virtual size_t SenderLoad() { return bindermap.size(); }
+		// "0:20000, 200:35000, ..." (players:microseconds); empty = fixed interval.
+		// Returns false if the text is not valid (the fixed interval is kept).
+		bool SetSenderSteps(const std::string &spec)
+		{
+			std::vector<SenderStep> v;
+			const char *p = spec.c_str();
+			size_t res = IntervalTimer::Resolution() > 0 ? IntervalTimer::Resolution() : 1;
+			while (*p)
+			{
+				while (*p == ' ' || *p == '\t' || *p == ',' || *p == ';') ++p;
+				if (!*p) break;
+				char *e;
+				long players = strtol(p, &e, 10);
+				if (e == p || *e != ':' || players < 0) return false;
+				p = e + 1;
+				long usec = strtol(p, &e, 10);
+				if (e == p || usec <= 0) return false;
+				p = e;
+				SenderStep s;
+				s.players = (size_t)players;
+				s.usec = (size_t)usec;
+				s.ticks = s.usec / res > 0 ? s.usec / res : 1;
+				if (!v.empty() && s.players <= v.back().players) return false;
+				v.push_back(s);
+			}
+			if (v.empty()) return false;
+			sender_steps = v;
+			sender_step = 0;
+			return true;
 		}
 		template<typename _Iterator, typename _Function>
 		void AccumulateSend( _Iterator __first, _Iterator __last, const Protocol* p, _Function __f)
