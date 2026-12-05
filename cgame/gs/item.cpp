@@ -121,8 +121,25 @@ bool MakeItemEntry(item& entry,const GDB::itemdata & data)
 	idata.item_content = (char*)data.data;
 	idata.content_length = data.size;
 
+	// an item with no body data (sent by mail from a tool, e.g. pwserver's
+	// give command) gets the default body, as if bought from an NPC shop
+	item_data * gen = NULL;
+	if(data.size == 0)
+	{
+		element_data::item_tag_t tag = {element_data::IMT_NULL, 0};
+		gen = world_manager::GetDataMan().generate_item_for_shop(data.id, &tag, sizeof(tag));
+		if(gen)
+		{
+			idata.item_content = gen->item_content;
+			idata.content_length = gen->content_length;
+			if(!data.mask) idata.equip_mask = gen->equip_mask;   // where it can be worn
+		}
+	}
+
 	world_manager::GetDataMan().reset_classid(&idata);
-	return MakeItemEntry(entry,idata);
+	bool ok = MakeItemEntry(entry,idata);
+	if(gen) FreeItem(gen);
+	return ok;
 
 }
 

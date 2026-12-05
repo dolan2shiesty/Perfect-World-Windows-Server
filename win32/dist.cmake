@@ -11,7 +11,7 @@ endforeach()
 
 file(MAKE_DIRECTORY ${OUT}/bin ${OUT}/templates)
 file(COPY ${BIN}/pwserver.exe DESTINATION ${OUT})
-foreach(exe logservice uniquenamed gamedbd gdeliveryd gfactiond glinkd gs)
+foreach(exe logservice uniquenamed gamedbd gdeliveryd gfactiond glinkd gs itemdb)
 	if(EXISTS ${BIN}/${exe}.exe)
 		file(COPY ${BIN}/${exe}.exe DESTINATION ${OUT}/bin)
 	endif()

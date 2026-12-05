@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cmath>
 #include <condition_variable>
 #include <cstdarg>
 #include <cstdint>
@@ -337,11 +338,14 @@ static const PropDef PROP_DEFS[] = {
 	{ "gamed-dir",         "gamed",          "Pasta com os dados do servidor de jogo (config/, world/, gs.conf ...)" },
 	{ "gm-on-create",      "false",          "Contas novas ja nascem GM" },
 	{ "debug",             "false",          "Mostrar mensagens de depuracao do auth" },
+	{ "exp-rate",          "1",              "Multiplicador de EXP do servidor (1 a 10, em passos de 0.5) - use o comando exp" },
+	{ "exp-rate-until",    "0",              "Fim do evento de EXP (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
 };
 
 class Properties
 {
 	std::map<std::string, std::string> v;
+	mutable std::recursive_mutex mu;   // the console and the exp event thread both use it
 public:
 	std::string path;
 
@@ -365,8 +369,15 @@ public:
 		return existed;
 	}
 
+	void set(const std::string &k, const std::string &value)
+	{
+		std::lock_guard<std::recursive_mutex> l(mu);
+		v[k] = value;
+	}
+
 	void save()
 	{
+		std::lock_guard<std::recursive_mutex> l(mu);
 		std::ostringstream o;
 		o << "# Configuracao do servidor - edite e reinicie o pwserver\r\n";
 		o << "# Gerado em " << now_str("%Y-%m-%d %H:%M:%S") << "\r\n";
@@ -382,6 +393,7 @@ public:
 
 	std::string get(const std::string &k) const
 	{
+		std::lock_guard<std::recursive_mutex> l(mu);
 		auto it = v.find(k);
 		return it == v.end() ? std::string() : it->second;
 	}
@@ -741,7 +753,8 @@ static std::string frame(uint32_t type, const std::string &payload)
 
 // one RPC to a local service (gamedbd 29400, uniquenamed 29401, gfactiond
 // 29500), the way gdeliveryd calls them; result = payload after the xid
-static bool gnet_rpc(int port, uint32_t type, const std::string &arg, std::string &result, int timeout_ms = 10000)
+static bool gnet_rpc(int port, uint32_t type, const std::string &arg, std::string &result, int timeout_ms = 10000,
+                     const std::string &preamble = std::string())   // frames sent before the call
 {
 	SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
 	if (s == INVALID_SOCKET) return false;
@@ -756,7 +769,7 @@ static bool gnet_rpc(int port, uint32_t type, const std::string &arg, std::strin
 		OStream body;
 		body.u32(0x80000001u);
 		body.b += arg;
-		std::string req = frame(type, body.b), buf;
+		std::string req = preamble + frame(type, body.b), buf;
 		::send(s, req.data(), (int)req.size(), 0);
 		char tmp[8192];
 		uint32_t t;
@@ -766,14 +779,17 @@ static bool gnet_rpc(int port, uint32_t type, const std::string &arg, std::strin
 			int n = recv(s, tmp, sizeof(tmp), 0);
 			if (n <= 0) break;
 			buf.append(tmp, (size_t)n);
-			if (take_frame(buf, t, payload, bad)) {
+			bool done = false;
+			while (take_frame(buf, t, payload, bad)) {
+				if (t != type) continue;   // gdeliveryd greets every new connection with announces
 				if (payload.size() >= 4) {
 					result = payload.substr(4);
 					ok = true;
 				}
+				done = true;
 				break;
 			}
-			if (bad) break;
+			if (done || bad) break;
 		}
 	}
 	closesocket(s);
@@ -786,6 +802,12 @@ static std::string utf16_to_utf8(const std::string &raw)
 	return narrow(std::wstring((const wchar_t *)raw.data(), raw.size() / 2));
 }
 
+static std::string utf8_to_utf16(const std::string &s)
+{
+	std::wstring w = widen(s);
+	return std::string((const char *)w.data(), w.size() * 2);
+}
+
 // ===================================================================== built-in auth (gauthd)
 
 namespace proto {
@@ -794,6 +816,7 @@ namespace proto {
 		RPC_GQUERYPASSWD = 502, ACCOUNTINGREQUEST = 503, QUERYUSERPRIVILEGE = 506, QUERYUSERPRIVILEGE_RE = 507,
 		QUERYUSERFORBID = 508, QUERYUSERFORBID_RE = 509, ANNOUNCEZONEID3 = 527, RPC_MATRIXPASSWD = 550,
 		AUTHDVERSION = 8010, RPC_MATRIXPASSWD2 = 8066, RPC_USERLOGIN2 = 8067,
+		SYSSENDMAIL = 4214, SYSSENDMAIL_RE = 4215,
 	};
 	enum { ERR_SUCCESS = 0, ERR_INVALID_ACCOUNT = 2, ERR_INVALID_PASSWORD = 3, ERR_LOGINFAIL = 31 };
 }
@@ -823,6 +846,10 @@ class AuthServer
 	std::map<int, Online> online;                // userid -> session
 	std::map<std::string, std::string> hwids;    // account -> last hwid
 	std::map<uint32_t, int> unknown_seen;
+	std::map<uint32_t, int> mail_results;        // SysSendMail tid -> retcode
+	std::condition_variable mail_cv;
+	uint32_t next_tid = 0x40000000u;             // >= 0x40000000: gdeliveryd answers the auth
+	int delivery_generation = 0;                 // bumps on every gdeliveryd (re)connection
 
 	void send_raw(SOCKET s, const std::string &data)
 	{
@@ -984,6 +1011,16 @@ class AuthServer
 			send_raw(s, frame(proto::QUERYUSERFORBID_RE, o.b));
 			break;
 		}
+		case proto::SYSSENDMAIL_RE: {
+			int retcode = is.u16();
+			uint32_t tid = is.u32();
+			{
+				std::lock_guard<std::mutex> l(m);
+				mail_results[tid] = retcode;
+			}
+			mail_cv.notify_all();
+			break;
+		}
 		case proto::STATUSANNOUNCE:
 		case proto::ACCOUNTINGREQUEST:
 		case proto::KEEPALIVE:
@@ -1005,6 +1042,7 @@ class AuthServer
 		{
 			std::lock_guard<std::mutex> l(m);
 			delivery = s;
+			++delivery_generation;
 		}
 		std::string buf;
 		char tmp[65536];
@@ -1174,6 +1212,46 @@ public:
 		std::string f = frame(proto::KICKOUTUSER, o.b);
 		::send(delivery, f.data(), (int)f.size(), 0);
 		return true;
+	}
+
+	int generation()
+	{
+		std::lock_guard<std::mutex> l(m);
+		return delivery == INVALID_SOCKET ? 0 : delivery_generation;
+	}
+
+	// system mail with one item stack, through gdeliveryd (SysSendMail, like
+	// the GM web tools); the item body is filled in by the gs when the player
+	// takes it. Returns the retcode (0 = delivered), -1 not connected, -2 timeout
+	int send_item_mail(int roleid, const std::string &title, const std::string &text,
+	                   uint32_t itemid, int count, int pile)
+	{
+		uint32_t tid;
+		std::string f;
+		{
+			std::lock_guard<std::mutex> l(m);
+			if (delivery == INVALID_SOCKET) return -1;
+			tid = next_tid++;
+			if (next_tid < 0x40000000u) next_tid = 0x40000000u;
+		}
+		OStream o;
+		o.u32(tid).i32(32 /* sysid */).u8(0 /* sys_type */).i32(roleid)
+		 .octets(utf8_to_utf16(title)).octets(utf8_to_utf16(text));
+		// GRoleInventory: id pos count max_count data proctype expire guid1 guid2 mask
+		o.u32(itemid).i32(0).i32(count).i32(pile).octets("").i32(0).i32(0).i32(0).i32(0).i32(0);
+		o.u32(0);   // attach_money
+		send_raw(delivery_socket(), frame(proto::SYSSENDMAIL, o.b));
+		std::unique_lock<std::mutex> l(m);
+		if (!mail_cv.wait_for(l, std::chrono::seconds(10), [&] { return mail_results.count(tid) != 0; })) return -2;
+		int r = mail_results[tid];
+		mail_results.erase(tid);
+		return r;
+	}
+
+	SOCKET delivery_socket()
+	{
+		std::lock_guard<std::mutex> l(m);
+		return delivery;
 	}
 
 	bool delivery_connected()
@@ -1866,6 +1944,8 @@ static void help()
 		"  accounts                       listar contas",
 		"  op <conta> / deop <conta>      dar / tirar GM",
 		"  kick <conta>                   derrubar jogador",
+		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
+		"  exp [<mult> [duracao] | off]   evento de EXP do servidor (ex: exp 2 3h, exp 1.5 1d, exp off)",
 		"  restart <servico|mapa>         reiniciar um servico ou mapa (ex: restart gs, restart is61)",
 		"  start / stop                   iniciar / parar todos os servicos",
 		"  start <mapa> / stop <mapa>     iniciar / parar um mapa (ex: start is05, stop gs-is05)",
@@ -1873,6 +1953,258 @@ static void help()
 		"  exit                           parar tudo e sair",
 	};
 	for (const char *l : lines) logf("help", C_WHITE, "%s", l);
+}
+
+// ===================================================================== give (items by mail)
+
+struct ItemInfo { int pile; std::string name; };
+static std::map<uint32_t, ItemInfo> g_items;
+static long long g_items_stamp = -1;       // elements.data write time the list was built from
+static std::mutex g_items_m;
+
+// run a console program without a window and collect its stdout
+static bool run_capture(const std::string &cmd, std::string &out)
+{
+	SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
+	HANDLE rd, wr;
+	if (!CreatePipe(&rd, &wr, &sa, 0)) return false;
+	SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+	STARTUPINFOW si = {};
+	si.cb = sizeof(si);
+	si.dwFlags = STARTF_USESTDHANDLES;
+	si.hStdOutput = wr;
+	si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+	si.hStdInput = NULL;
+	PROCESS_INFORMATION pi = {};
+	std::wstring w = widen(cmd);
+	BOOL ok = CreateProcessW(NULL, &w[0], NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+	CloseHandle(wr);
+	if (!ok) { CloseHandle(rd); return false; }
+	char buf[65536];
+	DWORD n;
+	while (ReadFile(rd, buf, sizeof(buf), &n, NULL) && n > 0) out.append(buf, n);
+	CloseHandle(rd);
+	WaitForSingleObject(pi.hProcess, INFINITE);
+	DWORD code = 1;
+	GetExitCodeProcess(pi.hProcess, &code);
+	CloseHandle(pi.hProcess);
+	CloseHandle(pi.hThread);
+	return code == 0;
+}
+
+// item list of the server's elements.data (bin\itemdb.exe), rebuilt when the file changes
+static bool load_items(std::string &err)
+{
+	std::lock_guard<std::mutex> l(g_items_m);
+	std::string elements = g_mgr.gamed + "\\config\\elements.data";
+	WIN32_FILE_ATTRIBUTE_DATA fa;
+	if (!GetFileAttributesExW(widen(elements).c_str(), GetFileExInfoStandard, &fa)) { err = "nao encontrei " + elements; return false; }
+	long long stamp = ((long long)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
+	if (stamp == g_items_stamp && !g_items.empty()) return true;
+	std::string out;
+	if (!run_capture("\"" + g_mgr.bin + "\\itemdb.exe\" \"" + elements + "\"", out)) { err = "falha ao ler a lista de itens (bin\\itemdb.exe)"; return false; }
+	g_items.clear();
+	for (const std::string &line : split(out, '\n')) {
+		std::vector<std::string> f = split(line, '\t');
+		if (f.size() < 2) continue;
+		ItemInfo ii;
+		ii.pile = atoi(f[1].c_str());
+		ii.name = f.size() > 2 ? trim(f[2]) : std::string();
+		g_items[(uint32_t)strtoul(f[0].c_str(), NULL, 10)] = ii;
+	}
+	g_items_stamp = stamp;
+	return !g_items.empty() || (err = "lista de itens vazia", false);
+}
+
+static void give_item(const std::string &role_arg, const std::string &item_arg, const std::string &qty_arg)
+{
+	int roleid = atoi(role_arg.c_str());
+	uint32_t itemid = (uint32_t)strtoul(item_arg.c_str(), NULL, 10);
+	long long qty = qty_arg.empty() ? 1 : atoll(qty_arg.c_str());
+	if (!is_number(role_arg) || !is_number(item_arg) || (!qty_arg.empty() && !is_number(qty_arg)) || roleid <= 0 || qty <= 0) {
+		ERR("uso: give <id do personagem> <id do item> [quantidade]");
+		return;
+	}
+	if (!g_mgr.gs_enabled) { ERR("o gs nao esta habilitado (sem dados do mundo)"); return; }
+	if (!g_auth.delivery_connected()) { ERR("gdeliveryd nao esta conectado - o servidor esta rodando?"); return; }
+	std::string err;
+	ItemInfo item;
+	{
+		if (!load_items(err)) { ERR("%s", err.c_str()); return; }
+		std::lock_guard<std::mutex> l(g_items_m);
+		auto it = g_items.find(itemid);
+		if (it == g_items.end()) { ERR("o item %u nao existe no elements.data do servidor", itemid); return; }
+		item = it->second;
+	}
+	std::string iname = item.name.empty() ? "item " + std::to_string(itemid) : item.name + " (" + std::to_string(itemid) + ")";
+	std::string role = AuthServer::query_role_name(roleid);
+	if (role.empty()) { ERR("personagem %d nao encontrado (veja o roleid com: list)", roleid); return; }
+
+	int pile = std::max(1, item.pile);
+	long long mails = (qty + pile - 1) / pile;
+	const int MAX_MAILS = 20;
+	if (mails > MAX_MAILS) {
+		ERR("%lld x %s precisaria de %lld cartas (pilha maxima %d); o limite e %d cartas por give",
+		    qty, iname.c_str(), mails, pile, MAX_MAILS);
+		return;
+	}
+	long long sent = 0;
+	for (long long i = 0; i < mails; ++i) {
+		int n = (int)std::min<long long>(pile, qty - sent);
+		int r = g_auth.send_item_mail(roleid, "Entrega da administracao", "Itens enviados pela administracao do servidor.", itemid, n, pile);
+		if (r != 0) {
+			if (r == -1) ERR("gdeliveryd desconectou");
+			else if (r == -2) ERR("gdeliveryd nao respondeu");
+			else ERR("o correio recusou a carta (erro %d) - caixa de correio cheia?", r);
+			break;
+		}
+		sent += n;
+	}
+	if (sent) INFO("enviado(s) %lld x %s para %s (roleid %d) pelo correio", sent, iname.c_str(), role.c_str(), roleid);
+	if (sent && sent < qty) WARN("faltaram %lld - tente de novo depois que o jogador esvaziar o correio", qty - sent);
+}
+
+// ===================================================================== exp event
+
+// "2026-12-05 21:00" <-> time_t (local time)
+static time_t parse_when(const std::string &s)
+{
+	struct tm t = {};
+	if (sscanf(s.c_str(), "%d-%d-%d %d:%d", &t.tm_year, &t.tm_mon, &t.tm_mday, &t.tm_hour, &t.tm_min) != 5) return 0;
+	t.tm_year -= 1900;
+	t.tm_mon -= 1;
+	t.tm_isdst = -1;
+	return mktime(&t);
+}
+
+static std::string format_when(time_t when)
+{
+	char b[32];
+	struct tm t;
+	localtime_s(&t, &when);
+	strftime(b, sizeof(b), "%Y-%m-%d %H:%M", &t);
+	return b;
+}
+
+// "90m", "2h", "1d", "1h30m" -> seconds (0 = invalid)
+static long long parse_duration(const std::string &s)
+{
+	long long total = 0, num = 0;
+	bool have = false;
+	for (char ch : lower(s)) {
+		if (isdigit((unsigned char)ch)) { num = num * 10 + (ch - '0'); have = true; continue; }
+		long long unit = ch == 'd' ? 86400 : ch == 'h' ? 3600 : ch == 'm' ? 60 : ch == 's' ? 1 : 0;
+		if (!unit || !have) return 0;
+		total += num * unit;
+		num = 0;
+		have = false;
+	}
+	if (have) total += num * 60;   // bare number = minutes
+	return total;
+}
+
+static std::string format_duration(long long secs)
+{
+	char b[32];
+	if (secs >= 86400) snprintf(b, sizeof(b), "%lldd%02lldh", secs / 86400, secs % 86400 / 3600);
+	else snprintf(b, sizeof(b), "%lldh%02lldm", secs / 3600, secs % 3600 / 60);
+	return b;
+}
+
+static std::mutex g_exp_m;
+static int g_exp_gen = 0;           // gdeliveryd connection the rate was applied to
+static int g_exp_applied = 10;      // factor x10 in effect there (10 = normal)
+
+// factor x10 the server should have now; ends an expired event
+static int exp_wanted()
+{
+	int factor = (int)(atof(g_props.get("exp-rate").c_str()) * 10 + 0.5);
+	if (factor < 10 || factor > 100 || factor % 5) factor = 10;
+	time_t until = parse_when(g_props.get("exp-rate-until"));
+	if (factor != 10 && until && time(NULL) >= until) {
+		g_props.set("exp-rate", "1");
+		g_props.set("exp-rate-until", "0");
+		g_props.save();
+		logf("exp", C_YELLOW, "o evento de EXP terminou - EXP de volta ao normal (1x)");
+		factor = 10;
+	}
+	return factor;
+}
+
+// GMSetGameAttri (377) PRV_DOUBLEEXP (204) to gdeliveryd, which tells every gs.
+// pwserver announces itself as a web tool (AnnounceLinkType 372, type 0) so
+// gdeliveryd does not take the short connection for a glinkd
+static bool exp_apply(int factor)
+{
+	OStream val;
+	val.u8((uint8_t)factor);
+	OStream arg;
+	arg.i32(0 /* gmroleid */).u32(0 /* localsid */).u8(204).octets(val.b);
+	OStream lt;
+	lt.u8(0);   // LINK_TYPE_IWEB
+	std::string res;
+	return gnet_rpc(29100, 377, arg.b, res, 5000, frame(372, lt.b)) && res.size() >= 4 && IStream(res).i32() == 0;
+}
+
+static void exp_tick()
+{
+	std::lock_guard<std::mutex> l(g_exp_m);
+	int factor = exp_wanted();
+	int gen = g_auth.generation();
+	if (!gen) return;                                       // gdeliveryd not connected
+	if (gen != g_exp_gen) { g_exp_gen = gen; g_exp_applied = 10; }   // fresh gdeliveryd starts at 1x
+	if (factor == g_exp_applied) return;
+	if (exp_apply(factor)) {
+		g_exp_applied = factor;
+		logf("exp", C_GREEN, "EXP do servidor agora: %gx", factor / 10.0);
+	}
+}
+
+static void exp_loop()
+{
+	while (!g_mgr.quit) {
+		exp_tick();
+		for (int i = 0; i < 20 && !g_mgr.quit; ++i) Sleep(100);
+	}
+}
+
+static void exp_command(const std::vector<std::string> &a)
+{
+	if (a.size() == 1) {
+		int factor = exp_wanted();
+		time_t until = parse_when(g_props.get("exp-rate-until"));
+		if (factor == 10) INFO("EXP do servidor: 1x (normal) - para um evento: exp <multiplicador> [duracao], ex: exp 2 3h");
+		else if (until) INFO("EXP do servidor: %gx ate %s (faltam %s)", factor / 10.0, format_when(until).c_str(),
+		                     format_duration(until - time(NULL)).c_str());
+		else INFO("EXP do servidor: %gx (sem prazo; termine com: exp off)", factor / 10.0);
+		if (g_auth.generation() && g_exp_applied != factor) WARN("ainda nao aplicado no gdeliveryd");
+		return;
+	}
+	std::string m = lower(a[1]);
+	for (char &ch : m) if (ch == ',') ch = '.';
+	if (!m.empty() && m.back() == 'x') m.pop_back();
+	double rate = m == "off" || m == "normal" ? 1.0 : atof(m.c_str());
+	int factor = (int)(rate * 10 + 0.5);
+	if (rate <= 0 || factor < 10 || factor > 100 || factor % 5 || std::fabs(rate * 10 - factor) > 0.01) {
+		ERR("multiplicador invalido: use de 1 a 10, em passos de 0.5 (ex: 1.5, 2, 3) ou off");
+		return;
+	}
+	long long secs = 0;
+	if (a.size() >= 3) {
+		secs = parse_duration(a[2]);
+		if (secs <= 0) { ERR("duracao invalida: use por exemplo 30m, 2h, 1d ou 1h30m"); return; }
+	}
+	char rs[16];
+	snprintf(rs, sizeof(rs), "%g", factor / 10.0);
+	g_props.set("exp-rate", rs);
+	g_props.set("exp-rate-until", factor != 10 && secs ? format_when(time(NULL) + (time_t)secs) : "0");
+	g_props.save();
+	if (factor == 10) INFO("evento de EXP encerrado - EXP normal (1x)");
+	else if (secs) INFO("evento de EXP: %gx por %s (ate %s)", factor / 10.0, format_duration(secs).c_str(),
+	                    g_props.get("exp-rate-until").c_str());
+	else INFO("evento de EXP: %gx sem prazo (termine com: exp off)", factor / 10.0);
+	if (!g_auth.generation()) WARN("gdeliveryd nao esta conectado - sera aplicado quando o servidor subir");
+	exp_tick();
 }
 
 // account delete: block new logins, kick the player, then delete every
@@ -2051,6 +2383,9 @@ static void command(const std::string &line)
 			INFO("'%s' %s GM (vale no proximo login)", a[1].c_str(), c == "op" ? "agora e" : "nao e mais");
 		else ERR("%s", err.c_str());
 	}
+	else if (c == "give" && (a.size() == 3 || a.size() == 4)) give_item(a[1], a[2], a.size() == 4 ? a[3] : std::string());
+	else if (c == "give") ERR("uso: give <id do personagem> <id do item> [quantidade]");
+	else if (c == "exp") exp_command(a);
 	else if (c == "kick" && a.size() == 2) {
 		if (g_auth.kick(a[1])) INFO("'%s' derrubado", a[1].c_str());
 		else ERR("'%s' nao esta online", a[1].c_str());
@@ -2119,6 +2454,7 @@ int main()
 	if (!g_auth.start(g_props.geti("auth-port"))) return 1;
 	g_mgr.watchdog = std::thread(&Manager::watch, &g_mgr);
 	g_mgr.follower = std::thread(&Manager::follow_formatlog, &g_mgr);
+	std::thread(exp_loop).detach();
 
 	std::thread starter([] { g_mgr.start_all(); });
 	starter.detach();

@@ -341,11 +341,20 @@ target_compile_definitions(gs PRIVATE ${CGAME_DEFS} VIP)
 target_link_libraries(gs PRIVATE gs_libcommon gs_online gs_trace perf pwcompat ssl crypto crypt32 iconv ${PW_SYS_LIBS})
 target_link_options(gs PRIVATE ${PW_LINK_FLAGS})
 
+# itemdb.exe: item list (id, stack limit, name) for pwserver's give command
+set(ITEMDB_SRC ${PW}/win32/tools/itemdb.cpp ${GSD}/template/elementdataman.cpp)
+set_source_files_properties(${ITEMDB_SRC} PROPERTIES LANGUAGE CXX)
+add_executable(itemdb ${ITEMDB_SRC})
+target_include_directories(itemdb BEFORE PRIVATE ${PW}/win32/include ${GSD} ${CGAME_INC})
+target_compile_definitions(itemdb PRIVATE ${CGAME_DEFS})
+target_link_libraries(itemdb PRIVATE gs_libcommon pwcompat iconv ${PW_SYS_LIBS})
+target_link_options(itemdb PRIVATE ${PW_LINK_FLAGS})
+
 # ====================================================================
 #  dist: ready-to-run server folder (build-win32/dist)
 # ====================================================================
 add_custom_target(dist ALL
 	COMMAND ${CMAKE_COMMAND} -DSRC=${PW} -DBIN=${PW_OUT} -DOUT=${CMAKE_BINARY_DIR}/dist -P ${PW}/win32/dist.cmake
-	DEPENDS pwserver logservice uniquenamed gamedbd gdeliveryd gfactiond glinkd gs
+	DEPENDS pwserver logservice uniquenamed gamedbd gdeliveryd gfactiond glinkd gs itemdb
 	COMMENT "Assembling build-win32/dist"
 	VERBATIM)
