@@ -7,7 +7,7 @@
 //                          waited for (port open) before the next
 //   * logs               : every daemon's output merged on this console and in
 //                          logs/latest.log
-//   * built-in auth      : replaces gauthd (accounts.txt, commands below)
+//   * built-in auth      : replaces gauthd (accounts.db = SQLite, commands below)
 //   * stop / Ctrl+C      : reverse order, databases checkpointed first
 //
 // Build: part of the MinGW32 CMake project (target pwserver).
@@ -23,6 +23,7 @@
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
 #include <openssl/rand.h>
+#include <sqlite3.h>
 
 #include <algorithm>
 #include <atomic>
@@ -337,6 +338,7 @@ static const PropDef PROP_DEFS[] = {
 	{ "gs-instances",      "gs01,is61",      "Instancias de mapa do gs (separadas por virgula); is61 = mapa inicial dos personagens novos" },
 	{ "gamed-dir",         "gamed",          "Pasta com os dados do servidor de jogo (config/, world/, gs.conf ...)" },
 	{ "gm-on-create",      "false",          "Contas novas ja nascem GM" },
+	{ "accounts-db",       "accounts.db",    "Banco de contas (SQLite), relativo a pasta do pwserver ou caminho completo" },
 	{ "debug",             "false",          "Mostrar mensagens de depuracao do auth" },
 	{ "exp-rate",          "1",              "Multiplicador de EXP do servidor (1 a 10, em passos de 0.5) - use o comando exp" },
 	{ "exp-rate-until",    "0",              "Fim do evento de EXP (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
@@ -509,61 +511,146 @@ struct Account
 	std::string passkey;   // raw MD5(name + password), what the client derives too
 	bool gm = false;
 	long long created = 0;
+	long long last_login = 0;
+	std::string last_ip;
 };
 
+// Accounts live in an SQLite database (accounts.db) that other programs (a
+// registration site, an admin panel) may read and write while the server
+// runs: every call goes to the database, nothing is cached.
+//
+// Schema (PRAGMA user_version = 1):
+//   accounts(userid INTEGER PRIMARY KEY, name TEXT UNIQUE, passkey TEXT
+//            = hex md5(name + password), gm INTEGER 0/1, created INTEGER
+//            unix time, last_login INTEGER, last_ip TEXT)
+//   meta(key TEXT PRIMARY KEY, value TEXT)      next_userid
+//   free_userids(userid INTEGER PRIMARY KEY, reusable INTEGER 0/1)
+// New user ids: the smallest reusable free id, else next_userid (then += 16:
+// PW user ids are multiples of 16). An id freed while the server runs stays
+// reusable = 0 until the next start (gdeliveryd still caches it).
 class Accounts
 {
 	std::mutex m;
-	std::map<std::string, Account> by_name;
+	sqlite3 *db = nullptr;
 	std::string path;
-	int next_id = 1024;
-	std::set<int> free_ids;      // ids of deleted accounts whose data was wiped: reused by create
-	std::set<int> freed_now;     // freed in this session: gdeliveryd still caches them until a restart
 
-	void save_locked()
+	struct Stmt
 	{
-		std::ostringstream o;
-		o << "# Contas do servidor - use os comandos do console (account create/passwd/delete, op, deop)\r\n";
-		o << "# userid nome md5(nome+senha) gm criado\r\n";
-		o << "# next_userid " << next_id << "\r\n";
-		if (!free_ids.empty()) {
-			o << "# free_userids";   // deleted accounts; reused after the next server restart
-			for (int id : free_ids) o << " " << id;
-			o << "\r\n";
+		sqlite3_stmt *st = nullptr;
+		Stmt(sqlite3 *db, const char *sql)
+		{
+			if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK)
+				ERR("sqlite: %s (%s)", sqlite3_errmsg(db), sql);
 		}
-		std::vector<const Account *> list;
-		for (auto &kv : by_name) list.push_back(&kv.second);
-		std::sort(list.begin(), list.end(), [](const Account *a, const Account *b) { return a->userid < b->userid; });
-		for (const Account *a : list)
-			o << a->userid << " " << a->name << " " << hex((const unsigned char *)a->passkey.data(), a->passkey.size())
-			  << " " << (a->gm ? 1 : 0) << " " << a->created << "\r\n";
-		if (!write_file(path, o.str())) ERR("nao foi possivel gravar %s", path.c_str());
+		~Stmt() { sqlite3_finalize(st); }
+		Stmt &bind(int i, int v) { sqlite3_bind_int(st, i, v); return *this; }
+		Stmt &bind(int i, long long v) { sqlite3_bind_int64(st, i, v); return *this; }
+		Stmt &bind(int i, const std::string &v) { sqlite3_bind_text(st, i, v.c_str(), (int)v.size(), SQLITE_TRANSIENT); return *this; }
+		bool step() { return st && sqlite3_step(st) == SQLITE_ROW; }   // true while there is a row
+		bool exec() { int rc = st ? sqlite3_step(st) : SQLITE_ERROR; return rc == SQLITE_DONE || rc == SQLITE_ROW; }
+		int i(int c) { return sqlite3_column_int(st, c); }
+		long long ll(int c) { return sqlite3_column_int64(st, c); }
+		std::string s(int c)
+		{
+			const unsigned char *t = sqlite3_column_text(st, c);
+			return t ? std::string((const char *)t, sqlite3_column_bytes(st, c)) : std::string();
+		}
+	};
+
+	bool exec(const char *sql)
+	{
+		char *e = nullptr;
+		if (sqlite3_exec(db, sql, NULL, NULL, &e) == SQLITE_OK) return true;
+		ERR("sqlite: %s", e ? e : "?");
+		sqlite3_free(e);
+		return false;
 	}
 
-public:
-	void load(const std::string &p)
+	static const char *COLS() { return "userid, name, passkey, gm, created, last_login, last_ip"; }
+	static Account row(Stmt &q)
 	{
-		std::lock_guard<std::mutex> l(m);
-		path = p;
+		Account a;
+		a.userid = q.i(0);
+		a.name = q.s(1);
+		unhex(q.s(2), a.passkey);
+		a.gm = q.i(3) != 0;
+		a.created = q.ll(4);
+		a.last_login = q.ll(5);
+		a.last_ip = q.s(6);
+		return a;
+	}
+
+	int meta_int(const char *key, int def)
+	{
+		Stmt q(db, "SELECT value FROM meta WHERE key = ?");
+		q.bind(1, std::string(key));
+		return q.step() ? atoi(q.s(0).c_str()) : def;
+	}
+	void set_meta(const char *key, long long v)
+	{
+		Stmt(db, "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+			.bind(1, std::string(key)).bind(2, std::to_string(v)).exec();
+	}
+
+	// the old accounts.txt (pwserver before the SQLite migration)
+	void import_txt(const std::string &txt)
+	{
 		std::string data;
-		if (!read_file(p, data)) { save_locked(); return; }
+		if (!read_file(txt, data)) return;
+		int next_id = 1024, n = 0;
+		exec("BEGIN");
 		for (const std::string &raw : split(data, '\n')) {
 			std::string line = trim(raw);
 			if (line.compare(0, 14, "# next_userid ") == 0) next_id = std::max(next_id, atoi(line.c_str() + 14));
 			if (line.compare(0, 15, "# free_userids ") == 0)
-				for (const std::string &f : split_ws(line.substr(15))) if (atoi(f.c_str()) > 0) free_ids.insert(atoi(f.c_str()));
+				for (const std::string &f : split_ws(line.substr(15)))
+					if (atoi(f.c_str()) > 0) Stmt(db, "INSERT OR IGNORE INTO free_userids(userid, reusable) VALUES(?, 1)").bind(1, atoi(f.c_str())).exec();
 			if (line.empty() || line[0] == '#') continue;
 			std::vector<std::string> f = split_ws(line);
-			if (f.size() < 3) continue;
-			Account a;
-			a.userid = atoi(f[0].c_str());
-			a.name = f[1];
-			if (!unhex(f[2], a.passkey) || a.passkey.size() != 16) { WARN("accounts.txt: linha invalida ignorada: %s", line.c_str()); continue; }
-			a.gm = f.size() > 3 && f[3] == "1";
-			a.created = f.size() > 4 ? atoll(f[4].c_str()) : 0;
-			by_name[a.name] = a;
-			next_id = std::max(next_id, (a.userid / 16 + 1) * 16);
+			std::string key;
+			if (f.size() < 3 || !unhex(f[2], key) || key.size() != 16) { WARN("accounts.txt: linha invalida ignorada: %s", line.c_str()); continue; }
+			int userid = atoi(f[0].c_str());
+			Stmt ins(db, "INSERT OR IGNORE INTO accounts(userid, name, passkey, gm, created) VALUES(?, ?, ?, ?, ?)");
+			ins.bind(1, userid).bind(2, f[1]).bind(3, lower(f[2])).bind(4, f.size() > 3 && f[3] == "1" ? 1 : 0)
+			   .bind(5, (long long)(f.size() > 4 ? atoll(f[4].c_str()) : 0));
+			if (ins.exec()) ++n;
+			next_id = std::max(next_id, (userid / 16 + 1) * 16);
 		}
+		set_meta("next_userid", next_id);
+		exec("COMMIT");
+		std::string done = txt + ".migrado";
+		MoveFileExW(widen(txt).c_str(), widen(done).c_str(), MOVEFILE_REPLACE_EXISTING);
+		INFO("%d conta(s) importada(s) de accounts.txt para %s (o arquivo antigo ficou como accounts.txt.migrado)", n, path.c_str());
+	}
+
+public:
+	bool load(const std::string &dbpath, const std::string &old_txt)
+	{
+		std::lock_guard<std::mutex> l(m);
+		path = dbpath;
+		bool fresh = !file_exists(dbpath);
+		if (sqlite3_open_v2(dbpath.c_str(), &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, NULL) != SQLITE_OK) {
+			ERR("nao foi possivel abrir %s: %s", dbpath.c_str(), db ? sqlite3_errmsg(db) : "?");
+			return false;
+		}
+		sqlite3_busy_timeout(db, 5000);          // a site writing at the same moment: wait instead of failing
+		exec("PRAGMA journal_mode = WAL");       // readers do not block the server and vice versa
+		exec("PRAGMA synchronous = NORMAL");
+		exec("CREATE TABLE IF NOT EXISTS accounts("
+		     " userid     INTEGER PRIMARY KEY,"
+		     " name       TEXT NOT NULL UNIQUE,"
+		     " passkey    TEXT NOT NULL,"            // hex md5(name + password)
+		     " gm         INTEGER NOT NULL DEFAULT 0,"
+		     " created    INTEGER NOT NULL DEFAULT (strftime('%s','now')),"
+		     " last_login INTEGER,"
+		     " last_ip    TEXT)");
+		exec("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT)");
+		exec("CREATE TABLE IF NOT EXISTS free_userids(userid INTEGER PRIMARY KEY, reusable INTEGER NOT NULL DEFAULT 1)");
+		exec("PRAGMA user_version = 1");
+		if (fresh) import_txt(old_txt);
+		// a new start: ids freed in the last session are safe to reuse now
+		exec("UPDATE free_userids SET reusable = 1 WHERE reusable = 0");
+		return true;
 	}
 
 	static bool valid_name(const std::string &n)
@@ -576,93 +663,123 @@ public:
 	bool create(const std::string &name, const std::string &pass, bool gm, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
+		if (!db) { err = "banco de contas indisponivel"; return false; }
 		if (!valid_name(name)) { err = "nome invalido (3-32 caracteres: letras, numeros, _ - .)"; return false; }
 		if (pass.size() < 3) { err = "senha muito curta"; return false; }
-		if (by_name.count(name)) { err = "a conta ja existe"; return false; }
-		Account a;
-		a.userid = 0;
-		for (int id : free_ids) {   // smallest id freed before this session
-			bool used = false;      // accounts.txt edited by hand?
-			for (auto &kv : by_name) used = used || kv.second.userid == id;
-			if (!used && !freed_now.count(id)) { a.userid = id; break; }
+		{
+			Stmt q(db, "SELECT name FROM accounts WHERE name = ? COLLATE NOCASE");
+			q.bind(1, name);
+			if (q.step()) { err = q.s(0) == name ? "a conta ja existe" : "ja existe a conta '" + q.s(0) + "' (so muda maiuscula/minuscula)"; return false; }
 		}
-		if (a.userid) free_ids.erase(a.userid);
+		exec("BEGIN IMMEDIATE");
+		int userid = 0;
+		{
+			Stmt q(db, "SELECT userid FROM free_userids WHERE reusable = 1 AND userid NOT IN (SELECT userid FROM accounts) ORDER BY userid LIMIT 1");
+			if (q.step()) userid = q.i(0);
+		}
+		if (userid) Stmt(db, "DELETE FROM free_userids WHERE userid = ?").bind(1, userid).exec();
 		else {
-			a.userid = next_id;   // PW user ids are multiples of 16
-			next_id += 16;
+			int next_id = meta_int("next_userid", 1024);
+			Stmt q(db, "SELECT MAX(userid) FROM accounts");
+			if (q.step()) next_id = std::max(next_id, (q.i(0) / 16 + 1) * 16);
+			userid = next_id;
+			set_meta("next_userid", next_id + 16);
 		}
-		a.name = name;
-		a.passkey = md5_raw(name + pass);
-		a.gm = gm;
-		a.created = (long long)time(NULL);
-		by_name[name] = a;
-		save_locked();
+		std::string key = md5_raw(name + pass);
+		Stmt ins(db, "INSERT INTO accounts(userid, name, passkey, gm, created) VALUES(?, ?, ?, ?, ?)");
+		ins.bind(1, userid).bind(2, name).bind(3, hex((const unsigned char *)key.data(), key.size()))
+		   .bind(4, gm ? 1 : 0).bind(5, (long long)time(NULL));
+		if (!ins.exec()) { err = std::string("erro no banco: ") + sqlite3_errmsg(db); exec("ROLLBACK"); return false; }
+		exec("COMMIT");
 		return true;
 	}
 
 	bool set_password(const std::string &name, const std::string &pass, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
-		auto it = by_name.find(name);
-		if (it == by_name.end()) { err = "conta nao encontrada"; return false; }
 		if (pass.size() < 3) { err = "senha muito curta"; return false; }
-		it->second.passkey = md5_raw(name + pass);
-		save_locked();
+		std::string key = md5_raw(name + pass);
+		Stmt(db, "UPDATE accounts SET passkey = ? WHERE name = ?")
+			.bind(1, hex((const unsigned char *)key.data(), key.size())).bind(2, name).exec();
+		if (sqlite3_changes(db) == 0) { err = "conta nao encontrada"; return false; }
 		return true;
 	}
 
 	bool set_gm(const std::string &name, bool gm, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
-		auto it = by_name.find(name);
-		if (it == by_name.end()) { err = "conta nao encontrada"; return false; }
-		it->second.gm = gm;
-		save_locked();
+		Stmt(db, "UPDATE accounts SET gm = ? WHERE name = ?").bind(1, gm ? 1 : 0).bind(2, name).exec();
+		if (sqlite3_changes(db) == 0) { err = "conta nao encontrada"; return false; }
 		return true;
 	}
 
-	// the deleted account's data is gone from the databases: its id may be reused
+	// the deleted account's data is gone from the game databases: its id may be
+	// reused, after the next server start
 	void free_id(int userid)
 	{
 		std::lock_guard<std::mutex> l(m);
-		free_ids.insert(userid);
-		freed_now.insert(userid);
-		save_locked();
+		Stmt(db, "INSERT INTO free_userids(userid, reusable) VALUES(?, 0) ON CONFLICT(userid) DO UPDATE SET reusable = 0")
+			.bind(1, userid).exec();
 	}
 
 	bool remove(const std::string &name, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
-		if (!by_name.erase(name)) { err = "conta nao encontrada"; return false; }
-		save_locked();
+		Stmt(db, "DELETE FROM accounts WHERE name = ?").bind(1, name).exec();
+		if (sqlite3_changes(db) == 0) { err = "conta nao encontrada"; return false; }
 		return true;
+	}
+
+	void record_login(int userid, const std::string &ip)
+	{
+		std::lock_guard<std::mutex> l(m);
+		Stmt(db, "UPDATE accounts SET last_login = ?, last_ip = ? WHERE userid = ?")
+			.bind(1, (long long)time(NULL)).bind(2, ip).bind(3, userid).exec();
 	}
 
 	bool find(const std::string &name, Account &out)
 	{
 		std::lock_guard<std::mutex> l(m);
-		auto it = by_name.find(name);
-		if (it == by_name.end()) return false;
-		out = it->second;
+		if (!db) return false;
+		Stmt q(db, (std::string("SELECT ") + COLS() + " FROM accounts WHERE name = ?").c_str());
+		q.bind(1, name);
+		if (!q.step()) return false;
+		out = row(q);
 		return true;
 	}
 
 	bool find_id(int userid, Account &out)
 	{
 		std::lock_guard<std::mutex> l(m);
-		for (auto &kv : by_name)
-			if (kv.second.userid == userid) { out = kv.second; return true; }
-		return false;
+		if (!db) return false;
+		Stmt q(db, (std::string("SELECT ") + COLS() + " FROM accounts WHERE userid = ?").c_str());
+		q.bind(1, userid);
+		if (!q.step()) return false;
+		out = row(q);
+		return true;
 	}
 
 	std::vector<Account> all()
 	{
 		std::lock_guard<std::mutex> l(m);
 		std::vector<Account> v;
-		for (auto &kv : by_name) v.push_back(kv.second);
-		std::sort(v.begin(), v.end(), [](const Account &a, const Account &b) { return a.userid < b.userid; });
+		if (!db) return v;
+		Stmt q(db, (std::string("SELECT ") + COLS() + " FROM accounts ORDER BY userid").c_str());
+		while (q.step()) v.push_back(row(q));
 		return v;
 	}
+
+	// consistent copy while the server runs (VACUUM INTO)
+	bool backup(const std::string &to, std::string &err)
+	{
+		std::lock_guard<std::mutex> l(m);
+		Stmt q(db, "VACUUM INTO ?");
+		q.bind(1, to);
+		if (!q.exec()) { err = sqlite3_errmsg(db); return false; }
+		return true;
+	}
+
+	const std::string &file() const { return path; }
 };
 
 static Accounts g_accounts;
@@ -954,6 +1071,7 @@ class AuthServer
 				o.since = time(NULL);
 				online[userid] = o;
 			}
+			g_accounts.record_login(userid, ip_str(loginip));
 			logf("auth", C_MAGENTA, "%s entrou (userid %d, %s)%s", a.name.c_str(), userid, ip_str(loginip).c_str(), a.gm ? " [GM]" : "");
 		}
 	}
@@ -1996,7 +2114,8 @@ static void help()
 		"  account create <conta> <senha> criar conta",
 		"  account passwd <conta> <senha> trocar senha",
 		"  account delete <conta>         apagar conta e personagens (derruba se online)",
-		"  accounts                       listar contas",
+		"  accounts                       listar contas (com ultimo login)",
+		"  backup                         copia do banco de contas em backups\\ (pode rodar com o servidor ligado)",
 		"  op <conta> / deop <conta>      dar / tirar GM",
 		"  kick <conta>                   derrubar jogador",
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
@@ -2442,7 +2561,18 @@ static void command(const std::string &line)
 	else if (c == "accounts") {
 		auto v = g_accounts.all();
 		INFO("%d conta(s)", (int)v.size());
-		for (auto &acc : v) INFO("  %-20s userid %-6d%s", acc.name.c_str(), acc.userid, acc.gm ? " [GM]" : "");
+		for (auto &acc : v)
+			INFO("  %-20s userid %-6d %-5s ultimo login: %s", acc.name.c_str(), acc.userid, acc.gm ? "[GM]" : "",
+			     acc.last_login ? (format_when((time_t)acc.last_login) + " (" + acc.last_ip + ")").c_str() : "nunca");
+	}
+	else if (c == "backup") {
+		CreateDirectoryW(widen(g_mgr.base + "\\backups").c_str(), NULL);
+		char stamp[32];
+		time_t now = time(NULL);
+		strftime(stamp, sizeof(stamp), "%Y-%m-%d_%H-%M-%S", localtime(&now));
+		std::string to = g_mgr.base + "\\backups\\accounts_" + stamp + ".db";
+		if (g_accounts.backup(to, err)) INFO("backup das contas salvo em %s", to.c_str());
+		else ERR("backup falhou: %s", err.c_str());
 	}
 	else if (c == "account" && a.size() >= 2) {
 		std::string sub = lower(a[1]);
@@ -2520,7 +2650,17 @@ int main()
 	INFO("pwserver %s - %s", PWSERVER_VERSION, g_props.get("server-name").c_str());
 	if (!existed) INFO("server.properties criado com os valores padrao");
 
-	g_accounts.load(g_mgr.base + "\\accounts.txt");
+	{
+		std::string dbp = g_props.get("accounts-db");
+		if (dbp.empty()) dbp = "accounts.db";
+		if (!(dbp.size() > 1 && (dbp[1] == ':' || dbp[0] == '\\' || dbp[0] == '/'))) dbp = g_mgr.base + "\\" + dbp;
+		if (!g_accounts.load(dbp, g_mgr.base + "\\accounts.txt")) {
+			ERR("sem o banco de contas o servidor nao pode autenticar; pressione Enter para sair");
+			std::string dummy;
+			std::getline(std::cin, dummy);
+			return 1;
+		}
+	}
 	if (g_accounts.all().empty())
 		WARN("nenhuma conta cadastrada - crie uma com: account create <conta> <senha>");
 

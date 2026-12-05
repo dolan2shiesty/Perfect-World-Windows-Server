@@ -7,5 +7,5 @@ set_target_properties(pwserver PROPERTIES
 	RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 target_compile_definitions(pwserver PRIVATE _WIN32_WINNT=0x0601 OPENSSL_API_COMPAT=0x10100000L)
 target_compile_options(pwserver PRIVATE -Wall -Wno-unused-function)
-target_link_libraries(pwserver PRIVATE crypto ws2_32 crypt32 psapi)
+target_link_libraries(pwserver PRIVATE sqlite3 crypto ws2_32 crypt32 psapi)
 target_link_options(pwserver PRIVATE -static -static-libgcc -static-libstdc++)
