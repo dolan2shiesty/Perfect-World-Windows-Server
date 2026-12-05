@@ -4,12 +4,12 @@
 # or, from a MINGW32 shell:
 #   cmake -S . -B build-win32 -G Ninja && cmake --build build-win32
 #
-# The original Linux Makefiles are untouched and still work on Linux.
+# Only Windows: the original Linux Makefiles were removed (see git history).
 cmake_minimum_required(VERSION 3.20)
 project(PWServer C CXX ASM)
 
 if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
-	message(FATAL_ERROR "This CMake build targets 32-bit Windows (MSYS2 MINGW32). On Linux use the original Makefiles.")
+	message(FATAL_ERROR "This CMake build targets 32-bit Windows (MSYS2 MINGW32).")
 endif()
 
 if(NOT CMAKE_BUILD_TYPE)
@@ -94,7 +94,7 @@ set(SHARE_INC
 
 # NOTE: share sources are compiled into every daemon with that daemon's
 # defines (USE_HASH_MAP, _REENTRANT_ ... change class layouts), exactly like
-# the Linux Makefiles do.
+# the original Linux Makefiles did.
 
 set(LOG_SRC
 	${CNET}/logclient/logclientclient.cpp ${CNET}/logclient/logclienttcpclient.cpp

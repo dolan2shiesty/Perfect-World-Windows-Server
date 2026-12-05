@@ -50,7 +50,6 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 | `win32/tools/` | ferramentas do build (`itemdb.exe`, conversor de assembly ELF→COFF) |
 | `win32/dist.cmake` | monta a pasta `dist` |
 | `CMakeLists.txt`, `build.bat` | build do Windows |
-| `Makefile`, `build.sh`, `setrules.sh`, `fixsrc.sh` | build Linux original (ver abaixo) |
 
 ### pwserver
 
@@ -84,15 +83,8 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
   (`gs.exe --itembody <elements.data> <id>`), para os atributos aparecerem
   já no correio.
 
-## Build Linux original
+## Linux
 
-O código ainda tem o build Linux de origem (Ubuntu 20, gcc 9.3, i386).
-Ele não foi testado depois das mudanças do port.
-
-- Pacotes: `libxml-dom-perl`, `libxml2-dev:i386`, `libssl-dev:i386`,
-  `libpcre3-dev:i386`, `libssl1.0-dev:i386`, `make`
-  (habilite i386 com `sudo dpkg --add-architecture i386`; o `libssl1.0-dev`
-  vem do repositório `bionic-security`).
-- Permissões: `chmod 777 build.sh setrules.sh gfaction/operations/opgen.pl rpcgen rpc/xmlcoder.pl`
-- Primeira vez: `make configure`; depois: `make`.
-- `make install` copia para `/pwserver` (ajuste o alvo `install` no Makefile).
+Este repositório compila só para Windows. O build Linux original
+(Makefiles e scripts) foi removido; ele continua no histórico do git, no
+primeiro commit ("Original Eternal server source").
