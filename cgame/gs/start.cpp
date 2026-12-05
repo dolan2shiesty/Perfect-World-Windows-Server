@@ -142,8 +142,30 @@ namespace GMSV
 	extern unsigned long long s2c_cmd_number_counter1[1024];
 	extern unsigned long long s2c_cmd_number_counter2[1024];
 }
+#include "item/item_addon.h"
+// pwserver's give command: "gs.exe --itembody <elements.data> <id>" prints the
+// default body of an item (as bought from an NPC shop) and exits, so the mail
+// carries the complete item and the client shows its attributes in the
+// mailbox. Output: "proc_type<TAB>equip_mask<TAB>expire_date<TAB>hex(body)"
+static int print_item_body(const char *path, unsigned int id)
+{
+	InitAllAddon();
+	itemdataman dm;
+	if (dm.load_data(path, false)) { fprintf(stderr, "falha ao ler %s\n", path); return 1; }
+	element_data::item_tag_t tag = {element_data::IMT_NULL, 0};
+	item_data *d = dm.generate_item_for_shop(id, &tag, sizeof(tag));
+	if (!d) { fprintf(stderr, "item %u nao gerado\n", id); return 1; }
+	printf("%d\t%d\t%d\t", d->proc_type, d->equip_mask, d->expire_date);
+	for (size_t i = 0; i < d->content_length; ++i) printf("%02x", (unsigned char)d->item_content[i]);
+	printf("\n");
+	fflush(stdout);
+	return 0;
+}
+
 int main(int argn, char **argv)
 {
+	if (argn > 3 && strcmp(argv[1], "--itembody") == 0)
+		_exit(print_item_body(argv[2], (unsigned int)strtoul(argv[3], NULL, 10)));
 	printf("Compiled By "__USER__
 		   ", "__DATE__
 		   " "__TIME__

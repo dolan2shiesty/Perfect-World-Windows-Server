@@ -1384,7 +1384,8 @@ public:
 	// the GM web tools); the item body is filled in by the gs when the player
 	// takes it. Returns the retcode (0 = delivered), -1 not connected, -2 timeout
 	int send_item_mail(int roleid, const std::string &title, const std::string &text,
-	                   uint32_t itemid, int count, int pile)
+	                   uint32_t itemid, int count, int pile, const std::string &body = std::string(),
+	                   int proctype = 0, int expire = 0, int mask = 0)
 	{
 		uint32_t tid;
 		std::string f;
@@ -1398,7 +1399,7 @@ public:
 		o.u32(tid).i32(32 /* sysid */).u8(0 /* sys_type */).i32(roleid)
 		 .octets(utf8_to_utf16(title)).octets(utf8_to_utf16(text));
 		// GRoleInventory: id pos count max_count data proctype expire guid1 guid2 mask
-		o.u32(itemid).i32(0).i32(count).i32(pile).octets("").i32(0).i32(0).i32(0).i32(0).i32(0);
+		o.u32(itemid).i32(0).i32(count).i32(pile).octets(body).i32(proctype).i32(expire).i32(0).i32(0).i32(mask);
 		o.u32(0);   // attach_money
 		send_raw(delivery_socket(), frame(proto::SYSSENDMAIL, o.b));
 		std::unique_lock<std::mutex> l(m);
@@ -2261,6 +2262,47 @@ static bool load_items(std::string &err)
 	return !g_items.empty() || (err = "lista de itens vazia", false);
 }
 
+// the complete default body of an item (attributes included), made by the gs
+// itself: "gs.exe --itembody <elements.data> <id>". Cached per item while
+// elements.data does not change. false = not available (the gs then fills in
+// the body when the player takes the item, as before)
+struct ItemBody { std::string data; int proctype = 0, mask = 0, expire = 0; };
+static std::map<uint32_t, ItemBody> g_bodies;
+static long long g_bodies_stamp = 0;
+
+static bool item_body(uint32_t itemid, ItemBody &out)
+{
+	std::string elements = g_mgr.gamed + "\\config\\elements.data";
+	WIN32_FILE_ATTRIBUTE_DATA fa;
+	if (!GetFileAttributesExW(widen(elements).c_str(), GetFileExInfoStandard, &fa)) return false;
+	long long stamp = ((long long)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
+	{
+		std::lock_guard<std::mutex> l(g_items_m);
+		if (stamp != g_bodies_stamp) { g_bodies.clear(); g_bodies_stamp = stamp; }
+		auto it = g_bodies.find(itemid);
+		if (it != g_bodies.end()) { out = it->second; return true; }
+	}
+	std::string text;
+	if (!run_capture("\"" + g_mgr.bin + "\\gs.exe\" --itembody \"" + elements + "\" " + std::to_string(itemid), text)) return false;
+	// the gs prints some start-up lines first: take the last "a\tb\tc\thex" line
+	bool found = false;
+	for (const std::string &raw : split(text, '\n')) {
+		std::vector<std::string> f = split(trim(raw), '\t');
+		if (f.size() < 3 || f.size() > 4 || !is_number(f[1]) || !is_number(f[2])) continue;
+		ItemBody b;
+		b.proctype = atoi(f[0].c_str());
+		b.mask = atoi(f[1].c_str());
+		b.expire = atoi(f[2].c_str());
+		if (f.size() == 4 && !f[3].empty() && !unhex(f[3], b.data)) continue;
+		out = b;
+		found = true;
+	}
+	if (!found) return false;
+	std::lock_guard<std::mutex> l(g_items_m);
+	g_bodies[itemid] = out;
+	return true;
+}
+
 static void give_item(const std::string &role_arg, const std::string &item_arg, const std::string &qty_arg)
 {
 	int roleid = atoi(role_arg.c_str());
@@ -2293,10 +2335,14 @@ static void give_item(const std::string &role_arg, const std::string &item_arg, 
 		    qty, iname.c_str(), mails, pile, MAX_MAILS);
 		return;
 	}
+	ItemBody body;
+	if (!item_body(itemid, body))
+		WARN("nao foi possivel gerar os atributos do item - ele vai sem eles no correio (corretos ao retirar)");
 	long long sent = 0;
 	for (long long i = 0; i < mails; ++i) {
 		int n = (int)std::min<long long>(pile, qty - sent);
-		int r = g_auth.send_item_mail(roleid, "Entrega da administracao", "Itens enviados pela administracao do servidor.", itemid, n, pile);
+		int r = g_auth.send_item_mail(roleid, "Entrega da administracao", "Itens enviados pela administracao do servidor.", itemid, n, pile,
+		                              body.data, body.proctype, body.expire, body.mask);
 		if (r != 0) {
 			if (r == -1) ERR("gdeliveryd desconectou");
 			else if (r == -2) ERR("gdeliveryd nao respondeu");
