@@ -27,7 +27,7 @@ void GProviderServer::OnDelSession(Session::ID sid)
 	{
 		if ((*itg).second==sid)
 		{
-			Log::log(LOG_ERR,"glinkd::disconnect from gameserver. gameserver %d, sid=%d\n",(*itg).first,(*itg).second);
+			Log::log(LOG_INFO,"glinkd::disconnect from gameserver. gameserver %d, sid=%d\n",(*itg).first,(*itg).second);
 			Thread::HouseKeeper::AddTimerTask(new DisconnectTimeoutTask((*itg).first),15);
 			del_keys.push((*itg).first);
 		}
@@ -44,7 +44,7 @@ void DisconnectTimeoutTask::Run()
 	}
 	if (!blconnect) //if connection is not revive,disconnect all players that belongs to this gameserver
 	{
-		Log::log(LOG_ERR,"glinkd::disconnect from gameserver %d, drop all players\n",gid_discon);
+		Log::log(LOG_INFO,"glinkd::disconnect from gameserver %d, drop all players\n",gid_discon);
 		GLinkServer* gsm=GLinkServer::GetInstance();
 		for (GLinkServer::RoleMap::iterator it=gsm->roleinfomap.begin();it!=gsm->roleinfomap.end();++it)
 		{

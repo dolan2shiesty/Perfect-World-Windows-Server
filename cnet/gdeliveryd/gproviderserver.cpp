@@ -62,7 +62,7 @@ void GProviderServer::OnDelSession(Session::ID sid)
 	{
 		if ((*itg).second.sid==sid)
 		{
-			Log::log(LOG_ERR,"gdelivery::Erase gameserver %d,sid=%d\n",(*itg).first,(*itg).second.sid);
+			Log::log(LOG_INFO,"gdelivery::Erase gameserver %d,sid=%d\n",(*itg).first,(*itg).second.sid);
 			del_keys.push( (*itg).first );
 			RemovePhoneGS((*itg).first);	//在函数里边检测这个gs是否手机登录gs
 			TankBattleManager::GetInstance()->DisableServerInfo((*itg).second.worldtag);

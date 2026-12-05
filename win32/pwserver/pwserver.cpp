@@ -1275,6 +1275,15 @@ static bool port_open(int port)
 	a.sin_port = htons((u_short)port);
 	a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 	bool ok = connect(s, (sockaddr *)&a, sizeof(a)) == 0;
+	if (ok && port == 29100) {
+		// gdeliveryd takes any connection on its link port for a glinkd and logs
+		// "Disconnect from linkserver" when it closes; announce as a web tool
+		// (AnnounceLinkType 372, LINK_TYPE_IWEB) so the probe is not logged
+		std::string lt(1, '\0');
+		std::string f = frame(372, lt);
+		send(s, f.data(), (int)f.size(), 0);
+		Sleep(200);   // let gdeliveryd read it before the close
+	}
 	closesocket(s);
 	return ok;
 }
