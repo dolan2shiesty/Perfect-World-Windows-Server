@@ -3,6 +3,8 @@
 #include "state.hxx"
 #include "announceproviderid.hpp"
 #include "maperaser.h"
+#include "mapuser.h"
+#include "mapforbid.h"
 #include "mapgameattr.h"
 #include "querygameserverattr_re.hpp"
 #include "battlemanager.h"
@@ -54,7 +56,8 @@ void GProviderServer::OnAddSession(Session::ID sid)
 
 void GProviderServer::OnDelSession(Session::ID sid)
 {
-	//TODO
+	std::vector<int> gone;
+	{
 	Thread::RWLock::WRScoped l(locker_gameservermap);
 	GameServerMap::iterator itg=gameservermap.begin();
 	MapEraser<GameServerMap> del_keys(gameservermap);
@@ -64,10 +67,13 @@ void GProviderServer::OnDelSession(Session::ID sid)
 		{
 			Log::log(LOG_INFO,"gdelivery::Erase gameserver %d,sid=%d\n",(*itg).first,(*itg).second.sid);
 			del_keys.push( (*itg).first );
+			gone.push_back( (*itg).first );
 			RemovePhoneGS((*itg).first);	//在函数里边检测这个gs是否手机登录gs
 			TankBattleManager::GetInstance()->DisableServerInfo((*itg).second.worldtag);
 		}
 	}
+	}
+	for (size_t i = 0; i < gone.size(); ++i) LogoutPlayersOfGS(gone[i]);
 }
 
 
@@ -174,3 +180,46 @@ void GProviderServer::DeliverGameControlRes(const GMControlGame_Re *gmcgr, unsig
 	
 
 };
+
+// Windows port: a gs that goes down never sends PlayerLogout for its players,
+// so gdeliveryd kept their accounts online ("account logged in and locked" on
+// the next login). Log their roles out as the gs would have, and allow the
+// user logout when glinkd drops the connection (StatusAnnounce).
+namespace GNET
+{
+namespace
+{
+	struct UsersOnGS : public UserContainer::IQueryUser
+	{
+		int gsid;
+		std::vector<int> users;
+		UsersOnGS(int id) : gsid(id) {}
+		bool Update(int userid, UserInfo &info)
+		{
+			if (info.gameid == gsid) users.push_back(userid);
+			return true;
+		}
+	};
+}
+
+void GProviderServer::LogoutPlayersOfGS(int gsid)
+{
+	UsersOnGS q(gsid);
+	UserContainer::GetInstance().WalkUser(q);
+	if (q.users.empty()) return;
+	Thread::RWLock::WRScoped l(UserContainer::GetInstance().GetLocker());
+	int n = 0;
+	for (size_t i = 0; i < q.users.size(); ++i)
+	{
+		UserInfo *pinfo = UserContainer::GetInstance().FindUser(q.users[i]);
+		if (!pinfo || pinfo->gameid != gsid) continue;
+		ForbiddenUsers::GetInstance().Pop(pinfo->userid);
+		if (pinfo->role) UserContainer::GetInstance().RoleLogout(pinfo);
+		pinfo->status = _STATUS_READYLOGOUT;
+		pinfo->gameid = _GAMESERVER_ID_INVALID;
+		pinfo->locked_logout = 0;
+		++n;
+	}
+	Log::log(LOG_INFO, "gdelivery::gameserver %d is down: %d player(s) logged out", gsid, n);
+}
+}

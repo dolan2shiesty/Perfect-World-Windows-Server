@@ -161,6 +161,7 @@ public:
 		}
 		return _GAMESERVER_ID_INVALID;
 	}
+	void LogoutPlayersOfGS(int gsid);   // gs went down: release its players
 	// Windows port: the role's map is not running -> log in at pwserver's
 	// fallback point in the main world (env PW_FALLBACK_POS = "x y z", tag 1).
 	// On success worldtag/pos are changed to the fallback.
