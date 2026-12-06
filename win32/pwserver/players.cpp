@@ -290,8 +290,10 @@ void tp_command(const std::string &who_arg, const std::string &map_arg)
 	}
 	int x = (int)sp.x, y = (int)sp.y, z = (int)sp.z;
 
+	// a trickbattle map (is47) only opens with a battle: the gs sends a GM to a GM-only plane
+	int flags = conf_get(g_mgr.gsconf, "Instance_" + found->inst, "trickbattle_server") == "1" ? 1 : 0;
 	OStream val;
-	val.i32(roleid).i32(found->tag).i32(x).i32(y).i32(z);
+	val.i32(roleid).i32(found->tag).i32(x).i32(y).i32(z).i32(flags);
 	OStream arg2;
 	arg2.i32(0).u32(0).u8(231).octets(val.b);
 	OStream lt;

@@ -134,7 +134,7 @@ void UnstuckPlayer(int roleid)
 // that has the player moves it to (x, y, z) of world 'tag' (pwserver picks a revive
 // point of that map). In another world the destination raises a low y to the
 // ground; a position outside that world is refused by PlaneSwitch
-void TeleportPlayer(int roleid, int tag, int x, int y, int z)
+void TeleportPlayer(int roleid, int tag, int x, int y, int z, int flags)
 {
 	int index;
 	gplayer *pPlayer = world_manager::GetInstance()->FindPlayer(roleid, index);
@@ -155,7 +155,21 @@ void TeleportPlayer(int roleid, int tag, int x, int y, int z)
 		float h = pImp->_plane->GetHeightAt(pos.x, pos.z);
 		if(pos.y < h) pos.y = h;   // same world: no height fix on the way
 	}
-	if(pImp->LongJump(pos, tag))
+	bool sent;
+	if((flags & 1) && tag != world_manager::GetWorldTag())
+	{
+		// trickbattle map: only a battle opens it; a GM gets a GM-only plane
+		if(!pImp->CheckGMPrivilege())
+		{
+			printf("tp: roleid %d nao e GM - o mapa %d so abre com batalha ativa\n", roleid, tag);
+			fflush(stdout);
+			return;
+		}
+		sent = pImp->LongJumpGMTrickBattle(pos, tag);
+	}
+	else
+		sent = pImp->LongJump(pos, tag);
+	if(sent)
 		printf("tp: roleid %d enviado para o mundo %d (%d %d %d)\n", roleid, tag, x, y, z);
 	else
 		printf("tp: roleid %d nao pode ser movido (morto, em combate, ocupado, posicao fora do mapa ou, no Ceu/Inferno, cultivo abaixo de 20)\n", roleid);

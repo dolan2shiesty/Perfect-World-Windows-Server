@@ -198,9 +198,44 @@ void trickbattle_world_manager::SetIncomingPlayerPos(gplayer * pPlayer, const A3
 	instance_world_manager::SetIncomingPlayerPos(pPlayer,origin_pos,special_mask);	
 }
 
+// pwserver "tp" of a GM: a battle plane that no battle uses, created on demand,
+// with no end (a year) and freed by Heartbeat once nobody is inside
+bool trickbattle_world_manager::EnsureGMBattle()
+{
+	instance_hash_key hkey;
+	hkey.key1 = gplayer_imp::GM_TRICKBATTLE_KEY;
+	hkey.key2 = 0;
+	{
+		spin_autolock keeper(_key_lock);
+		if(_key_map.nGet(hkey)) return true;
+	}
+	trick_battle_param param;
+	param.battle_id = gplayer_imp::GM_TRICKBATTLE_KEY;
+	param.player_count = 1000;
+	param.end_timestamp = g_timer.get_systime() + 365 * 86400;
+	bool ok = CreateTrickBattle(param);
+	spin_autolock keeper(_key_lock);
+	int * pTmp = _key_map.nGet(hkey);
+	if(pTmp && _cur_planes[*pTmp])
+	{
+		_cur_planes[*pTmp]->w_destroy_timestamp = 0;   // free when empty, not a year later
+		if(ok)
+		{
+			printf("tp: sala de GM criada no campo de batalha %d\n", GetWorldTag());
+			fflush(stdout);
+		}
+		return true;
+	}
+	return false;
+}
+
 int trickbattle_world_manager::CheckPlayerSwitchRequest(const XID & who,const instance_key * ikey,const A3DVECTOR & pos,int ins_timer)
 {
 	if(ikey->target.key_level4 == 0)
+	{
+		return S2C::ERR_CANNOT_ENTER_INSTANCE;
+	}
+	if(ikey->target.key_level4 == gplayer_imp::GM_TRICKBATTLE_KEY && !EnsureGMBattle())
 	{
 		return S2C::ERR_CANNOT_ENTER_INSTANCE;
 	}

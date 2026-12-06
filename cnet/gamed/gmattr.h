@@ -24,7 +24,7 @@ namespace GNET
 	void SetNoSellPoint(unsigned char blOn);
 	void SetPVP(unsigned char blOn);
 	void UnstuckPlayer(int roleid);   // pwserver unstuck command (attribute 230)
-	void TeleportPlayer(int roleid, int tag, int x, int y, int z);   // pwserver tp command (attribute 231)
+	void TeleportPlayer(int roleid, int tag, int x, int y, int z, int flags);   // pwserver tp command (attribute 231)
 }
 #endif
 

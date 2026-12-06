@@ -91,6 +91,7 @@ public:
 	virtual int CheckPlayerSwitchRequest(const XID & who,const instance_key * key,const A3DVECTOR & pos,int ins_timer);
 	virtual world * GetWorldInSwitch(const instance_hash_key & ikey,int & world_index,int );
 	virtual bool CreateTrickBattle(const trick_battle_param &);
+	bool EnsureGMBattle();   // GM-only plane for pwserver "tp" (key GM_TRICKBATTLE_KEY)
 };
 
 class trickbattle_world_message_handler : public instance_world_message_handler

@@ -89,9 +89,10 @@ namespace GNET
 			case 231:   // pwserver: tp <roleid> <map>
 				{
 					Marshal::OctetsStream os(value);
-					int roleid = 0, tag = 0, x = 0, y = 0, z = 0;
+					int roleid = 0, tag = 0, x = 0, y = 0, z = 0, flags = 0;
 					os >> roleid >> tag >> x >> y >> z;
-					TeleportPlayer(roleid, tag, x, y, z);
+					if(!os.eos()) os >> flags;   // 1 = trickbattle map
+					TeleportPlayer(roleid, tag, x, y, z, flags);
 				}
 				break;
 			}//end of switch
