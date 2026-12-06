@@ -5532,6 +5532,18 @@ namespace S2C
 				return wrapper;
 			}
 		};
+
+		template <>
+		struct Make<CMD::remote_service_flags>
+		{
+			template <typename WRAPPER>
+			inline static WRAPPER &From(WRAPPER &wrapper, int off_mask)
+			{
+				Make<single_data_header>::From(wrapper, REMOTE_SERVICE_FLAGS);
+				wrapper << off_mask;
+				return wrapper;
+			}
+		};
 	};
 }
 

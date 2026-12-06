@@ -2,6 +2,7 @@
 #define __ONLINEGAME_GS_CONFIG_H__
 
 #include "dbgprt.h"
+#include <stdlib.h>
 
 #define GL_MAX_MATTER_COUNT 164000 //不可超过65536*16
 #define GL_MAX_NPC_COUNT 164000	   //不可超过65536*16
@@ -280,6 +281,51 @@
 #define CASH_RESURRECT_COST_TABLE_SIZE 11
 
 #define REMOTE_NPCID 60066
+
+// pwserver (server.properties remote-*): inventory/pet buttons switched off,
+// as a bit mask in the environment variable PW_REMOTE_OFF, read once
+enum
+{
+	REMOTE_OFF_BANK = 1,
+	REMOTE_OFF_MAIL = 2,
+	REMOTE_OFF_ADD_SOCKET = 4,
+	REMOTE_OFF_REFINE = 8,
+	REMOTE_OFF_REMOVE_STONE = 16,
+	REMOTE_OFF_ADD_STONE = 32,
+	REMOTE_OFF_REPAIR = 64,
+	REMOTE_OFF_EQUIP_MACRO = 128,
+	REMOTE_OFF_PET_HATCH = 256,
+	REMOTE_OFF_PET_RESTORE = 512,
+};
+
+inline int remote_off_mask()
+{
+	static int mask = -1;
+	if (mask < 0)
+	{
+		const char *e = getenv("PW_REMOTE_OFF");
+		int m = e ? atoi(e) : 0;
+		mask = m > 0 ? m : 0;
+	}
+	return mask;
+}
+
+// NPC service type (service_ns::SERVICE_ID_*) -> REMOTE_OFF_* bit
+inline int remote_off_bit(int service_type)
+{
+	switch (service_type)
+	{
+	case 14: case 15: return REMOTE_OFF_BANK;
+	case 25: return REMOTE_OFF_MAIL;
+	case 47: return REMOTE_OFF_ADD_SOCKET;
+	case 35: return REMOTE_OFF_REFINE;
+	case 11: return REMOTE_OFF_REMOVE_STONE;
+	case 10: return REMOTE_OFF_ADD_STONE;
+	case 28: return REMOTE_OFF_PET_HATCH;
+	case 29: return REMOTE_OFF_PET_RESTORE;
+	}
+	return 0;
+}
 
 #define ARENA_REQUIRED_LEVEL 100
 

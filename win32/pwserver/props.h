@@ -26,6 +26,16 @@ inline const PropDef PROP_DEFS[] = {
 	{ "exp-rate-until",    "0",              "Fim do evento de EXP (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
 	{ "drop-rate",         "1",              "Drop de itens: 1 = normal, 2 = em dobro - use o comando drop" },
 	{ "drop-rate-until",   "0",              "Fim do evento de drop (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
+	{ "remote-bank",       "true",           "Botao do inventario/pets: armazem (bau). false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ "remote-mail",       "true",           "Botao do inventario/pets: correio (envelope). false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ "remote-add-socket", "true",           "Botao do inventario/pets: abrir slots (+). false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ "remote-refine",     "true",           "Botao do inventario/pets: refino (setas). false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ "remote-remove-stone", "true",           "Botao do inventario/pets: remover pedras. false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ "remote-add-stone",  "true",           "Botao do inventario/pets: colocar pedras. false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ "remote-repair",     "true",           "Botao do inventario/pets: conserto a distancia (bigorna). false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ "equip-macro",       "true",           "Botao do inventario/pets: macro de equipamento (armadura). false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ "remote-pet-hatch",  "true",           "Botao do inventario/pets: incubar pet (janela de pets). false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ "remote-pet-restore", "true",           "Botao do inventario/pets: desincubar pet (janela de pets). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "fallback-pos",      "510 650",        "Jogador cujo mapa esta desligado entra no mundo (gs01) nesta coordenada: X Y como no mapa do jogo, e a altura opcional (sem altura = no chao). Vazio = desligado. Vale ao reiniciar gs e gdeliveryd" },
 };
 

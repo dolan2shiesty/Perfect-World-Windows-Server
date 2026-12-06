@@ -106,6 +106,15 @@ próprio arquivo. As principais:
   zone-id / aid     identificação do servidor - preferencialmente deixe 1
   exp-rate / drop-rate e *-until
                     eventos em andamento (use os comandos exp e drop)
+  remote-* / equip-macro
+                    botões do inventário e da janela de pets que abrem serviços
+                    de qualquer lugar: remote-bank, remote-mail, remote-add-socket,
+                    remote-refine, remote-remove-stone, remote-add-stone,
+                    remote-repair, remote-pet-hatch, remote-pet-restore e
+                    equip-macro. false = a janela não abre (o client mostra
+                    "serviço desativado") e o servidor recusa o serviço à
+                    distância; os NPCs continuam atendendo. Vale ao reiniciar
+                    os mapas
 
 
 Ping e intervalo de envio

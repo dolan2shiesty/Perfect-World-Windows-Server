@@ -672,7 +672,9 @@ namespace S2C
 		ARENA_QUEUE_CONFIRM_BATTLE,
 		ENTER_ARENA_BATTLEGROUND,
 		ARENA_SCORE_UPDATE,
-		ARENA_END_RESULT
+		ARENA_END_RESULT,
+
+		REMOTE_SERVICE_FLAGS, // pwserver: remote buttons switched off (REMOTE_OFF_* mask)
 	};
 
 	enum
@@ -4455,6 +4457,12 @@ namespace S2C
 			single_data_header header;
 			int id;
 			float scale;
+		};
+
+		struct remote_service_flags
+		{
+			single_data_header header;
+			int off_mask;
 		};
 
 		struct arena_queue_notification

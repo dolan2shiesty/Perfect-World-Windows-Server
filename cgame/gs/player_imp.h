@@ -1265,6 +1265,7 @@ public:
 	virtual void purchase_limit_info_notify(int limit_type, int item_id, int have_purchase_count);
 	virtual void cash_resurrect_info(int cash_need, int cash_left);
 	virtual void body_scale_notify(float scale);
+	virtual void remote_service_flags(int off_mask);
 
 	virtual void player_arena_queue_notification(int timestamp_start);
 	virtual void player_arena_queue_cancel(int failure_reason);
@@ -1527,7 +1528,9 @@ protected:
 		XID id;
 		A3DVECTOR pos; //这个坐标也用于临时保存旅行时的目标点
 		int id_mafia;
-	} _provider; //当前给自己提供服务的商人的坐标和id
+	} _provider;
+	int _remote_service_npc = 0;	// pwserver: NPC that answered a remote (REMOTE_NPCID) hello, 0 = normal NPC talk
+	 //当前给自己提供服务的商人的坐标和id
 
 	unsigned char _inv_level;				//包裹栏的等级，是变化量 ,这个值决定了包裹栏的数量和金钱的最大上限
 	bool _is_moved;							//给gnpc_controller使用的_is_moved

@@ -524,9 +524,23 @@ public:
 		SetEnvironmentVariableW(L"PW_FALLBACK_POS", widen(buf).c_str());
 	}
 
+	// remote-* / equip-macro = false -> bit mask PW_REMOTE_OFF for the gs
+	// (cgame/gs/config.h REMOTE_OFF_*), which tells the client and refuses them
+	static void set_remote_env()
+	{
+		static const char *keys[] = { "remote-bank", "remote-mail", "remote-add-socket", "remote-refine",
+			"remote-remove-stone", "remote-add-stone", "remote-repair", "equip-macro",
+			"remote-pet-hatch", "remote-pet-restore" };
+		int mask = 0;
+		for (int i = 0; i < (int)(sizeof(keys) / sizeof(keys[0])); i++)
+			if (!g_props.getb(keys[i])) mask |= 1 << i;
+		SetEnvironmentVariableW(L"PW_REMOTE_OFF", widen(std::to_string(mask)).c_str());
+	}
+
 	bool spawn(Service *s)
 	{
 		set_fallback_env();
+		set_remote_env();
 		std::string exe = bin + "\\" + s->exe;
 		if (!file_exists(exe)) { ERR("%s nao encontrado", exe.c_str()); return false; }
 		std::string cmd = quote(exe);

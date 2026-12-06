@@ -1898,10 +1898,12 @@ int gplayer_controller::CommandHandler(int cmd_type, const void *buf, size_t siz
 				}
 			}
 			MAKE_ID(target, vipservice);
+			pImp->_remote_service_npc = vipservice;
 		}
 		else
 		{
 			MAKE_ID(target, cmd.id);
+			pImp->_remote_service_npc = 0;
 		}
 		if (vipservice != 0 /* && vipperm */)
 		{
@@ -1951,6 +1953,14 @@ int gplayer_controller::CommandHandler(int cmd_type, const void *buf, size_t siz
 			break;
 		}
 		gplayer_imp *pImp = (gplayer_imp *)_imp;
+		// pwserver: a service switched off in server.properties is refused when
+		// it comes from the inventory/pet remote buttons; normal NPCs still serve it
+		if (pImp->_remote_service_npc && pImp->_provider.id.id == pImp->_remote_service_npc
+			&& (remote_off_mask() & remote_off_bit(cmd.service_type)))
+		{
+			error_cmd(S2C::ERR_SERVICE_UNAVILABLE);
+			break;
+		}
 		pImp->SendServiceRequest(cmd.service_type, cmd.content, cmd.len);
 	}
 	break;

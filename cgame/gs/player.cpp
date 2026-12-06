@@ -7103,6 +7103,15 @@ void gplayer_dispatcher::cash_resurrect_info(int cash_need, int cash_left)
 	send_ls_msg(pPlayer, _tbuf);
 }
 
+void gplayer_dispatcher::remote_service_flags(int off_mask)
+{
+	_tbuf.clear();
+	using namespace S2C;
+	CMD::Make<CMD::remote_service_flags>::From(_tbuf, off_mask);
+	gplayer *pPlayer = (gplayer *)_imp->_parent;
+	send_ls_msg(pPlayer, _tbuf);
+}
+
 void gplayer_dispatcher::body_scale_notify(float scale)
 {
 	_tbuf.clear();
@@ -9753,6 +9762,11 @@ void gplayer_imp::RepairAllEquipment()
 
 void gplayer_imp::RemoteAllRepair()
 {
+	if (remote_off_mask() & REMOTE_OFF_REPAIR)
+	{
+		_runner->error_message(S2C::ERR_SERVICE_UNAVILABLE);
+		return;
+	}
 	//if (!CheckVipService(CVS_REPAIR))
 	//{
 	//	_runner->error_message(S2C::ERR_CASH_VIP_LIMIT);
@@ -13837,6 +13851,7 @@ void gplayer_imp::SendAllData(bool detail_inv, bool detail_equip, bool detail_ta
 	_runner->fix_position_energy_info(1, _fix_position_transmit_energy);
 	_runner->fix_position_all_info(_fix_position_transmit_infos);
 	_runner->purchase_limit_all_info_notify();
+	_runner->remote_service_flags(remote_off_mask());
 }
 
 size_t
