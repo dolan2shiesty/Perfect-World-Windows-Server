@@ -211,7 +211,9 @@ void unstuck_command(const std::string &arg)
 // destination is that world, taken from gamed\config\<map>\precinct.sev; the
 // map's own file first, then any other map's. false if no file has one.
 struct SafePoint { float x, y, z; std::string from; };
-static bool safe_point(int tag, const std::string &own_dir, SafePoint &out)
+struct Region { float x1, z1, x2, z2; bool set; };
+// a revive point outside the map's base_region is refused by the gs (is94 had some)
+static bool safe_point(int tag, const std::string &own_dir, const Region &rg, SafePoint &out)
 {
 	std::vector<std::string> dirs;
 	if (!own_dir.empty()) dirs.push_back(own_dir);
@@ -244,7 +246,10 @@ static bool safe_point(int tag, const std::string &own_dir, SafePoint &out)
 			if (ver >= 7) o += 1;   // pk protect
 			if (!rd(o, v, sizeof(v)) || npt < 0) break;
 			o += 12 + 12 * (size_t)npt;
-			if (dst == tag) { out = SafePoint{v[0], v[1], v[2], d}; return true; }
+			if (dst != tag) continue;
+			if (rg.set && (v[0] <= rg.x1 || v[0] >= rg.x2 || v[2] <= rg.z1 || v[2] >= rg.z2)) continue;
+			out = SafePoint{v[0], v[1], v[2], d};
+			return true;
 		}
 	}
 	return false;
@@ -283,7 +288,14 @@ void tp_command(const std::string &who_arg, const std::string &map_arg)
 	std::string dir = found->path;
 	while (!dir.empty() && (dir.back() == '/' || dir.back() == '\\')) dir.pop_back();
 	SafePoint sp;
-	if (!safe_point(found->tag, dir, sp)) {
+	// the map's base_region in gs.conf: "{x1,z1} , {x2,z2}"
+	Region rg = {0, 0, 0, 0, false};
+	{
+		std::string r = conf_get(g_mgr.gsconf, "World_" + found->inst, "base_region");
+		if (r.empty()) r = conf_get(g_mgr.gsconf, "Instance_" + found->inst, "base_region");
+		if (sscanf(r.c_str(), " {%f ,%f } , {%f ,%f }", &rg.x1, &rg.z1, &rg.x2, &rg.z2) == 4) rg.set = true;
+	}
+	if (!safe_point(found->tag, dir, rg, sp)) {
 		// no revive point leads to this map: its centre, the gs puts it on the ground
 		sp = SafePoint{0.f, -10000.f, 0.f, ""};
 		WARN("%s nao tem ponto de reviver: usando o centro do mapa", g_mgr.map_label(found->inst).c_str());
