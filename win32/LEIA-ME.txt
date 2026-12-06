@@ -68,6 +68,13 @@ Eventos
   Duração: 30m, 3h, 1d... Sem duração, o evento vale até ser desligado.
   O evento continua valendo se o servidor for reiniciado.
 
+Personagens iniciais
+  modelos exportar                 gera modelos\<roleid>_<Classe>.xml, um por classe
+                                   (nível, itens, atributos e posição iniciais)
+  modelos aplicar                  aplica os .xml editados; vale para personagens
+                                   criados depois do próximo início do servidor
+  Os dois podem rodar com o servidor ligado (trabalham numa cópia do banco).
+
 Serviços e mapas
   maps [filtro]                    mapas do gs.conf e quais estão rodando
   start <mapa> / stop <mapa>       liga / desliga um mapa (ex: start is05)
@@ -106,12 +113,26 @@ dão ping menor; maiores economizam rede e CPU com muitos jogadores. A cada
 troca de faixa o console mostra:  glinkd: N jogadores, intervalo de envio X ms
 
 
+Limite de conexões por IP
+-------------------------
+Cada IP pode manter no máximo 10 conexões abertas com o glinkd; as demais
+são fechadas na hora e aparecem no log como "conexao recusada". Isso impede
+que uma única máquina ocupe todas as vagas de login. Conexões da própria
+máquina (127.0.0.1) não contam. Para mudar, acrescente em cada seção
+[GLinkServerN] de templates\glinkd\gamesys.conf:
+
+  max_conn_per_ip = 10        (0 = sem limite)
+
+
 Ordem de inicialização
 ----------------------
 logservice -> uniquenamed -> gamedbd -> auth (embutido) -> gdeliveryd
 -> gfactiond -> glinkd -> gs
 
-Cada serviço só inicia depois que o anterior está pronto. Se um serviço
+Cada serviço só inicia depois que o anterior está pronto. Depois do gs, o
+pwserver espera o mundo principal carregar antes de mostrar "servidor
+iniciado"; até lá quem tenta entrar recebe "servidor em manutenção".
+Se um serviço
 cair, o pwserver o reinicia sozinho (auto-restart=true), até 3 vezes em
 5 minutos.
 

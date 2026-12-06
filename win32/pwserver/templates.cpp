@@ -1,6 +1,6 @@
 // console command "modelos": edit the class templates (roleid 16..31).
 //
-//   modelos exportar : gamedbd exportrole 16..31 -> modelos\<roleid>_<classe>_<sexo>.xml
+//   modelos exportar : gamedbd exportrole 16..31 -> modelos\<roleid>_<Classe>.xml (one per class)
 //   modelos aplicar  : gamedbd importrole <each xml>, then exportclsconfig, and the
 //                      result replaces run\gamedbd\clsconfig (re-imported at every start)
 //
