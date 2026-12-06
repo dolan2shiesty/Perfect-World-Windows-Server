@@ -673,6 +673,18 @@ class DebugCommand : public GNET::Protocol
                 }
                 break;
 
+            case 9001: // gs: the personal shop of roleid became empty and was closed
+                {
+                    Thread::RWLock::WRScoped l(UserContainer::GetInstance().GetLocker());
+                    PlayerInfo *pinfo = UserContainer::GetInstance().FindRole(roleid);
+                    if (pinfo && pinfo->user && pinfo->user->locked_logout == 2)
+                    {
+                        Log::log(LOG_INFO, "loja offline vazia: roleid=%d desconectado", roleid);
+                        UserContainer::GetInstance().UserLogout(pinfo->user);
+                    }
+                }
+                break;
+
             default:
                 break;
 		}

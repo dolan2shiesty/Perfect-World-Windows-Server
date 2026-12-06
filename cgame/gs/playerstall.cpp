@@ -466,6 +466,17 @@ int gplayer_imp::MarketHandler(world *pPlane, const MSG &msg)
 
 			//½âËø¹Ë¿Í
 			mutex_spinunlock(&pPlayer1->spinlock);
+
+			// shop emptied by this trade: close it, and let gdeliveryd log the
+			// player out if it was left online without a client ("Sair Online")
+			if (_stall_obj && _player_state == PLAYER_STATE_MARKET &&
+				_stall_obj->GetSellSlot() == 0 && _stall_obj->GetBuySlot() == 0)
+			{
+				int roleid = pParent->ID.id;
+				GLog::log(GLOG_INFO, "loja do usuario %d vazia: fechada", roleid);
+				CancelPersonalMarket();
+				GMSV::SendDebugCommand(roleid, 9001, "", 0);
+			}
 		}
 		else
 		{

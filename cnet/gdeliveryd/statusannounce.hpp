@@ -51,8 +51,10 @@ class StatusAnnounce : public GNET::Protocol
 						pinfo->gameid, userid, pinfo->roleid);
 			STAT_MIN5("LogoutAbnormal", 1);
 		}
-		if (pinfo->locked_logout != 1)
+		if (pinfo->locked_logout == 0)
 			UserContainer::GetInstance().UserLogout(pinfo);
+		else
+			pinfo->locked_logout = 2; // kept online without a client
 	}
 };
 

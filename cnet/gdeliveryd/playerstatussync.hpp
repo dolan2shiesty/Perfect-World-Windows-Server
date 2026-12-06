@@ -43,7 +43,9 @@ class PlayerStatusSync : public GNET::Protocol
 		}
 		else
 		{
-			if (pinfo->user->locked_logout != 1)
+			if (pinfo->user->locked_logout != 0)
+				pinfo->user->locked_logout = 2; // kept online without a client
+			else
 			{
 				Log::log(LOG_ERR, "PlayerStatusSync from link,roleid=%d,userid=%d,linksid=%d,localsid=%d,gameid=%d", roleid, userid, sid, localsid, gs_id);
 				UserContainer::GetInstance().UserLogout(pinfo->user);
