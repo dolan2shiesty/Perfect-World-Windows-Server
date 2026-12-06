@@ -15,6 +15,17 @@ static const char *k_classes[] = {
 	"Arqueiro", "Sacerdote", "Arcano", "Mistica", "Retalhador", "Tormentador",
 };
 
+// the template each class is created from (gamedbd GetDataRoleId): one per
+// class, whatever the gender; 25, 26, 29 and 30 exist but are never used
+static const int k_class_rid[] = { 16, 19, 20, 23, 24, 27, 28, 31, 18, 17, 21, 22 };
+static const int k_classes_n = sizeof(k_class_rid) / sizeof(k_class_rid[0]);
+
+static bool rid_used(int rid)
+{
+	for (int c = 0; c < k_classes_n; ++c) if (k_class_rid[c] == rid) return true;
+	return false;
+}
+
 // run gamedbd in a working directory and collect stdout (and stderr if asked)
 static bool run_gamedbd(const std::string &workdir, const std::string &args, std::string &out, bool with_err)
 {
@@ -98,6 +109,14 @@ static bool make_tmp_db(const std::string &live, const std::string &tmp)
 		ERR("nao foi possivel copiar gamesys.conf / clsconfig de %s", live.c_str());
 		return false;
 	}
+	// the scratch gamedbd runs only offline commands: keep it away from the
+	// running logservice (otherwise every run logs OnAddSession/OnDelSession)
+	std::string conf;
+	if (read_file(tmp + "\\gamesys.conf", conf)) {
+		conf_set(conf, "LogclientClient", "port", "1");
+		conf_set(conf, "LogclientTcpClient", "port", "1");
+		write_file(tmp + "\\gamesys.conf", conf);
+	}
 	std::string out;
 	run_gamedbd(tmp, "importclsconfig", out, true);
 	if (out.find("ClsConfig Imported") == std::string::npos) {
@@ -114,11 +133,12 @@ static bool gamedbd_running()
 }
 
 static const char *k_readme =
-	"Modelos de personagem (um por classe e sexo)\r\n"
-	"=============================================\r\n"
+	"Modelos de personagem (um por classe)\r\n"
+	"======================================\r\n"
 	"\r\n"
 	"Todo personagem novo nasce como copia do modelo da sua classe: nivel, local\r\n"
-	"de nascimento, inventario, equipamentos e banco.\r\n"
+	"de nascimento, inventario, equipamentos e banco. O modelo vale para os dois\r\n"
+	"sexos da classe (o jogo so troca o sexo).\r\n"
 	"\r\n"
 	"Como editar (no console do pwserver; pode ser com o servidor ligado):\r\n"
 	"  1. modelos exportar  (cria um .xml por modelo nesta pasta)\r\n"
@@ -150,23 +170,26 @@ static void templates_export(const std::string &tmp, const std::string &dir)
 {
 	make_dirs(dir);
 	write_file(dir + "\\LEIA-ME.txt", k_readme);
+	// files of a previous export (this one, or the old per-gender names)
+	for (const std::string &old : list_xml(dir)) {
+		int rid = 0;
+		if (sscanf(old.c_str(), "%d_", &rid) == 1 && rid >= 16 && rid <= 31) {
+			DeleteFileW(widen(dir + "\\" + old).c_str());
+			if (!rid_used(rid)) INFO("  %s apagado (o jogo nao usa o modelo %d)", old.c_str(), rid);
+		}
+	}
 	int ok = 0;
-	for (int rid = 16; rid < 32; ++rid) {
+	for (int c = 0; c < k_classes_n; ++c) {
+		int rid = k_class_rid[c];
 		std::string xml;
 		run_gamedbd(tmp, "exportrole " + std::to_string(rid), xml, false);
-		int cls = -1, gender = -1;
-		if (xml.compare(0, 5, "<?xml") != 0 || !xml_int(xml, "cls", cls) || !xml_int(xml, "gender", gender)) {
-			ERR("  modelo %d: nao foi possivel exportar", rid);
+		if (xml.compare(0, 5, "<?xml") != 0) {
+			ERR("  modelo %d (%s): nao foi possivel exportar", rid, k_classes[c]);
 			continue;
 		}
-		for (const std::string &old : list_xml(dir))      // a previous export of this roleid
-			if (old.compare(0, 3, std::to_string(rid) + "_") == 0) DeleteFileW(widen(dir + "\\" + old).c_str());
-		char name[96];
-		snprintf(name, sizeof(name), "%d_%s_%s.xml", rid,
-		         cls >= 0 && cls < (int)(sizeof(k_classes) / sizeof(k_classes[0])) ? k_classes[cls] : ("classe" + std::to_string(cls)).c_str(),
-		         gender ? "fem" : "masc");
-		if (!write_file(dir + "\\" + name, xml)) { ERR("  nao foi possivel gravar %s", name); continue; }
-		INFO("  %s", name);
+		std::string name = std::to_string(rid) + "_" + k_classes[c] + ".xml";
+		if (!write_file(dir + "\\" + name, xml)) { ERR("  nao foi possivel gravar %s", name.c_str()); continue; }
+		INFO("  %s", name.c_str());
 		++ok;
 	}
 	INFO("%d modelo(s) exportado(s) em %s - edite e use 'modelos aplicar'", ok, dir.c_str());
@@ -190,6 +213,8 @@ static void templates_apply(const std::string &live, const std::string &tmp, con
 		int rid = -1;
 		if (y.find("<role>") == std::string::npos || !xml_int(y, "id", rid)) { ERR("%s nao parece um modelo exportado", f.c_str()); return; }
 		if (rid < 16 || rid > 31) { ERR("%s: o id do <base> e %d (modelos sao 16 a 31)", f.c_str(), rid); return; }
+		if (!rid_used(rid))
+			WARN("%s: o modelo %d nao e usado pelo jogo (use 'modelos exportar' para ter os arquivos certos)", f.c_str(), rid);
 		if (by_rid.count(rid)) { ERR("%s e %s sao o mesmo modelo (%d)", by_rid[rid].c_str(), f.c_str(), rid); return; }
 		by_rid[rid] = f;
 		clean.push_back({ f, y });
