@@ -24,7 +24,7 @@ namespace GNET
 				return;
 			}
 
-			pinfo->user->locked_logout = 0 ;
+			pinfo->user->locked_logout = 1; // client asked to stay online after disconnect
 		}
 	};
 

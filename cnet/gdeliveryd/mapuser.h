@@ -264,7 +264,7 @@ namespace GNET
 			au_suggest_referrer = 0;
 			is_phone = false;
 			is_vip = false;
-			locked_logout = 1;
+			locked_logout = 0; // 1 only after SetLockedLogoutUser (shop "stay online")
 			// cross server related
 			src_zoneid = 0;
 			roleid = -1;
