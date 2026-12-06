@@ -21,7 +21,7 @@ void help()
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
 		"  unstuck <roleid>               leva o jogador (online) para a cidade mais proxima",
 		"  gold <conta> <quantidade>      envia gold (loja) para a conta (ex: gold dolan 1000)",
-		"  modelos exportar | aplicar     editar os personagens iniciais (com o servidor parado; veja o LEIA-ME da pasta modelos)",
+		"  modelos exportar | aplicar     editar os personagens iniciais (veja o LEIA-ME da pasta modelos)",
 		"  exp [<mult> [duracao] | off]   evento de EXP do servidor (ex: exp 2 3h, exp 1.5 1d, exp off)",
 		"  drop [on [duracao] | off]      evento de drop de itens em dobro (ex: drop on 3h, drop off)",
 		"  restart <servico|mapa>         reiniciar um servico ou mapa (ex: restart gs, restart is61)",
