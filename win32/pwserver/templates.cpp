@@ -215,6 +215,22 @@ static void templates_apply(const std::string &live, const std::string &tmp, con
 		return;
 	}
 
+	// The table file carries the id of the log it was last checkpointed with
+	// (page 0, PageLayout::logger_id). The temporary database's log does not
+	// exist in the live one: gamedbd would look for it, fail to open the
+	// storage and crash. An old id (like the stock file's) makes it adopt the
+	// live log instead.
+	{
+		std::string data;
+		if (!read_file(tmp + "\\clsconfig", data) || data.size() < 4096) {
+			ERR("clsconfig gerado invalido - nada foi aplicado");
+			return;
+		}
+		const uint32_t old_id = 1;
+		memcpy(&data[24], &old_id, sizeof(old_id));
+		if (!write_file(tmp + "\\clsconfig", data)) { ERR("nao foi possivel ajustar o clsconfig - nada foi aplicado"); return; }
+	}
+
 	std::string cls = live + "\\clsconfig";
 	CreateDirectoryW(widen(g_mgr.base + "\\backups").c_str(), NULL);
 	char stamp[32];
