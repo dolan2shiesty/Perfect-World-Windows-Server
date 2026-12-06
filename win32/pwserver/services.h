@@ -520,7 +520,7 @@ public:
 		int n = sscanf(v.c_str(), "%lf %lf %lf", &X, &Y, &H);
 		if (n < 2) { SetEnvironmentVariableW(L"PW_FALLBACK_POS", NULL); return; }
 		char buf[96];
-		snprintf(buf, sizeof(buf), "%.1f %.1f %.1f", (X - 400) * 10, n >= 3 ? H : 0.0, (Y - 550) * 10);
+		snprintf(buf, sizeof(buf), "%.1f %.1f %.1f", (X - 400) * 10, n >= 3 ? H * 10 : 0.0, (Y - 550) * 10);   // the client shows height = y / 10
 		SetEnvironmentVariableW(L"PW_FALLBACK_POS", widen(buf).c_str());
 	}
 

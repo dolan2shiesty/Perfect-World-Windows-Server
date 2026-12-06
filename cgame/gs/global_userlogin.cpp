@@ -109,7 +109,10 @@ LoginTask::OnGetRole(int id,const GDB::base_info * pInfo, const GDB::vecdata * d
 		float fx, fy, fz;
 		if(sscanf(getenv("PW_FALLBACK_POS"), "%f %f %f", &fx, &fy, &fz) == 3)
 		{
-			if(fy <= 0.f) fy = _plane->GetHeightAt(fx, fz) + 0.5f;   // 0 = on the ground
+			{
+				float ground = _plane->GetHeightAt(fx, fz);
+				if(fy < ground) fy = ground + 0.5f;   // 0 (or below the terrain) = on the ground
+			}
 			GLog::log(GLOG_INFO,"user %d: map %d offline, logging in at fallback (%.1f %.1f %.1f)",id,pInfo->worldtag,fx,fy,fz);
 			login_pos = A3DVECTOR(fx, fy, fz);
 			const_cast<GDB::base_info *>(pInfo)->worldtag = world_manager::GetWorldTag();
