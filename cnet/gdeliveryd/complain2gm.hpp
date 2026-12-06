@@ -18,12 +18,11 @@ class Complain2GM : public GNET::Protocol
 	{
 		GDeliveryServer* dsm=GDeliveryServer::GetInstance();
 		this->zoneid=dsm->zoneid;
-		if ( dsm->Send(dsm->iweb_sid, this) )
-		{
-			dsm->Send(sid,Complain2GM_Re(ERR_SUCCESS,roleid,localsid));
-		}
-		else
-			dsm->Send(sid,Complain2GM_Re(ERR_COMMUNICATION,roleid,localsid));	
+		// no iweb GM tool here; see report2gm.hpp
+		if (dsm->iweb_sid != _SID_INVALID)
+			dsm->Send(dsm->iweb_sid, this);
+		Log::log(LOG_INFO, "Complain2GM: roleid=%d denuncia ao GM (pos %.0f,%.0f,%.0f)", roleid, posx, posy, posz);
+		dsm->Send(sid,Complain2GM_Re(ERR_SUCCESS,roleid,localsid));
 	}
 };
 
