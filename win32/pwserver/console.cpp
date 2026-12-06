@@ -3,6 +3,7 @@
 #include "events.h"
 #include "players.h"
 #include "services.h"
+#include "templates.h"
 
 void help()
 {
@@ -20,6 +21,7 @@ void help()
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
 		"  unstuck <roleid>               leva o jogador (online) para a cidade mais proxima",
 		"  gold <conta> <quantidade>      envia gold (loja) para a conta (ex: gold dolan 1000)",
+		"  modelos exportar | aplicar     editar os personagens iniciais (com o servidor parado; veja o LEIA-ME da pasta modelos)",
 		"  exp [<mult> [duracao] | off]   evento de EXP do servidor (ex: exp 2 3h, exp 1.5 1d, exp off)",
 		"  drop [on [duracao] | off]      evento de drop de itens em dobro (ex: drop on 3h, drop off)",
 		"  restart <servico|mapa>         reiniciar um servico ou mapa (ex: restart gs, restart is61)",
@@ -227,6 +229,7 @@ void command(const std::string &line)
 	else if (c == "unstuck") ERR("uso: unstuck <id do personagem> (o roleid aparece em: list)");
 	else if (c == "gold" && a.size() == 3) give_gold(a[1], a[2]);
 	else if (c == "gold") ERR("uso: gold <conta ou userid> <quantidade> (ex: gold dolan 1000)");
+	else if (c == "modelos" || c == "modelo") templates_command(a);
 	else if (c == "exp") event_command(g_exp_event, a);
 	else if (c == "drop") event_command(g_drop_event, a);
 	else if (c == "kick" && a.size() == 2) {
