@@ -80,6 +80,10 @@ int main(int argc, char *argv[])
 
 		manager->SetUserCountLimit(atoi(conf->find(manager->Identification(), "max_users").c_str()));
 		manager->SetHalfLoginLimit(atoi(conf->find(manager->Identification(), "halflogin_users").c_str()));
+		{
+			std::string v = conf->find(manager->Identification(), "max_conn_per_ip");
+			if (!v.empty()) manager->SetPerIPLimit(atoi(v.c_str()));
+		}
 		manager->version=strtol(conf->find(manager->Identification(), "version").c_str(),(char**)NULL,16);
 		manager->StartListen();
 	}

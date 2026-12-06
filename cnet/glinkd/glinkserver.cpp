@@ -32,6 +32,25 @@ void GLinkServer::OnSetTransport(Session::ID sid, const SockAddr& local, const S
 		it->second.SetLocal(local);
 		it->second.SetPeer(peer);
 	}
+
+	const struct sockaddr_in *sin = (const struct sockaddr_in *)(const struct sockaddr *)peer;
+	if (per_ip_limit == 0 || sin->sin_family != AF_INET) return;
+	unsigned int ip = sin->sin_addr.s_addr;
+	if ((ntohl(ip) >> 24) == 127) return;		// this machine: tests with many clients
+	size_t n;
+	{
+		Thread::Mutex::Scoped l(locker_peers);
+		n = peer_count[ip];
+		if (n < per_ip_limit)
+		{
+			peer_count[ip] = n + 1;
+			peer_of[sid] = ip;
+			return;
+		}
+	}
+	Log::log(LOG_WARNING, "glinkd: conexao recusada de %s: ja tem %d conexoes abertas (limite por IP %d)",
+			inet_ntoa(sin->sin_addr), (int)n, (int)per_ip_limit);
+	Close(sid);
 }
 
 void GLinkServer::OnAddSession(Session::ID sid)
@@ -65,6 +84,16 @@ void GLinkServer::OnDelSession(Session::ID sid, int status)
 {
 	unsigned char not_ttl=1;
 	not_ttl=alivetimemap.erase(sid);
+	{
+		Thread::Mutex::Scoped l(locker_peers);
+		std::map<Session::ID, unsigned int>::iterator ip = peer_of.find(sid);
+		if (ip != peer_of.end())
+		{
+			std::map<unsigned int, size_t>::iterator c = peer_count.find(ip->second);
+			if (c != peer_count.end() && --c->second == 0) peer_count.erase(c);
+			peer_of.erase(ip);
+		}
+	}
 
 	Iterator it=sessions.find(sid);
 	if(it==sessions.end())

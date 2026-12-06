@@ -99,6 +99,12 @@ class GLinkServer : public TimerManager, public Timer::Observer
 	size_t	accumulate_limit;
 	size_t	user_count_limit;
 	size_t	halflogin_limit;
+	// connections from one IP (loopback exempt); 0 = no limit. Without it a single
+	// host can hold every half-login slot and keep everybody else out
+	size_t	per_ip_limit;
+	Thread::Mutex	locker_peers;
+	std::map<unsigned int, size_t>	peer_count;		// IPv4 -> open connections
+	std::map<Session::ID, unsigned int>	peer_of;		// counted sessions only
 	const Session::State *GetInitState() const;
 	bool OnCheckAccumulate(size_t size) const { return accumulate_limit == 0 || size < accumulate_limit; }
 	void OnAddSession(Session::ID sid);
@@ -135,7 +141,7 @@ public:
 	void ActiveCloseSession( Session::ID sid );
 
 	GLinkServer() : accumulate_limit(0), user_count_limit(__USERCOUNT_MIN), halflogin_limit(__HALFLOGIN_DEFAULT),
-			version(100), challenge_algo(ALGO_MD5), au_version(0)
+			per_ip_limit(10), locker_peers("GLinkServer::locker_peers"), version(100), challenge_algo(ALGO_MD5), au_version(0)
 	{ 
 		passiveio=NULL; 
 		forbidcomplaincache.init(102400,-1,3600); 
@@ -151,6 +157,7 @@ public:
 	void SetEdition(Octets& _edition) { edition = _edition;}
 	size_t SenderLoad() { return roleinfomap.size(); }   // players in game, for sender_interval_steps
 	void SetUserCountLimit(size_t size) { user_count_limit = size > __USERCOUNT_MIN ? size:__USERCOUNT_MIN; }
+	void SetPerIPLimit(size_t n) { per_ip_limit = n; }
 	void SetHalfLoginLimit(size_t size) { halflogin_limit = size > __HALFLOGIN_DEFAULT ? size: __HALFLOGIN_DEFAULT; }
 	bool ExceedHalfloginLimit(size_t size) { return size >= halflogin_limit+__HALFLOGIN_THRESHOLD; }
 	bool UnderHalfloginLimit(size_t size) { return size <= halflogin_limit-__HALFLOGIN_THRESHOLD; }
