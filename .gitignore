@@ -1,41 +1,39 @@
+# build output (Windows: build.bat / CMake + Ninja)
+build-win32/
+build-*/
 *.o
 *.a
-cgame/gs/config/
 *.so
+
+# editor
 .vscode/
-cnet/gamedbd/dbhomewdb/
-cnet/uniquenamed/unamewdb/
+
+# Linux build of the original sources: executables next to their code
+cgame/gs/gs
+cgame/gs/foo
+cnet/gacd/gacd
+cnet/gamedbd/gamedbd
+cnet/gclient/gclient
+cnet/gdeliveryd/gdeliveryd
+cnet/gfaction/gfactiond
+cnet/glinkd/glinkd
+cnet/logservice/logservice
+cnet/uniquenamed/uniquenamed
+
+# Linux symlinks of the original tree (shared code lives in share/)
 cnet/common
 cnet/io
 cnet/mk
 cnet/perf
 cnet/rpc
 cnet/storage
-cgame/gs/gs
-cgame/gs/gs
-cnet/logservice/logs/statinfod
-cnet/logservice/logs/statinfoh
-cnet/logservice/logs/statinfom
-cnet/logservice/logs/world2.cash
-cnet/logservice/logs/world2.chat
-cnet/logservice/logs/world2.err
-cnet/logservice/logs/world2.formatlog
-cnet/logservice/logs/world2.log
-cnet/logservice/logs/world2.trace
-cnet/gclient/gclient
-cnet/gacd/gacd
-cnet/gamedbd/gamedbd
-cnet/gfaction/gfactiond
-cnet/uniquenamed/uniquenamed
-cnet/gdeliveryd/gdeliveryd
-cnet/glinkd/glinkd
-cnet/logservice/logservice
 iolib
-cgame/gs/foo
-cnet/uniquenamed/uniquenamed
-cnet/gfaction/gfactiond
-build-win32/
-build-*/
+
+# runtime data written when a service runs inside the source tree
+cgame/gs/config/
+cnet/gamedbd/dbhomewdb/
+cnet/uniquenamed/unamewdb/
+cnet/logservice/logs/
 
 # original source archive (kept outside the repo)
 *.tar
