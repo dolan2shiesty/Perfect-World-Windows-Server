@@ -34,17 +34,19 @@ servidor, entrar no jogo e manter o servidor no dia a dia.
 
 ## 2. Baixar o código
 
-O repositório é privado: você precisa ter sido convidado. Num terminal
-(Prompt de Comando, PowerShell ou Git Bash):
+> **Não quer compilar?** Baixe o zip pronto da versão mais recente em
+> [Releases](https://github.com/dolan2shiesty/Perfect-World-Windows-Server/releases), extraia numa pasta
+> e pule para o [passo 5](#5-montar-a-pasta-do-servidor). Os passos 2 a 4
+> são só para quem vai compilar o código.
+
+O repositório é público. Num terminal (Prompt de Comando, PowerShell ou
+Git Bash):
 
 ```
-git clone https://github.com/<usuario>/<repositorio>.git EternalServer
+git clone https://github.com/dolan2shiesty/Perfect-World-Windows-Server.git PWServer
 ```
 
-Na primeira vez o Git abre o navegador para você entrar na sua conta do
-GitHub.
-
-> Use uma pasta sem acentos no caminho, por exemplo `C:\PW\EternalServer`.
+> Use uma pasta sem acentos no caminho, por exemplo `C:\PW\PWServer`.
 
 ## 3. Instalar as ferramentas (MSYS2)
 
@@ -190,9 +192,11 @@ Veja a seção "Ping e intervalo de envio" do `LEIA-ME.txt`.
 
 ## 10. Atualizar o servidor
 
-1. Baixe o código novo (`git pull`) e compile (`build.bat`).
+1. Baixe o código novo (`git pull`) e compile (`build.bat`), ou baixe o
+   zip da versão nova em [Releases](https://github.com/dolan2shiesty/Perfect-World-Windows-Server/releases).
 2. Desligue o servidor (`exit`).
-3. Copie de `build-win32\dist\` para a pasta do servidor:
+3. Copie de `build-win32\dist\` (ou da pasta do zip) para a pasta do
+   servidor:
    - `pwserver.exe`;
    - `bin\*.exe` → `bin\`;
    - `templates\` → `templates\`, se a versão nova trouxer mudanças nos
