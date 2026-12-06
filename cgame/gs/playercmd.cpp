@@ -9132,41 +9132,6 @@ int gplayer_controller::DebugCommandHandler(int cmd_type, const void *buf, size_
 	}
 	break;
 
-	case 8890: // GM d_tp: jump to (x, z) of any world; the height is fixed on arrival
-	{
-#pragma pack(1)
-		struct gm_tp
-		{
-			unsigned short cmd;
-			int tag;
-			int x;
-			int z;
-		};
-#pragma pack()
-		gm_tp &tp = *(gm_tp *)buf;
-		if (sizeof(tp) != size)
-			break;
-		gplayer_imp *pImp = (gplayer_imp *)_imp;
-		GLog::log(GLOG_INFO, "GM:%d d_tp mapa %d (%d,%d)", pImp->_parent->ID.id, tp.tag, tp.x, tp.z);
-		if (tp.tag == world_manager::GetWorldTag())
-		{
-			A3DVECTOR pos(tp.x, 0, tp.z);
-			if (!pImp->_plane->PosInWorld(pos))
-				break;
-			pos.y = pImp->_plane->GetHeightAt(pos.x, pos.z);
-			path_finding::GetValidPos(pImp->_plane, pos);
-			pImp->LongJump(pos);
-		}
-		else
-		{
-			// another world: y = 0, the destination raises it to the ground
-			A3DVECTOR pos(tp.x, 0, tp.z);
-			if (!pImp->LongJump(pos, tp.tag, 0))
-				pImp->_runner->error_message(S2C::ERR_SERVICE_UNAVILABLE);
-		}
-	}
-	break;
-
 	case 8889:
 	{
 #pragma pack(1)
