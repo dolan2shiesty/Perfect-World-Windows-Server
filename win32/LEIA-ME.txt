@@ -61,6 +61,10 @@ Jogadores
   give <roleid> <item> [qtd]       envia itens pelo correio (ex: give 1024 19)
   gold <conta> <quantidade>        envia gold da loja para a conta (ex: gold dolan 1000)
   unstuck <roleid>                 leva o jogador (online) para a cidade mais próxima
+  tp <roleid> <mapa>               leva o jogador (online) para um ponto seguro do mapa
+                                   (ex: tp 1024 is76). O mapa precisa estar ligado.
+                                   Um GM entra em campos de batalha (is44-47, is71)
+                                   mesmo sem batalha ativa
 
 Eventos
   exp [<mult> [duração] | off]     evento de EXP: 1 a 10, em passos de 0.5

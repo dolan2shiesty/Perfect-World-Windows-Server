@@ -175,6 +175,7 @@ usados:
 | `give <roleid> <item> [qtd]` | envia itens pelo correio |
 | `gold <conta> <quantidade>` | envia gold da loja |
 | `unstuck <roleid>` | tira um jogador preso (leva para a cidade) |
+| `tp <roleid> <mapa>` | leva um jogador para um ponto seguro de outro mapa |
 | `exp 2 3h` / `drop on 3h` | eventos de EXP e drop |
 | `restart <serviço\|mapa>` | reinicia um serviço ou mapa |
 | `backup` | cópia do banco de contas em `backups\` |

@@ -64,7 +64,7 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 |---|---|
 | `main.cpp` | inicialização e o laço do console |
 | `console.cpp/.h` | `help` e o tratamento de cada comando |
-| `players.cpp/.h` | comandos sobre jogadores: `give`, `gold`, `unstuck` |
+| `players.cpp/.h` | comandos sobre jogadores: `give`, `gold`, `unstuck`, `tp` |
 | `events.cpp/.h` | eventos de EXP e drop |
 | `services.h` | os serviços: pastas de trabalho, geração dos `gamesys.conf`, ordem de início e parada, watchdog, mapas |
 | `auth.h` | auth embutido (substitui o `gauthd`): login, lista de online, correio, gold |
@@ -84,8 +84,8 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
   `sender_interval_steps` (ver LEIA-ME). O relógio do glinkd anda em passos
   de 10 ms.
 - **Comandos do pwserver para o gs:** usam `GMSetGameAttri` pelo
-  gdeliveryd. O atributo 230 (`unstuck`) é exclusivo do pwserver: é
-  repassado aos gs sem ser guardado.
+  gdeliveryd. Os atributos 230 (`unstuck`) e 231 (`tp`) são exclusivos do
+  pwserver: são repassados aos gs sem serem guardados.
 - **Itens do `give`:** o conteúdo do item é gerado pelo próprio gs
   (`gs.exe --itembody <elements.data> <id>`), para os atributos aparecerem
   já no correio.
