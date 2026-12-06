@@ -815,6 +815,9 @@ bool elf_item::LevelUp(gactive_imp *imp)
 	return true;
 }
 
+// time a Daimon (elf) takes to go from "secure" (not tradable) to tradable
+#define ELF_UNLOCK_SECONDS	(30 * 60)
+
 void elf_item::UpdateElfSecureStatus() //用于转化状态->可交易状态的自动转化
 {
 	if (ess.status_value > 0 && ess.status_value <= g_timer.get_systime()) //转化状态结束
@@ -834,7 +837,7 @@ bool elf_item::ChangeElfSecureStatus(int status, bool ischeck) //状态转化
 		{
 			if (ischeck)
 				return true;
-			ess.status_value = g_timer.get_systime() + 60;
+			ess.status_value = g_timer.get_systime() + ELF_UNLOCK_SECONDS;
 			prop.secure_status = STATUS_TRANSFORM;
 			OnRefreshRawData();
 			return true;
