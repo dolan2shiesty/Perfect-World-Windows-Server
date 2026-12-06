@@ -87,6 +87,35 @@ int mnfaction_world_manager::CreateMNFactionBattle(const mnfaction_battle_param 
 	return BATTLE_CREATE_SUCCESS;
 }
 
+// pwserver "tp" of a GM: a plane that no battle uses, created on demand, with no
+// end (a year), freed by Heartbeat once nobody is inside. Nothing is sent to
+// gdeliveryd (no SetMnDomain); mnfaction_ctrl skips the battle logic for it.
+bool mnfaction_world_manager::EnsureGMBattle()
+{
+	spin_autolock keeper(_key_lock);
+	instance_hash_key hkey;
+	hkey.key1 = gplayer_imp::GM_TRICKBATTLE_KEY;
+	hkey.key2 = 0;
+	if(_key_map.nGet(hkey)) return true;
+	int world_index;
+	world * pPlane = AllocWorldWithoutLock(hkey,world_index);
+	if(pPlane == NULL) return false;
+	mnfaction_ctrl * pCtrl = dynamic_cast<mnfaction_ctrl*>(pPlane->w_ctrl);
+	if(pCtrl == NULL) return false;
+	pCtrl->_domain_type         = 0;
+	pCtrl->_domain_id           = gplayer_imp::GM_TRICKBATTLE_KEY;
+	pCtrl->_owner_faction_id    = 0;
+	pCtrl->_attacker_faction_id = 0;
+	pCtrl->_defender_faction_id = 0;
+	pCtrl->_start_timestamp     = g_timer.get_systime();
+	pCtrl->_end_timestamp       = g_timer.get_systime() + 365 * 86400;
+	pCtrl->Init(pPlane);
+	pPlane->w_destroy_timestamp = 0;   // free when empty
+	printf("tp: sala de GM criada no campo de batalha %d\n", GetWorldTag());
+	fflush(stdout);
+	return true;
+}
+
 void mnfaction_world_manager::FinalInit(const char * servername)
 {
 	DATA_TYPE dt;
@@ -102,6 +131,10 @@ int mnfaction_world_manager::CheckPlayerSwitchRequest(const XID & who,const inst
 {
 //检查帮派副本传送规则
 //首先检查Key是否存在
+	if(ikey->target.key_level4 == gplayer_imp::GM_TRICKBATTLE_KEY && !EnsureGMBattle())
+	{
+		return S2C::ERR_CANNOT_ENTER_INSTANCE;
+	}
 	instance_hash_key key;
 	TransformInstanceKey(ikey->target,key);
 	world *pPlane = NULL;
@@ -217,6 +250,8 @@ void mnfaction_world_manager::SetFilterWhenLogin(gplayer_imp * pImp, instance_ke
 
 void mnfaction_world_manager::PlayerAfterSwitch(gplayer_imp * pImp)
 {
+	// a GM sent by pwserver "tp" has no mnfaction join data
+	if(!substance::DynamicCast<mnfaction_switch_data>(pImp->_switch_additional_data)) return;
 	pImp->MnfactionJoinStep2();
 }
 

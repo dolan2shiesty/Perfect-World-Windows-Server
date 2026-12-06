@@ -43,6 +43,7 @@ public:
 	virtual void UserLogin(int cs_index,int cs_sid,int uid,const void * auth_data, size_t auth_size, bool isshielduser, char flag);
 	virtual void SetFilterWhenLogin(gplayer_imp * pImp, instance_key * ikey);
 	int CreateMNFactionBattle(const mnfaction_battle_param &);
+	bool EnsureGMBattle();   // GM-only plane for pwserver "tp" (key GM_TRICKBATTLE_KEY)
 	int CheckPlayerSwitchRequest(const XID & who,const instance_key * ikey,const A3DVECTOR & pos,int ins_timer);
 	//virtual world * GetWorldInSwitch(const instance_hash_key & ikey,int & world_index,int );
 	virtual void SetIncomingPlayerPos(gplayer * pPlayer, const A3DVECTOR & origin_pos, int special_mask);

@@ -2,6 +2,7 @@
 #include "mnfaction_ctrl.h"
 #include <gsp_if.h>
 #include "../playermnfaction.h"
+#include "../player_imp.h"
 
 
 void mnfaction_ctrl::Init(world * pPlane)
@@ -1171,6 +1172,7 @@ void mnfaction_ctrl::BattleFactionSay(int faction, const void * buf, size_t size
 
 void mnfaction_ctrl::Tick(world * pPlane)
 {
+	if(_domain_id == gplayer_imp::GM_TRICKBATTLE_KEY) return;   // GM room of pwserver "tp": no battle
 	spin_autolock l(_lock);
 	if(++ _tick_counter < 20) return;
 	_tick_counter = 0;

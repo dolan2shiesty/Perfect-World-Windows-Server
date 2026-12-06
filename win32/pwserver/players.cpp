@@ -307,6 +307,7 @@ void tp_command(const std::string &who_arg, const std::string &map_arg)
 	int flags = 0;
 	if (conf_get(g_mgr.gsconf, "Instance_" + found->inst, "trickbattle_server") == "1") flags |= 1;
 	if (conf_get(g_mgr.gsconf, "Instance_" + found->inst, "countrybattle_server") == "1") flags |= 2;
+	if (conf_get(g_mgr.gsconf, "Instance_" + found->inst, "mnfaction_server") == "1") flags |= 1;
 	OStream val;
 	val.i32(roleid).i32(found->tag).i32(x).i32(y).i32(z).i32(flags);
 	OStream arg2;
