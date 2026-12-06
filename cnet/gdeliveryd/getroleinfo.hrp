@@ -111,6 +111,23 @@ class GetRoleInfo : public Rpc
 		if (role.worldtag==0) 
 			role.worldtag=1;
 
+		// Windows port: the role's map is not running (removed or stopped) -> show
+		// it in the main world at pwserver's fallback point, as PlayerLogin will log
+		// it in there; the client drops a role whose worldtag it does not know
+		{
+			GProviderServer::point_t pt(role.posx, role.posy, role.posz);
+			if (GProviderServer::FindGameServer(pt, role.worldtag) == _GAMESERVER_ID_INVALID)
+			{
+				int tag = role.worldtag;
+				if (GProviderServer::FallbackGameServer(tag, pt) != _GAMESERVER_ID_INVALID)
+				{
+					Log::log(LOG_INFO, "GetRoleInfo: roleid %d map %d offline, listed in the main world (fallback-pos)", role.id, role.worldtag);
+					role.worldtag = tag;
+					role.posx = pt.x; role.posy = pt.y; role.posz = pt.z;
+				}
+			}
+		}
+
 		RoleInfo info(
 			role.id, role.gender, role.race,
 			role.cls, role.level, role.level2, role.name,
