@@ -70,6 +70,11 @@ void GProviderServer::OnDelSession(Session::ID sid)
 			gone.push_back( (*itg).first );
 			RemovePhoneGS((*itg).first);	//在函数里边检测这个gs是否手机登录gs
 			TankBattleManager::GetInstance()->DisableServerInfo((*itg).second.worldtag);
+			if ((*itg).second.worldtag == 1)	// main world gone: no login until it is back
+			{
+				ForbidLogin::GetInstance().ForbidLoginGlobal();
+				Log::log(LOG_INFO, "mundo principal desconectado: login bloqueado ate ele voltar");
+			}
 		}
 	}
 	}

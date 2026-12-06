@@ -63,7 +63,9 @@ class ForbidLogin : public ForbidMap
 	//forbid login flag,if this flag is true, all login is forbiddened
 	bool blAllowLoginGlobal;
 public:
-	ForbidLogin() : ForbidMap("ForbidLogin::locker"), blAllowLoginGlobal(true) { }
+	// closed until the main world (worldtag 1) registers: a player who logs in
+	// while it is still loading has no gs to go to and is disconnected
+	ForbidLogin() : ForbidMap("ForbidLogin::locker"), blAllowLoginGlobal(false) { }
 	static ForbidLogin & GetInstance() { return instance; }
 
 	bool GetForbidLogin( int userid, GRoleForbid& forbid ) {

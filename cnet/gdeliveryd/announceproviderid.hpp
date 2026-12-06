@@ -43,6 +43,7 @@ class AnnounceProviderID : public GNET::Protocol
 		if (q.psa.playerstatus_list.size() > 0)
 			GProviderServer::GetInstance()->Send(sid,q.psa);
 	}
+	enum { MAIN_WORLD_TAG = 1 };
 	void Process(Manager *manager, Manager::Session::ID sid)
 	{
 		//DEBUG_PRINT("gdeliveryserver::receive announce_provider_id\n");
@@ -68,8 +69,12 @@ class AnnounceProviderID : public GNET::Protocol
 		
 		/* send player's status to gameserver */
 		AnnouncePlayerStatus(manager,sid);
-		/* Allow userlogin */
-		ForbidLogin::GetInstance().AllowLoginGlobal();
+		/* Allow userlogin once the main world is up (an instance alone is not enough) */
+		if (worldtag == MAIN_WORLD_TAG)
+		{
+			ForbidLogin::GetInstance().AllowLoginGlobal();
+			Log::log(LOG_INFO, "mundo principal pronto: login liberado");
+		}
 			
 		UniqueDataServer::GetInstance()->OnGSConnect(manager, sid);
 	}

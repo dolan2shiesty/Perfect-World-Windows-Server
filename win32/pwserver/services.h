@@ -66,6 +66,9 @@ public:
 	std::vector<std::unique_ptr<Service>> services;   // start order
 	std::recursive_mutex m;
 	std::atomic<bool> stopping{false};
+	// gdeliveryd logs "mundo principal pronto" when the main world's gs registers
+	// (it refuses logins until then) and "mundo principal desconectado" if it goes
+	std::atomic<bool> main_world_ready{false};
 	std::atomic<bool> quit{false};
 	std::thread watchdog;
 	std::thread follower;        // world2.formatlog
@@ -496,6 +499,10 @@ public:
 				if (l.compare(0, 3, "err") == 0 || l.find("error") != std::string::npos || l.find("fail") != std::string::npos) col = C_RED;
 				else if (l.compare(0, 4, "warn") == 0) col = C_YELLOW;
 				g_log.line(s->name, line, col, g_log.debug || !noisy(line));
+				if (s->name == "gdeliveryd") {
+					if (line.find("mundo principal pronto") != std::string::npos) main_world_ready = true;
+					else if (line.find("mundo principal desconectado") != std::string::npos) main_world_ready = false;
+				}
 			}
 		}
 		if (!buf.empty()) g_log.line(s->name, buf, s->color);
@@ -635,12 +642,29 @@ public:
 	bool start_all()
 	{
 		stopping = false;
+		main_world_ready = false;
 		for (auto &s : services) {
 			if (quit) return false;
 			if (!start_one(s.get())) {
 				if (s->optional) continue;
 				ERR("inicializacao interrompida em %s", s->name.c_str());
 				return false;
+			}
+		}
+		// the gs opens no port: wait for its main world to register in gdeliveryd,
+		// which keeps logins closed until then
+		const int wait_s = 600;
+		Service *gs = find("gs");
+		if (gs && !main_world_ready) {
+			INFO("aguardando o mundo principal carregar (os logins ficam bloqueados ate la)...");
+			for (int i = 0; i < wait_s * 10 && !main_world_ready; ++i) {
+				if (quit || stopping) return false;
+				if (!alive(gs)) { ERR("o gs terminou antes de carregar o mundo principal - veja as mensagens acima"); return false; }
+				Sleep(100);
+			}
+			if (!main_world_ready) {
+				WARN("o mundo principal nao ficou pronto em %d s; os logins continuam bloqueados ate ele conectar", wait_s);
+				return true;
 			}
 		}
 		INFO("servidor iniciado - jogadores conectam na porta %d", g_props.geti("link-port"));
