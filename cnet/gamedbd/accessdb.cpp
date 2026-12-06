@@ -2585,7 +2585,10 @@ bool ExportRole( int roleid )
 			Marshal::OctetsStream(pinventory->find(key,txn)) >> data.pocket;
 			Marshal::OctetsStream(pequipment->find(key,txn)) >> data.equipment;
 			Marshal::OctetsStream(pstorehouse->find(key,txn)) >> data.storehouse;
-			Marshal::OctetsStream(ptask->find(key,txn)) >> data.task;
+			// class template roles (16..31, clsconfig) have no task record
+			Marshal::OctetsStream value_task;
+			if (ptask->find(key, value_task, txn))
+				value_task >> data.task;
 
 			XmlCoder coder;
 			coder.append_header();
