@@ -8632,9 +8632,9 @@ void gplayer_imp::PlayerSetStatusPoint(size_t vit, size_t eng, size_t str, size_
 	_runner->set_status_point(vit, eng, str, agi, remain);
 }
 
-// pwserver "tp" of a GM into a trickbattle map: same as LongJump, but the key
-// names the GM-only battle plane that the destination creates on demand
-bool gplayer_imp::LongJumpGMTrickBattle(const A3DVECTOR &pos, int target_tag)
+// pwserver "tp" of a GM into a battle map (trickbattle / countrybattle): same as
+// LongJump, but the key names the GM-only battle plane the destination creates
+bool gplayer_imp::LongJumpGMBattle(const A3DVECTOR &pos, int target_tag)
 {
 	if (_player_state != PLAYER_STATE_NORMAL && _player_state != PLAYER_SIT_DOWN && _player_state != PLAYER_STATE_MARKET)
 		return false;
@@ -8643,6 +8643,7 @@ bool gplayer_imp::LongJumpGMTrickBattle(const A3DVECTOR &pos, int target_tag)
 	GetInstanceKey(target_tag, key);
 	key.target = key.essence;
 	key.target.key_level4 = GM_TRICKBATTLE_KEY;
+	key.target.key_level5 = GM_BATTLE_COUNTRY;
 	key.control_id = 0;
 	return world_manager::GetInstance()->PlaneSwitch(this, pos, target_tag, key, 0) >= 0;
 }

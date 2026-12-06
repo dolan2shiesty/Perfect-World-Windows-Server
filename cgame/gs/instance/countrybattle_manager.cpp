@@ -358,8 +358,48 @@ void countrybattle_world_manager::SetIncomingPlayerPos(gplayer * pPlayer, const 
 	instance_world_manager::SetIncomingPlayerPos(pPlayer,origin_pos,special_mask);	
 }
 
+// pwserver "tp" of a GM: a battle plane that no battle uses, created on demand.
+// Its attacker is the fake country GM_BATTLE_COUNTRY (the GM enters with it, so
+// it takes no side; the gm-free limit keeps aecb_filter from kicking a GM), it
+// has no end (a year) and Heartbeat frees it once nobody is inside
+bool countrybattle_world_manager::EnsureGMBattle()
+{
+	instance_hash_key hkey;
+	hkey.key1 = gplayer_imp::GM_TRICKBATTLE_KEY;
+	hkey.key2 = 0;
+	{
+		spin_autolock keeper(_key_lock);
+		if(_key_map.nGet(hkey)) return true;
+	}
+	country_battle_param param;
+	memset(&param, 0, sizeof(param));
+	param.battle_id = gplayer_imp::GM_TRICKBATTLE_KEY;
+	param.attacker = gplayer_imp::GM_BATTLE_COUNTRY;
+	param.defender = gplayer_imp::GM_BATTLE_COUNTRY + 1;
+	param.player_count = 1000;
+	param.end_timestamp = g_timer.get_systime() + 365 * 86400;
+	bool ok = CreateCountryBattle(param);
+	spin_autolock keeper(_key_lock);
+	int * pTmp = _key_map.nGet(hkey);
+	if(pTmp && _cur_planes[*pTmp])
+	{
+		_cur_planes[*pTmp]->w_destroy_timestamp = 0;   // free when empty, not a year later
+		if(ok)
+		{
+			printf("tp: sala de GM criada na guerra dos reinos %d\n", GetWorldTag());
+			fflush(stdout);
+		}
+		return true;
+	}
+	return false;
+}
+
 int countrybattle_world_manager::CheckPlayerSwitchRequest(const XID & who,const instance_key * ikey,const A3DVECTOR & pos,int ins_timer)
 {
+	if(ikey->target.key_level4 == gplayer_imp::GM_TRICKBATTLE_KEY && !EnsureGMBattle())
+	{
+		return S2C::ERR_CANNOT_ENTER_INSTANCE;
+	}
 	//检查是否去正确的副本 帮派必须正确 而且 必须存在战场ID
 	if(ikey->target.key_level4 == 0 || ikey->target.key_level5 == 0)
 	{

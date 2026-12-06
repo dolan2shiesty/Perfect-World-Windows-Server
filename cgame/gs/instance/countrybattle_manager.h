@@ -185,6 +185,7 @@ public:
 		hkey.key1 = key.key_level4;
 		hkey.key2 = 0;
 	}
+	bool EnsureGMBattle();   // GM-only plane for pwserver "tp" (gplayer_imp::GM_TRICKBATTLE_KEY)
 	virtual instance_hash_key  GetLogoutInstanceKey(gplayer_imp *pImp) const;
 	virtual int CheckPlayerSwitchRequest(const XID & who,const instance_key * key,const A3DVECTOR & pos,int ins_timer);
 	virtual world * GetWorldInSwitch(const instance_hash_key & ikey,int & world_index,int );

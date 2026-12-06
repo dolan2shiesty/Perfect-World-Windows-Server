@@ -156,16 +156,17 @@ void TeleportPlayer(int roleid, int tag, int x, int y, int z, int flags)
 		if(pos.y < h) pos.y = h;   // same world: no height fix on the way
 	}
 	bool sent;
-	if((flags & 1) && tag != world_manager::GetWorldTag())
+	if((flags & 3) && tag != world_manager::GetWorldTag())
 	{
-		// trickbattle map: only a battle opens it; a GM gets a GM-only plane
+		// battle map (1 = trickbattle, 2 = countrybattle): only a battle opens it;
+		// a GM gets a GM-only plane
 		if(!pImp->CheckGMPrivilege())
 		{
 			printf("tp: roleid %d nao e GM - o mapa %d so abre com batalha ativa\n", roleid, tag);
 			fflush(stdout);
 			return;
 		}
-		sent = pImp->LongJumpGMTrickBattle(pos, tag);
+		sent = pImp->LongJumpGMBattle(pos, tag);
 	}
 	else
 		sent = pImp->LongJump(pos, tag);

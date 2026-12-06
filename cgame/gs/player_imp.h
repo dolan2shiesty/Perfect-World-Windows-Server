@@ -3978,8 +3978,11 @@ public:
 	bool RechargeEquippedFlySword(size_t index, size_t count);
 	bool RechargeFlySword(size_t element_index, size_t count, size_t fw_index, int fw_id);
 	bool LongJump(const A3DVECTOR &pos);								  //空间跳转
-	enum { GM_TRICKBATTLE_KEY = 0x7FF00147 };   // pwserver tp: GM-only battle plane, see trickbattle_world_manager
-	bool LongJumpGMTrickBattle(const A3DVECTOR &pos, int target_tag);
+	// pwserver tp of a GM into a battle map with no battle open: key_level4 names a
+	// GM-only battle plane (trickbattle / countrybattle managers create it on demand),
+	// key_level5 a country that is that plane's attacker, so no side is taken
+	enum { GM_TRICKBATTLE_KEY = 0x7FF00147, GM_BATTLE_COUNTRY = 0x7FF0 };
+	bool LongJumpGMBattle(const A3DVECTOR &pos, int target_tag);
 	bool LongJump(const A3DVECTOR &pos, int target_tag, int ctrl_id = 0); //穿越位面跳转
 	void Swap(gplayer_imp *rhs);										  //交换玩家数据，以更改玩家逻辑
 	void IdentifyItemAddon(size_t index, size_t fee);
