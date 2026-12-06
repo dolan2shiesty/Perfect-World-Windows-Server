@@ -21,6 +21,7 @@ void help()
 		"  kick <conta>                   derrubar jogador",
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
 		"  unstuck <roleid>               leva o jogador (online) para a cidade mais proxima",
+		"  tp <roleid> <mapa>             leva o jogador (online) a um ponto seguro do mapa (ex: tp 1024 is22, tp 1024 1)",
 		"  gold <conta> <quantidade>      envia gold (loja) para a conta (ex: gold dolan 1000)",
 		"  modelos exportar | aplicar     editar os personagens iniciais (veja o LEIA-ME da pasta modelos)",
 		"  exp [<mult> [duracao] | off]   evento de EXP do servidor (ex: exp 2 3h, exp 1.5 1d, exp off)",
@@ -223,6 +224,8 @@ void command(const std::string &line)
 	else if (c == "give") ERR("uso: give <id do personagem> <id do item> [quantidade]");
 	else if (c == "unstuck" && a.size() == 2) unstuck_command(a[1]);
 	else if (c == "unstuck") ERR("uso: unstuck <id do personagem> (o roleid aparece em: list)");
+	else if (c == "tp" && a.size() == 3) tp_command(a[1], a[2]);
+	else if (c == "tp") ERR("uso: tp <id do jogador> <id do mapa>  (ex: tp 1024 is22 ou tp 1024 122; ids em: list, maps)");
 	else if (c == "gold" && a.size() == 3) give_gold(a[1], a[2]);
 	else if (c == "gold") ERR("uso: gold <conta ou userid> <quantidade> (ex: gold dolan 1000)");
 	else if (c == "modelos" || c == "modelo") templates_command(a);

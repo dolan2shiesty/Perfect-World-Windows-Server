@@ -86,6 +86,14 @@ namespace GNET
 					UnstuckPlayer(roleid);
 				}
 				break;
+			case 231:   // pwserver: tp <roleid> <map>
+				{
+					Marshal::OctetsStream os(value);
+					int roleid = 0, tag = 0, x = 0, y = 0, z = 0;
+					os >> roleid >> tag >> x >> y >> z;
+					TeleportPlayer(roleid, tag, x, y, z);
+				}
+				break;
 			}//end of switch
 		}
 		catch ( Marshal::Exception e )

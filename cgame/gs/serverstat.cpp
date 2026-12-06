@@ -130,6 +130,39 @@ void UnstuckPlayer(int roleid)
 	GLog::log(GLOG_INFO, "GM: unstuck roleid %d -> tag %d (%f,%f,%f)", roleid, tag, pos.x, pos.y, pos.z);
 }
 
+// pwserver "tp <roleid> <map>": like unstuck, every gs gets the order and the one
+// that has the player moves it to (x, y, z) of world 'tag' (pwserver picks a revive
+// point of that map). In another world the destination raises a low y to the
+// ground; a position outside that world is refused by PlaneSwitch
+void TeleportPlayer(int roleid, int tag, int x, int y, int z)
+{
+	int index;
+	gplayer *pPlayer = world_manager::GetInstance()->FindPlayer(roleid, index);
+	if(!pPlayer) return;   // not on this gs
+	spin_autolock keeper(pPlayer->spinlock);
+	if(pPlayer->ID.id != roleid || !pPlayer->IsActived() || !pPlayer->imp) return;
+	gplayer_imp *pImp = (gplayer_imp *)pPlayer->imp;
+
+	A3DVECTOR pos((float)x, (float)y, (float)z);
+	if(tag == world_manager::GetWorldTag())
+	{
+		if(!pImp->_plane->PosInWorld(pos))
+		{
+			printf("tp: roleid %d - posicao fora do mapa %d\n", roleid, tag);
+			fflush(stdout);
+			return;
+		}
+		float h = pImp->_plane->GetHeightAt(pos.x, pos.z);
+		if(pos.y < h) pos.y = h;   // same world: no height fix on the way
+	}
+	if(pImp->LongJump(pos, tag))
+		printf("tp: roleid %d enviado para o mundo %d (%d %d %d)\n", roleid, tag, x, y, z);
+	else
+		printf("tp: roleid %d nao pode ser movido (morto, em combate, ocupado, posicao fora do mapa ou, no Ceu/Inferno, cultivo abaixo de 20)\n", roleid);
+	fflush(stdout);
+	GLog::log(GLOG_INFO, "GM: tp roleid %d -> tag %d (%d,%d,%d)", roleid, tag, x, y, z);
+}
+
 void SetDoubleSP(unsigned char blOn)
 {
 	GLog::log(GLOG_INFO,"GM:服务器%d[tag:%d]双倍元神开关为(%s)",

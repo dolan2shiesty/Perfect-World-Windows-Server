@@ -89,9 +89,9 @@ class GMSetGameAttri : public Rpc
 	{
 		GMSetGameAttriArg *arg = (GMSetGameAttriArg *)argument;
 		GMSetGameAttriRes *res = (GMSetGameAttriRes *)result;
-		if ( arg->attribute == 230 )
+		if ( arg->attribute == 230 || arg->attribute == 231 )
 		{
-			// pwserver "unstuck <roleid>": one-shot order for every gs, not kept
+			// pwserver "unstuck <roleid>" (230) and "tp" (231): one-shot orders for every gs, not kept
 			// in GameAttrMap (a gs that connects later must not replay it)
 			QueryGameServerAttr_Re qgsa_re;
 			qgsa_re.attr.push_back( GameAttr(arg->attribute,arg->value) );

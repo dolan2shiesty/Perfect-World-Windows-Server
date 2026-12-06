@@ -206,3 +206,100 @@ void unstuck_command(const std::string &arg)
 	else
 		ERR("gdeliveryd recusou ou nao respondeu");
 }
+
+// Safe point of a world: a revive point (precinct "city position") whose
+// destination is that world, taken from gamed\config\<map>\precinct.sev; the
+// map's own file first, then any other map's. false if no file has one.
+struct SafePoint { float x, y, z; std::string from; };
+static bool safe_point(int tag, const std::string &own_dir, SafePoint &out)
+{
+	std::vector<std::string> dirs;
+	if (!own_dir.empty()) dirs.push_back(own_dir);
+	WIN32_FIND_DATAA fd;
+	HANDLE h = FindFirstFileA((g_mgr.gamed + "\\config\\*").c_str(), &fd);
+	if (h != INVALID_HANDLE_VALUE) {
+		do {
+			std::string d = fd.cFileName;
+			if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && d != "." && d != ".." && lower(d) != lower(own_dir))
+				dirs.push_back(d);
+		} while (FindNextFileA(h, &fd));
+		FindClose(h);
+	}
+	std::sort(dirs.begin() + (own_dir.empty() ? 0 : 1), dirs.end());
+	for (const std::string &d : dirs) {
+		std::string b;
+		if (!read_file(g_mgr.gamed + "\\config\\" + d + "\\precinct.sev", b) || b.size() < 12) continue;
+		auto rd = [&b](size_t o, void *p, size_t n) { if (o + n > b.size()) return false; memcpy(p, b.data() + o, n); return true; };
+		uint32_t ver = 0; int32_t count = 0;
+		rd(0, &ver, 4); rd(4, &count, 4);
+		if (ver > 7) continue;
+		size_t o = ver >= 5 ? 12 : 8;
+		for (int i = 0; i < count; ++i) {
+			int32_t npt, pri, dst;
+			float v[3];
+			if (!rd(o, &npt, 4) || !rd(o + 4, &pri, 4) || !rd(o + 8, &dst, 4)) break;
+			o += 12;
+			if (ver >= 4) o += 4;   // source world
+			if (ver >= 6) o += 4;   // domain
+			if (ver >= 7) o += 1;   // pk protect
+			if (!rd(o, v, sizeof(v)) || npt < 0) break;
+			o += 12 + 12 * (size_t)npt;
+			if (dst == tag) { out = SafePoint{v[0], v[1], v[2], d}; return true; }
+		}
+	}
+	return false;
+}
+
+// tp <jogador> <mapa>: moves an online character to a safe point of a map.
+// <jogador> = roleid, character name or account; <mapa> = instance (gs01, is22),
+// world tag (1, 122) or map folder (world, a22). Same path as unstuck:
+// GMSetGameAttri attribute 231 to every gs; the one with the player moves it.
+void tp_command(const std::string &who_arg, const std::string &map_arg)
+{
+	int roleid = 0;
+	std::string who;
+	for (auto &o : g_auth.list_online()) {
+		if (!o.roleid) continue;
+		if ((is_number(who_arg) && o.roleid == atoi(who_arg.c_str())) || lower(o.role) == lower(who_arg) || lower(o.account) == lower(who_arg)) {
+			roleid = o.roleid;
+			who = o.role.empty() ? o.account : o.role + " (conta " + o.account + ")";
+			break;
+		}
+	}
+	if (!roleid) { ERR("'%s' nao esta no jogo (veja: list)", who_arg.c_str()); return; }
+	if (!g_mgr.gs_enabled) { ERR("o gs nao esta habilitado"); return; }
+
+	std::string m = lower(map_arg);
+	if (m == "gs") m = "gs01";
+	if (m.compare(0, 3, "gs-") == 0) m = m.substr(3);
+	const Manager::MapInfo *found = NULL;
+	auto all = g_mgr.maps();
+	for (const Manager::MapInfo &mi : all)
+		if (lower(mi.inst) == m || lower(mi.path) == m || (is_number(m) && mi.tag == atoi(m.c_str()))) { found = &mi; break; }
+	if (!found) { ERR("mapa desconhecido: %s (veja: maps)", map_arg.c_str()); return; }
+	Service *s = g_mgr.find(Manager::gs_service_name(found->inst));
+	if (!s || !g_mgr.alive(s)) { ERR("o mapa %s nao esta rodando (use: start %s)", g_mgr.map_label(found->inst).c_str(), found->inst.c_str()); return; }
+
+	std::string dir = found->path;
+	while (!dir.empty() && (dir.back() == '/' || dir.back() == '\\')) dir.pop_back();
+	SafePoint sp;
+	if (!safe_point(found->tag, dir, sp)) {
+		// no revive point leads to this map: its centre, the gs puts it on the ground
+		sp = SafePoint{0.f, -10000.f, 0.f, ""};
+		WARN("%s nao tem ponto de reviver: usando o centro do mapa", g_mgr.map_label(found->inst).c_str());
+	}
+	int x = (int)sp.x, y = (int)sp.y, z = (int)sp.z;
+
+	OStream val;
+	val.i32(roleid).i32(found->tag).i32(x).i32(y).i32(z);
+	OStream arg2;
+	arg2.i32(0).u32(0).u8(231).octets(val.b);
+	OStream lt;
+	lt.u8(0);
+	std::string res;
+	if (gnet_rpc(29100, 377, arg2.b, res, 5000, frame(372, lt.b)) && res.size() >= 4 && IStream(res).i32() == 0)
+		INFO("tp enviado: %s -> %s, minimapa %d %d - o mapa onde ele esta mostra o resultado", who.c_str(),
+		     g_mgr.map_label(found->inst).c_str(), x / 10 + 400, z / 10 + 550);
+	else
+		ERR("gdeliveryd recusou ou nao respondeu");
+}
