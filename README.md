@@ -6,6 +6,13 @@ nativamente no Windows (32 bits, MinGW). Um gerenciador próprio, o
 estilo de um servidor de Minecraft: um `server.properties` e comandos no
 console.
 
+> [!WARNING]
+> **Não recomendado para produção.** Este servidor foi testado apenas por
+> poucos jogadores ao mesmo tempo e nunca passou por um teste de carga
+> (estresse). O desempenho e a estabilidade com muitos jogadores
+> conectados não são conhecidos. Use para estudo, testes e servidores
+> pequenos, e mantenha backups.
+
 **Começando do zero?** Siga o [tutorial passo a passo](docs/TUTORIAL.md):
 compilar, montar a pasta do servidor, configurar o client e jogar.
 
