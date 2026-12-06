@@ -23,23 +23,6 @@ std::string format_when(time_t when)
 	return b;
 }
 
-// "90m", "2h", "1d", "1h30m" -> seconds (0 = invalid)
-static long long parse_duration(const std::string &s)
-{
-	long long total = 0, num = 0;
-	bool have = false;
-	for (char ch : lower(s)) {
-		if (isdigit((unsigned char)ch)) { num = num * 10 + (ch - '0'); have = true; continue; }
-		long long unit = ch == 'd' ? 86400 : ch == 'h' ? 3600 : ch == 'm' ? 60 : ch == 's' ? 1 : 0;
-		if (!unit || !have) return 0;
-		total += num * unit;
-		num = 0;
-		have = false;
-	}
-	if (have) total += num * 60;   // bare number = minutes
-	return total;
-}
-
 static std::string format_duration(long long secs)
 {
 	char b[32];

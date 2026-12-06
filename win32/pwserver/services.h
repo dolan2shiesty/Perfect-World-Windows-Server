@@ -350,6 +350,7 @@ public:
 				conf_set(c, "GLinkServer1", "port", std::to_string(link_port));
 				conf_set(c, "GLinkServer1", "address", g_props.get("link-bind-address"));
 				conf_set(c, "GLinkServer1", "max_users", g_props.get("max-players"));
+				conf_set(c, "GLinkServer1", "max_conn_per_ip", std::to_string(std::max(0, g_props.geti("max-conn-per-ip"))));
 			});
 		}
 		// ---- gs
@@ -722,10 +723,13 @@ inline Manager g_mgr;
 
 // one shutdown, whoever asks first (Ctrl+C thread or main); others wait for it
 inline std::once_flag g_shutdown_once;
+void backup_wait_idle();   // backup.cpp
+
 inline void shutdown_all()
 {
 	std::call_once(g_shutdown_once, [] {
 		g_mgr.quit = true;
+		backup_wait_idle();
 		WARN("desligando (aguarde o salvamento dos bancos)...");
 		g_mgr.stop_all();
 		g_auth.stop();

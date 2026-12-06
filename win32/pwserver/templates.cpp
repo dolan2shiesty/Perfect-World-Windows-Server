@@ -82,23 +82,6 @@ static std::vector<std::string> list_xml(const std::string &dir)
 	return v;
 }
 
-static void remove_tree(const std::string &dir)
-{
-	WIN32_FIND_DATAW fd;
-	HANDLE h = FindFirstFileW(widen(dir + "\\*").c_str(), &fd);
-	if (h != INVALID_HANDLE_VALUE) {
-		do {
-			std::string name = narrow(fd.cFileName);
-			if (name == "." || name == "..") continue;
-			std::string p = dir + "\\" + name;
-			if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(p);
-			else { SetFileAttributesW(widen(p).c_str(), FILE_ATTRIBUTE_NORMAL); DeleteFileW(widen(p).c_str()); }
-		} while (FindNextFileW(h, &fd));
-		FindClose(h);
-	}
-	RemoveDirectoryW(widen(dir).c_str());
-}
-
 // a scratch gamedbd database holding only the templates of live\clsconfig
 static bool make_tmp_db(const std::string &live, const std::string &tmp)
 {

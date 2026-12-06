@@ -1,5 +1,6 @@
 // the console: help and the command dispatcher
 #include "console.h"
+#include "backup.h"
 #include "events.h"
 #include "players.h"
 #include "services.h"
@@ -15,7 +16,7 @@ void help()
 		"  account passwd <conta> <senha> trocar senha",
 		"  account delete <conta>         apagar conta e personagens (derruba se online)",
 		"  accounts                       listar contas (com ultimo login)",
-		"  backup                         copia do banco de contas em backups\\ (pode rodar com o servidor ligado)",
+		"  backup                         backup das contas, personagens e nomes em backups\\ (pode rodar com o servidor ligado)",
 		"  op <conta> / deop <conta>      dar / tirar GM",
 		"  kick <conta>                   derrubar jogador",
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
@@ -195,13 +196,8 @@ void command(const std::string &line)
 			     acc.last_login ? (format_when((time_t)acc.last_login) + " (" + acc.last_ip + ")").c_str() : "nunca");
 	}
 	else if (c == "backup") {
-		CreateDirectoryW(widen(g_mgr.base + "\\backups").c_str(), NULL);
-		char stamp[32];
-		time_t now = time(NULL);
-		strftime(stamp, sizeof(stamp), "%Y-%m-%d_%H-%M-%S", localtime(&now));
-		std::string to = g_mgr.base + "\\backups\\accounts_" + stamp + ".db";
-		if (g_accounts.backup(to, err)) INFO("backup das contas salvo em %s", to.c_str());
-		else ERR("backup falhou: %s", err.c_str());
+		// the storage copy can take a few seconds: do not block the console
+		std::thread([] { run_backup(false); }).detach();
 	}
 	else if (c == "account" && a.size() >= 2) {
 		std::string sub = lower(a[1]);

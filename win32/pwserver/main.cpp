@@ -13,6 +13,7 @@
 // Build: part of the MinGW32 CMake project (target pwserver).
 
 #include "console.h"
+#include "backup.h"
 #include "events.h"
 #include "services.h"
 
@@ -72,6 +73,7 @@ int main()
 	g_mgr.watchdog = std::thread(&Manager::watch, &g_mgr);
 	g_mgr.follower = std::thread(&Manager::follow_formatlog, &g_mgr);
 	std::thread(events_loop).detach();
+	std::thread(backup_loop).detach();
 
 	std::thread starter([] { g_mgr.start_all(); });
 	starter.detach();

@@ -6,6 +6,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
+#ifdef _WIN32
+#include <winsock2.h>	// before windows.h
+#include <windows.h>
+#endif
 #include <set>
 #include <map>
 
@@ -660,6 +664,53 @@ public:
 		}
 	}
 
+#ifdef _WIN32
+	// copy one file the DB keeps open for writing (CopyFile would ask for
+	// a sharing mode the open handle refuses)
+	static bool copy_file_win( const std::string &from, const std::string &to )
+	{
+		HANDLE in = CreateFileA( from.c_str(), GENERIC_READ, FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+				NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL );
+		if ( in == INVALID_HANDLE_VALUE ) return false;
+		HANDLE out = CreateFileA( to.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL );
+		if ( out == INVALID_HANDLE_VALUE ) { CloseHandle(in); return false; }
+		static char buf[1 << 16];
+		DWORD n = 0, w = 0;
+		bool ok = true;
+		while ( ok && ReadFile( in, buf, sizeof(buf), &n, NULL ) && n > 0 )
+			ok = WriteFile( out, buf, n, &w, NULL ) && w == n;
+		CloseHandle(in);
+		ok = CloseHandle(out) && ok;
+		return ok;
+	}
+
+	static bool copy_tree_win( const std::string &from, const std::string &to )
+	{
+		CreateDirectoryA( to.c_str(), NULL );
+		WIN32_FIND_DATAA fd;
+		HANDLE h = FindFirstFileA( (from + "/*").c_str(), &fd );
+		if ( h == INVALID_HANDLE_VALUE ) return false;
+		bool ok = true;
+		do
+		{
+			std::string n = fd.cFileName;
+			if ( n == "." || n == ".." ) continue;
+			if ( fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY )
+				ok = copy_tree_win( from + "/" + n, to + "/" + n ) && ok;
+			else
+				ok = copy_file_win( from + "/" + n, to + "/" + n ) && ok;
+		} while ( FindNextFileA( h, &fd ) );
+		FindClose(h);
+		return ok;
+	}
+
+	static std::string base_name( const std::string &dir )
+	{
+		size_t p = dir.find_last_of( "/\\" );
+		return p == std::string::npos ? dir : dir.substr(p + 1);
+	}
+#endif
+
 	static void backup( const char * __destdir, bool increment = false )
 	{
 		time_t t = time(NULL);
@@ -673,6 +724,30 @@ public:
 		int len = destdir.length();
 		if( len>0 && destdir[len-1] != '/' )
 			destdir += "/";
+#ifdef _WIN32
+		// no /bin/cp here: copy the data and log dirs ourselves. Page files are
+		// written only by a checkpoint, so holding its lock gives the state of
+		// the last checkpoint. "backup.ok" is written last: the copy is complete
+		(void)increment;
+		CreateDirectoryA( destdir.c_str(), NULL );
+		destdir += buffer;
+		CreateDirectoryA( destdir.c_str(), NULL );
+		bool ok;
+		{
+			GNET::Thread::Mutex::Scoped l(checkpoint_locker);
+			ok = copy_tree_win( datadir, destdir + "/" + base_name(datadir) );
+			ok = copy_tree_win( logdir, destdir + "/" + base_name(logdir) ) && ok;
+		}
+		if ( ok )
+		{
+			FILE *f = fopen( (destdir + "/backup.ok").c_str(), "w" );
+			if ( f ) fclose(f);
+			GNET::Log::log( LOG_INFO, "storagewdb: backup salvo em %s", destdir.c_str() );
+		}
+		else
+			GNET::Log::log( LOG_ERR, "storagewdb: backup em %s falhou", destdir.c_str() );
+		return;
+#endif
 		mkdir( destdir.c_str(), 0755 );
 		destdir += buffer;
 		mkdir( destdir.c_str(), 0755 );

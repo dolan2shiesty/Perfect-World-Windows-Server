@@ -176,6 +176,40 @@ inline void copy_tree(const std::string &from, const std::string &to, bool overw
 	FindClose(h);
 }
 
+inline void remove_tree(const std::string &dir)
+{
+	WIN32_FIND_DATAW fd;
+	HANDLE h = FindFirstFileW(widen(dir + "\\*").c_str(), &fd);
+	if (h != INVALID_HANDLE_VALUE) {
+		do {
+			std::string name = narrow(fd.cFileName);
+			if (name == "." || name == "..") continue;
+			std::string p = dir + "\\" + name;
+			if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(p);
+			else { SetFileAttributesW(widen(p).c_str(), FILE_ATTRIBUTE_NORMAL); DeleteFileW(widen(p).c_str()); }
+		} while (FindNextFileW(h, &fd));
+		FindClose(h);
+	}
+	RemoveDirectoryW(widen(dir).c_str());
+}
+
+// "90m", "2h", "1d", "1h30m" -> seconds (0 = invalid)
+inline long long parse_duration(const std::string &s)
+{
+	long long total = 0, num = 0;
+	bool have = false;
+	for (char ch : lower(s)) {
+		if (isdigit((unsigned char)ch)) { num = num * 10 + (ch - '0'); have = true; continue; }
+		long long unit = ch == 'd' ? 86400 : ch == 'h' ? 3600 : ch == 'm' ? 60 : ch == 's' ? 1 : 0;
+		if (!unit || !have) return 0;
+		total += num * unit;
+		num = 0;
+		have = false;
+	}
+	if (have) total += num * 60;   // bare number = minutes
+	return total;
+}
+
 inline std::string exe_dir()
 {
 	wchar_t buf[MAX_PATH * 2];

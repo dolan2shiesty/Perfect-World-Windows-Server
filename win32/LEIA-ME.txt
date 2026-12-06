@@ -53,8 +53,9 @@ Contas
   account delete <conta>           apaga a conta e os personagens (derruba se online)
   op <conta> / deop <conta>        dá / tira GM (vale no próximo login)
   kick <conta>                     derruba o jogador
-  backup                           cópia do banco de contas em backups\
-                                   (pode rodar com o servidor ligado)
+  backup                           backup das contas, personagens e nomes em
+                                   backups\manual_<data> (pode rodar com o
+                                   servidor ligado; veja "Backup" abaixo)
 
 Jogadores
   give <roleid> <item> [qtd]       envia itens pelo correio (ex: give 1024 19)
@@ -90,6 +91,9 @@ próprio arquivo. As principais:
 
   link-port         porta dos jogadores (padrão 29000)
   max-players       limite de jogadores conectados
+  max-conn-per-ip   conexões simultâneas por IP (padrão 10; 0 = sem limite)
+  backup-interval   backup automático: 30m, 6h, 1d... (padrão 6h; 0 = desligado)
+  backup-keep       quantos backups automáticos guardar (padrão 10)
   gs-instances      mapas ligados ao iniciar (ex: gs01,is61,is05)
   gamed-dir         pasta com os dados do mundo
   fallback-pos      onde entra o jogador cujo mapa está desligado: "X Y" como
@@ -118,10 +122,25 @@ Limite de conexões por IP
 Cada IP pode manter no máximo 10 conexões abertas com o glinkd; as demais
 são fechadas na hora e aparecem no log como "conexao recusada". Isso impede
 que uma única máquina ocupe todas as vagas de login. Conexões da própria
-máquina (127.0.0.1) não contam. Para mudar, acrescente em cada seção
-[GLinkServerN] de templates\glinkd\gamesys.conf:
+máquina (127.0.0.1) não contam. Para mudar, use max-conn-per-ip no
+server.properties (0 = sem limite).
 
-  max_conn_per_ip = 10        (0 = sem limite)
+
+Backup
+------
+O pwserver faz backup automático a cada backup-interval (padrão 6h) enquanto
+o servidor está ligado, em backups\auto_<data>, e guarda os backup-keep
+mais recentes (padrão 10). O comando backup faz um na hora, em
+backups\manual_<data>; esses nunca são apagados automaticamente.
+
+Cada backup contém:
+  accounts.db           contas
+  gamedbd\             personagens, itens, clãs... e o clsconfig (modelos)
+  uniquenamed\         nomes de personagens e clãs
+  RESTAURAR.txt         o passo a passo, com as pastas exatas deste servidor
+
+Pode rodar com o servidor ligado: o banco de personagens é copiado no
+momento do salvamento periódico (a cada 10 segundos), sem pausar o jogo.
 
 
 Ordem de inicialização
@@ -156,7 +175,8 @@ Arquivos
   run\gamedbd\          banco de dados dos personagens: faça backup!
   gamed\                dados do mundo, gs.conf, maps.txt
   logs\                 latest.log e os logs anteriores
-  backups\              cópias criadas pelo comando backup
+  backups\              backups (automáticos e do comando backup) e
+                        cópias do comando modelos
 
 
 Atualizar o servidor

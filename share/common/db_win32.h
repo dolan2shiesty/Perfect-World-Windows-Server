@@ -416,7 +416,7 @@ public:
 	PageFile ( const char *path, int flags = O_CREAT|O_RDWR|O_BINARY, mode_t mode = 0600 )
 	{
 		int plen = strlen(path);
-		wchar_t wstr[plen];
+		wchar_t wstr[plen + 1];		// + the terminator written below
 		int wlen = MultiByteToWideChar(CP_UTF8, 0, path, plen, wstr, plen);
 		if (wlen >= 0)
 			wstr[wlen] = 0;
