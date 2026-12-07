@@ -9778,7 +9778,11 @@ void gplayer_imp::RemoteAllRepair()
 	cost += _equipment.GetRepairCost(count);
 	if (count > 0)
 	{
-		float cost_adjust_ratio = player_template::GetRemoteAllRepairCostRatio(6);
+		// same ratio the client shows: by VIP level, no VIP = level 1 (x3)
+		int vip = _cash_vip_info.GetVipLevel();
+		if (vip < 1) vip = 1;
+		if (vip > CASH_VIP_MAX_LEVEL) vip = CASH_VIP_MAX_LEVEL;
+		float cost_adjust_ratio = player_template::GetRemoteAllRepairCostRatio(vip);
 		float cost_adjust = cost * cost_adjust_ratio;
 		if (cost_adjust > 2e9)
 		{

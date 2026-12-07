@@ -40,7 +40,7 @@
 #include <thread>
 #include <vector>
 
-inline const char *PWSERVER_VERSION = "1.8";
+inline const char *PWSERVER_VERSION = "1.9";
 
 // ===================================================================== utils
 
