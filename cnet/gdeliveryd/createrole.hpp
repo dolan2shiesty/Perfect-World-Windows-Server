@@ -103,6 +103,20 @@ namespace GNET
 			
 			if(roleinfo.occupation >= USER_CLASS_COUNT || roleinfo.gender > 1)
 				return;
+			// pwserver: classes of the races switched off in server.properties
+			// (race-*), as a bit mask by occupation in PW_BLOCKED_CLASSES
+			static int blocked_classes = -1;
+			if (blocked_classes < 0)
+			{
+				const char *e = getenv("PW_BLOCKED_CLASSES");
+				int m = e ? atoi(e) : 0;
+				blocked_classes = m > 0 ? m : 0;
+			}
+			if (blocked_classes & (1 << roleinfo.occupation))
+			{
+				dsm->Send(sid,CreateRole_Re(ERR_RACE_BLOCKED,_ROLE_INVALID,localsid));
+				return;
+			}
 			UserInfo* userinfo = UserContainer::GetInstance().FindUser(userid);
 			if (NULL==userinfo)
 				return;

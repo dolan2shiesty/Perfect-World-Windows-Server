@@ -44,6 +44,7 @@ namespace GNET
 		ERR_LOGINFAIL              = 31, //登陆游戏失败
 		ERR_KICKOUT                = 32, //被踢下线
 		ERR_CREATEROLE             = 33, //创建角色失败
+		ERR_RACE_BLOCKED           = 99, // pwserver: race switched off in server.properties (race-*)
 		ERR_DELETEROLE             = 34, //删除角色失败
 		ERR_ROLELIST               = 35, //获得角色列表失败
 		ERR_UNDODELROLE            = 36, //撤销删除角色失败

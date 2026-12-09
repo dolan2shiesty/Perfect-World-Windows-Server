@@ -36,6 +36,12 @@ inline const PropDef PROP_DEFS[] = {
 	{ "equip-macro",       "true",           "Botao do inventario/pets: macro de equipamento (armadura). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-pet-hatch",  "true",           "Botao do inventario/pets: incubar pet (janela de pets). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-pet-restore", "true",           "Botao do inventario/pets: desincubar pet (janela de pets). false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ "race-human",        "true",           "Criacao de personagem da raca Humanos (Guerreiro e Mago). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "race-untamed",      "true",           "Criacao de personagem da raca Barbaros (Barbaro e Feiticeira). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "race-winged-elf",   "true",           "Criacao de personagem da raca Alados (Arqueiro e Sacerdote). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "race-tideborn",     "true",           "Criacao de personagem da raca Abissais (Mercenario e Espiritualista). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "race-earthguard",   "true",           "Criacao de personagem da raca Guardioes (Arcano e Mistica). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "race-nightshade",   "true",           "Criacao de personagem da raca Sombrios (Retalhador e Tormentador). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
 	{ "fallback-pos",      "510 650",        "Jogador cujo mapa esta desligado entra no mundo (gs01) nesta coordenada: X Y como no mapa do jogo, e a altura opcional (sem altura = no chao). Vazio = desligado. Vale ao reiniciar gs e gdeliveryd" },
 };
 

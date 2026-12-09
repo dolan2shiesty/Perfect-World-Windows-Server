@@ -115,6 +115,13 @@ próprio arquivo. As principais:
                     "serviço desativado") e o servidor recusa o serviço à
                     distância; os NPCs continuam atendendo. Vale ao reiniciar
                     os mapas
+  race-human / race-untamed / race-winged-elf / race-tideborn /
+  race-earthguard / race-nightshade
+                    criação de personagem de cada raça (Humanos, Bárbaros,
+                    Alados, Abissais, Guardiões, Sombrios). false = o servidor
+                    recusa criar as duas classes da raça ("Esta raça está
+                    bloqueada neste servidor"); quem já existe continua
+                    jogando. Vale ao reiniciar o servidor
 
 
 Ping e intervalo de envio

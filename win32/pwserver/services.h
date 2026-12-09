@@ -537,10 +537,29 @@ public:
 		SetEnvironmentVariableW(L"PW_REMOTE_OFF", widen(std::to_string(mask)).c_str());
 	}
 
+	// race-* = false -> bit mask by occupation (PW_BLOCKED_CLASSES) for the
+	// gdeliveryd, which refuses creating those characters (ERR_RACE_BLOCKED)
+	static void set_race_env()
+	{
+		static const struct { const char *key; int classes; } races[] = {
+			{ "race-human", (1 << 0) | (1 << 1) },
+			{ "race-untamed", (1 << 3) | (1 << 4) },
+			{ "race-winged-elf", (1 << 6) | (1 << 7) },
+			{ "race-tideborn", (1 << 2) | (1 << 5) },
+			{ "race-earthguard", (1 << 8) | (1 << 9) },
+			{ "race-nightshade", (1 << 10) | (1 << 11) },
+		};
+		int mask = 0;
+		for (const auto &r : races)
+			if (!g_props.getb(r.key)) mask |= r.classes;
+		SetEnvironmentVariableW(L"PW_BLOCKED_CLASSES", widen(std::to_string(mask)).c_str());
+	}
+
 	bool spawn(Service *s)
 	{
 		set_fallback_env();
 		set_remote_env();
+		set_race_env();
 		std::string exe = bin + "\\" + s->exe;
 		if (!file_exists(exe)) { ERR("%s nao encontrado", exe.c_str()); return false; }
 		std::string cmd = quote(exe);
