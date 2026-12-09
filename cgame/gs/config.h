@@ -310,6 +310,23 @@ inline int remote_off_mask()
 	return mask;
 }
 
+// pwserver (server.properties combat-swap-weapon / combat-swap-armor = false):
+// equipment slots that cannot be changed while in combat, as a bit mask in
+// PW_COMBAT_SWAP_OFF (1 = weapon, 2 = armor and accessories), read once
+inline bool combat_swap_blocked(size_t equip_index)
+{
+	static int mask = -1;
+	if (mask < 0)
+	{
+		const char *e = getenv("PW_COMBAT_SWAP_OFF");
+		int m = e ? atoi(e) : 0;
+		mask = m > 0 ? m : 0;
+	}
+	if (equip_index == 0) return (mask & 1) != 0;                  // weapon
+	if (equip_index >= 1 && equip_index <= 10) return (mask & 2) != 0; // head .. rings
+	return false;
+}
+
 // NPC service type (service_ns::SERVICE_ID_*) -> REMOTE_OFF_* bit
 inline int remote_off_bit(int service_type)
 {

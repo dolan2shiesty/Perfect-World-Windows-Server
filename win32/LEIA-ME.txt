@@ -122,6 +122,13 @@ próprio arquivo. As principais:
                     recusa criar as duas classes da raça ("Esta raça está
                     bloqueada neste servidor"); quem já existe continua
                     jogando. Vale ao reiniciar o servidor
+  combat-swap-weapon / combat-swap-armor
+                    trocar a arma / o set (elmo, capa, peito, cinto, calça,
+                    bota, braçadeira, colar e anéis) em modo de combate,
+                    também pelo macro de equipamento. false = o servidor
+                    recusa ("operação inválida em combate"). Flechas,
+                    amuletos, tomo, cartas, voo e roupas continuam livres.
+                    Vale ao reiniciar os mapas
 
 
 Ping e intervalo de envio

@@ -8008,6 +8008,11 @@ void gplayer_imp::ThrowEquipItem(size_t index, bool isProtected, unsigned char d
 
 void gplayer_imp::PlayerExchangeEquipItem(size_t index1, size_t index2)
 {
+	if (_combat_state && (combat_swap_blocked(index1) || combat_swap_blocked(index2)))
+	{
+		_runner->error_message(S2C::ERR_INVALID_OPERATION_IN_COMBAT);
+		return;
+	}
 	size_t size = _equipment.Size();
 	if (index1 >= size || index2 >= size || index1 == index2)
 	{
@@ -8095,6 +8100,11 @@ void gplayer_imp::PlayerExchangeEquipItem(size_t index1, size_t index2)
 
 void gplayer_imp::PlayerEquipItem(size_t index_inv, size_t index_equip)
 {
+	if (_combat_state && (combat_swap_blocked(index_equip)))
+	{
+		_runner->error_message(S2C::ERR_INVALID_OPERATION_IN_COMBAT);
+		return;
+	}
 	if (index_inv >= _inventory.Size() || index_equip >= _equipment.Size())
 	{
 		_runner->error_message(S2C::ERR_FATAL_ERR);
@@ -8276,6 +8286,11 @@ void gplayer_imp::PlayerEquipItem(size_t index_inv, size_t index_equip)
 
 void gplayer_imp::PlayerMoveEquipItem(size_t index_inv, size_t index_equip)
 {
+	if (_combat_state && (combat_swap_blocked(index_equip)))
+	{
+		_runner->error_message(S2C::ERR_INVALID_OPERATION_IN_COMBAT);
+		return;
+	}
 	if (index_inv >= _inventory.Size() || index_equip >= _equipment.Size())
 	{
 		_runner->error_message(S2C::ERR_FATAL_ERR);

@@ -555,11 +555,20 @@ public:
 		SetEnvironmentVariableW(L"PW_BLOCKED_CLASSES", widen(std::to_string(mask)).c_str());
 	}
 
+	// combat-swap-weapon / combat-swap-armor = false -> PW_COMBAT_SWAP_OFF for
+	// the gs (1 = weapon, 2 = armor and accessories; cgame/gs/config.h)
+	static void set_combat_swap_env()
+	{
+		int mask = (g_props.getb("combat-swap-weapon") ? 0 : 1) | (g_props.getb("combat-swap-armor") ? 0 : 2);
+		SetEnvironmentVariableW(L"PW_COMBAT_SWAP_OFF", widen(std::to_string(mask)).c_str());
+	}
+
 	bool spawn(Service *s)
 	{
 		set_fallback_env();
 		set_remote_env();
 		set_race_env();
+		set_combat_swap_env();
 		std::string exe = bin + "\\" + s->exe;
 		if (!file_exists(exe)) { ERR("%s nao encontrado", exe.c_str()); return false; }
 		std::string cmd = quote(exe);

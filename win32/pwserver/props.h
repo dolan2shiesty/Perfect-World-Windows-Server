@@ -42,6 +42,8 @@ inline const PropDef PROP_DEFS[] = {
 	{ "race-tideborn",     "true",           "Criacao de personagem da raca Abissais (Mercenario e Espiritualista). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
 	{ "race-earthguard",   "true",           "Criacao de personagem da raca Guardioes (Arcano e Mistica). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
 	{ "race-nightshade",   "true",           "Criacao de personagem da raca Sombrios (Retalhador e Tormentador). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "combat-swap-weapon", "true",           "Trocar a arma em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
+	{ "combat-swap-armor",  "true",           "Trocar elmo, capa, peito, cinto, calca, bota, bracadeira, colar e aneis em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
 	{ "fallback-pos",      "510 650",        "Jogador cujo mapa esta desligado entra no mundo (gs01) nesta coordenada: X Y como no mapa do jogo, e a altura opcional (sem altura = no chao). Vazio = desligado. Vale ao reiniciar gs e gdeliveryd" },
 };
 
