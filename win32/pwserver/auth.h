@@ -14,7 +14,9 @@ namespace proto {
 		ADDCASH = 515, ADDCASH_RE = 516,
 		SSOGETTICKETREQ = 8016, SSOGETTICKETREP = 8017,
 	};
-	enum { ERR_SUCCESS = 0, ERR_INVALID_ACCOUNT = 2, ERR_INVALID_PASSWORD = 3, ERR_LOGINFAIL = 31, ERR_SRVMAINTAIN = 37 };
+	enum { ERR_SUCCESS = 0, ERR_INVALID_ACCOUNT = 2, ERR_INVALID_PASSWORD = 3, ERR_ACCOUNTFORBID = 24, ERR_LOGINFAIL = 31,
+	       ERR_SRVMAINTAIN = 37 };
+	enum { FBD_FORBID_LOGIN = 100 };
 }
 
 // GM privileges granted to accounts marked gm (glinkd/privilege.hxx)
@@ -80,6 +82,25 @@ private:
 		return inet_ntoa(a);
 	}
 
+	// QueryUserForbid_Re (login list) for one account: with a ban, gdeliveryd
+	// keeps it and refuses the login (UserLogin2) with "account blocked",
+	// sending the client the reason and the time left (AnnounceForbidInfo);
+	// with none, it drops whatever it kept, so an unban counts at once
+	static std::string forbid_frame(int userid, const Ban *b)
+	{
+		OStream o;
+		o.i32(userid).i32(0 /* LISTTYPE_LOGINLIST */);
+		if (!b) {
+			o.compact(0);
+		} else {
+			long long now = time(NULL);
+			long long left = b->until ? b->until - now : 10LL * 365 * 86400;
+			o.compact(1).u8(proto::FBD_FORBID_LOGIN).i32((int32_t)std::max(60LL, left)).i32((int32_t)b->created)
+			 .octets(utf8_to_utf16(ban_message(*b)));
+		}
+		return frame(proto::QUERYUSERFORBID_RE, o.b);
+	}
+
 	void on_matrixpasswd(SOCKET s, uint32_t type, uint32_t xid, IStream &is)
 	{
 		std::string account = is.octets();
@@ -101,8 +122,17 @@ private:
 			// gdeliveryd/matrixpasswd.hrp) and caches the key, so the auth
 			// returns the stored key, not the HMAC.
 			response = a.passkey;
-			std::lock_guard<std::mutex> l(m);
-			hwids[account] = hwid;
+			{
+				std::lock_guard<std::mutex> l(m);
+				hwids[account] = hwid;
+			}
+			// a ban: the password check stays with gdeliveryd, and the login
+			// is refused after it, with the reason (see forbid_frame)
+			Ban b;
+			bool banned = find_ban(account, ip_str(loginip), hwid, b);
+			if (banned)
+				logf("auth", C_MAGENTA, "login recusado: '%s' - %s (%s)", account.c_str(), ban_what(b).c_str(), ip_str(loginip).c_str());
+			send_raw(s, forbid_frame(a.userid, banned ? &b : nullptr));
 		}
 		OStream res;
 		res.i32(retcode).i32(a.userid).i32(0 /* algorithm */).octets(response).octets("");
@@ -135,6 +165,13 @@ private:
 			hwid = hwids[account];
 		}
 		char retcode = known ? proto::ERR_SUCCESS : proto::ERR_LOGINFAIL;
+		Ban ban;
+		if (known && find_ban(a.name, ip_str(loginip), hwid, ban)) {
+			// normally gdeliveryd already refused it (forbid_frame); this is the safety net
+			retcode = proto::ERR_ACCOUNTFORBID;
+			known = false;
+			logf("auth", C_MAGENTA, "login recusado: '%s' - %s (%s)", a.name.c_str(), ban_what(ban).c_str(), ip_str(loginip).c_str());
+		}
 		OStream res;
 		res.u8((uint8_t)retcode).i32(0 /* remain_playtime */).i32(0 /* func */).i32(0 /* funcparm */)
 		   .u8(a.gm ? 1 : 0).i32(0 /* free_time_left */).i32(0 /* free_time_end */)
@@ -155,7 +192,7 @@ private:
 				o.since = time(NULL);
 				online[userid] = o;
 			}
-			g_accounts.record_login(userid, ip_str(loginip));
+			g_accounts.record_login(userid, ip_str(loginip), valid_hwid(hwid) ? hwid : std::string());
 			logf("auth", C_MAGENTA, "%s entrou (userid %d, %s)%s", a.name.c_str(), userid, ip_str(loginip).c_str(), a.gm ? " [GM]" : "");
 		}
 	}
@@ -440,6 +477,59 @@ public:
 	{
 		std::lock_guard<std::mutex> l(m);
 		return online.count(userid) != 0;
+	}
+
+	// the client's computer id: the decimal hash it sends at login ("0" when it
+	// could not read the hardware, empty from clients that send nothing)
+	static bool valid_hwid(const std::string &h)
+	{
+		if (h.empty() || h.size() > 20 || h == "0") return false;
+		for (char c : h) if (!isdigit((unsigned char)c)) return false;
+		return true;
+	}
+
+	// the ban that applies to this login: the account, the computer or the IP
+	static bool find_ban(const std::string &account, const std::string &ip, const std::string &hwid, Ban &b)
+	{
+		return g_accounts.find_ban("conta", account, b) || (valid_hwid(hwid) && g_accounts.find_ban("hwid", hwid, b)) ||
+		       g_accounts.find_ban("ip", ip, b);
+	}
+
+	// "conta bloqueada (#3)": for the log
+	static std::string ban_what(const Ban &b)
+	{
+		std::string w = b.kind == "hwid" ? "computador bloqueado" : b.kind == "ip" ? "IP bloqueado" : "conta bloqueada";
+		return w + " (ban #" + std::to_string(b.id) + ")";
+	}
+
+	// what the player reads under "Razao do impedimento" in the game
+	static std::string ban_message(const Ban &b)
+	{
+		std::string m = b.kind == "hwid" ? "Este computador foi bloqueado. " : b.kind == "ip" ? "Esta conex\xc3\xa3o foi bloqueada. " : "";
+		m += b.reason.empty() ? std::string("Sem motivo informado.") : b.reason;
+		if (!b.until) m += " (permanente)";
+		return m;
+	}
+
+	// kicks every player online the ban covers; returns how many
+	int kick_banned(const Ban &b)
+	{
+		std::lock_guard<std::mutex> l(m);
+		if (delivery == INVALID_SOCKET) return 0;
+		int n = 0;
+		for (auto &kv : online) {
+			const Online &o = kv.second;
+			bool hit = b.kind == "conta" ? lower(o.name) == lower(b.value)
+			         : b.kind == "ip"    ? o.ip == b.value
+			         : hwids.count(o.name) && hwids[o.name] == b.value;
+			if (!hit) continue;
+			OStream k;
+			k.i32(kv.first).u32(0).u8(0);
+			std::string f = frame(proto::KICKOUTUSER, k.b);
+			::send(delivery, f.data(), (int)f.size(), 0);
+			++n;
+		}
+		return n;
 	}
 
 	bool kick_id(int userid)

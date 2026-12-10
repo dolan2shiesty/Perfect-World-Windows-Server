@@ -11,6 +11,19 @@ struct Account
 	long long created = 0;
 	long long last_login = 0;
 	std::string last_ip;
+	std::string last_hwid;   // computer id the client sent at the last login ("" = none)
+};
+
+// a login ban (table bans): an account, an IP or a computer (hwid)
+struct Ban
+{
+	int id = 0;
+	std::string kind;      // conta | ip | hwid
+	std::string value;     // account name, IP or hwid
+	std::string account;   // the account it was made from (for unban <conta>)
+	std::string reason;
+	long long created = 0;
+	long long until = 0;   // unix time; 0 = permanent
 };
 
 // Accounts live in an SQLite database (accounts.db) that other programs (a
@@ -20,9 +33,11 @@ struct Account
 // Schema (PRAGMA user_version = 1):
 //   accounts(userid INTEGER PRIMARY KEY, name TEXT UNIQUE, passkey TEXT
 //            = hex md5(name + password), gm INTEGER 0/1, created INTEGER
-//            unix time, last_login INTEGER, last_ip TEXT)
+//            unix time, last_login INTEGER, last_ip TEXT, last_hwid TEXT)
 //   meta(key TEXT PRIMARY KEY, value TEXT)      next_userid
 //   free_userids(userid INTEGER PRIMARY KEY, reusable INTEGER 0/1)
+//   bans(id INTEGER PRIMARY KEY, kind TEXT conta|ip|hwid, value TEXT, account
+//        TEXT, reason TEXT, created INTEGER, until INTEGER 0 = permanent)
 // New user ids: the smallest reusable free id, else next_userid (then += 16:
 // PW user ids are multiples of 16). An id freed while the server runs stays
 // reusable = 0 until the next start (gdeliveryd still caches it).
@@ -68,7 +83,7 @@ class Accounts
 	// is complete (a copy or a backup of just accounts.db loses nothing)
 	void flush() { if (db) sqlite3_wal_checkpoint_v2(db, NULL, SQLITE_CHECKPOINT_PASSIVE, NULL, NULL); }
 
-	static const char *COLS() { return "userid, name, passkey, gm, created, last_login, last_ip"; }
+	static const char *COLS() { return "userid, name, passkey, gm, created, last_login, last_ip, last_hwid"; }
 	static Account row(Stmt &q)
 	{
 		Account a;
@@ -79,6 +94,7 @@ class Accounts
 		a.created = q.ll(4);
 		a.last_login = q.ll(5);
 		a.last_ip = q.s(6);
+		a.last_hwid = q.s(7);
 		return a;
 	}
 
@@ -148,7 +164,17 @@ public:
 		     " last_ip    TEXT)");
 		exec("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT)");
 		exec("CREATE TABLE IF NOT EXISTS free_userids(userid INTEGER PRIMARY KEY, reusable INTEGER NOT NULL DEFAULT 1)");
-		exec("PRAGMA user_version = 1");
+		exec("CREATE TABLE IF NOT EXISTS bans("
+		     " id      INTEGER PRIMARY KEY AUTOINCREMENT,"
+		     " kind    TEXT NOT NULL,"                  // conta | ip | hwid
+		     " value   TEXT NOT NULL,"
+		     " account TEXT,"
+		     " reason  TEXT,"
+		     " created INTEGER,"
+		     " until   INTEGER NOT NULL DEFAULT 0)");   // 0 = permanent
+		if (!Stmt(db, "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'last_hwid'").step())
+			exec("ALTER TABLE accounts ADD COLUMN last_hwid TEXT");
+		exec("PRAGMA user_version = 2");
 		if (fresh) import_txt(old_txt);
 		// a new start: ids freed in the last session are safe to reuse now
 		exec("UPDATE free_userids SET reusable = 1 WHERE reusable = 0");
@@ -241,13 +267,80 @@ public:
 		return true;
 	}
 
-	void record_login(int userid, const std::string &ip)
+	void record_login(int userid, const std::string &ip, const std::string &hwid)
 	{
 		std::lock_guard<std::mutex> l(m);
 		if (!db) return;
-		Stmt(db, "UPDATE accounts SET last_login = ?, last_ip = ? WHERE userid = ?")
-			.bind(1, (long long)time(NULL)).bind(2, ip).bind(3, userid).exec();
+		Stmt(db, "UPDATE accounts SET last_login = ?, last_ip = ?, last_hwid = ? WHERE userid = ?")
+			.bind(1, (long long)time(NULL)).bind(2, ip).bind(3, hwid).bind(4, userid).exec();
 		flush();
+	}
+
+	// ---- bans
+
+	static Ban ban_row(Stmt &q)
+	{
+		Ban b;
+		b.id = q.i(0); b.kind = q.s(1); b.value = q.s(2); b.account = q.s(3);
+		b.reason = q.s(4); b.created = q.ll(5); b.until = q.ll(6);
+		return b;
+	}
+
+	int add_ban(const Ban &b)
+	{
+		std::lock_guard<std::mutex> l(m);
+		if (!db) return 0;
+		Stmt q(db, "INSERT INTO bans(kind, value, account, reason, created, until) VALUES(?, ?, ?, ?, ?, ?)");
+		q.bind(1, b.kind).bind(2, b.value).bind(3, b.account).bind(4, b.reason).bind(5, b.created).bind(6, b.until);
+		if (!q.exec()) return 0;
+		int id = (int)sqlite3_last_insert_rowid(db);
+		flush();
+		return id;
+	}
+
+	// the active ban on this kind and value, if there is one (the longest)
+	bool find_ban(const std::string &kind, const std::string &value, Ban &out)
+	{
+		std::lock_guard<std::mutex> l(m);
+		if (!db || value.empty()) return false;
+		Stmt q(db, "SELECT id, kind, value, account, reason, created, until FROM bans"
+		           " WHERE kind = ? AND value = ? COLLATE NOCASE AND (until = 0 OR until > ?)"
+		           " ORDER BY until = 0 DESC, until DESC LIMIT 1");
+		q.bind(1, kind).bind(2, value).bind(3, (long long)time(NULL));
+		if (!q.step()) return false;
+		out = ban_row(q);
+		return true;
+	}
+
+	std::vector<Ban> active_bans()
+	{
+		std::lock_guard<std::mutex> l(m);
+		std::vector<Ban> v;
+		if (!db) return v;
+		Stmt q(db, "SELECT id, kind, value, account, reason, created, until FROM bans"
+		           " WHERE until = 0 OR until > ? ORDER BY id");
+		q.bind(1, (long long)time(NULL));
+		while (q.step()) v.push_back(ban_row(q));
+		return v;
+	}
+
+	// removes ban <id>, or every ban made from account <name> (id = 0); the
+	// expired ones go too. Returns the active bans removed
+	std::vector<Ban> remove_bans(int id, const std::string &name)
+	{
+		std::lock_guard<std::mutex> l(m);
+		std::vector<Ban> v;
+		if (!db) return v;
+		long long now = time(NULL);
+		const char *where = id ? " WHERE id = ?" : " WHERE account = ? COLLATE NOCASE OR (kind = 'conta' AND value = ? COLLATE NOCASE)";
+		Stmt q(db, (std::string("SELECT id, kind, value, account, reason, created, until FROM bans") + where).c_str());
+		Stmt d(db, (std::string("DELETE FROM bans") + where).c_str());
+		if (id) { q.bind(1, id); d.bind(1, id); }
+		else { q.bind(1, name).bind(2, name); d.bind(1, name).bind(2, name); }
+		while (q.step()) { Ban b = ban_row(q); if (!b.until || b.until > now) v.push_back(b); }
+		d.exec();
+		flush();
+		return v;
 	}
 
 	bool find(const std::string &name, Account &out)

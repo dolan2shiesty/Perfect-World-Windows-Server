@@ -53,6 +53,18 @@ Contas
   account delete <conta>           apaga a conta e os personagens (derruba se online)
   op <conta> / deop <conta>        dá / tira GM (vale no próximo login)
   kick <conta>                     derruba o jogador
+
+Banimentos (veja "Banimentos" abaixo)
+  ban <conta> [tempo] [motivo]     bane a conta (ex: ban fulano 7d Uso de hack).
+                                   Sem tempo, o banimento é permanente
+  ban-hwid <conta> [tempo] [motivo]
+                                   bane o computador do último login da conta:
+                                   nenhuma conta entra a partir dele
+  ban-ip <conta|IP> [tempo] [motivo]
+                                   bane o IP do último login da conta, ou um IP
+  unban <conta|número>             tira o banimento; com a conta, tira todos os
+                                   feitos a partir dela
+  bans                             banimentos ativos, com número, prazo e motivo
   backup                           backup das contas, personagens e nomes em
                                    backups\manual_<data> (pode rodar com o
                                    servidor ligado; veja "Backup" abaixo)
@@ -300,6 +312,36 @@ dias, começando a avisar restart-warning antes (padrão 10 min). Se já
 houver um reinício ou desligamento marcado naquele horário, o diário é
 pulado. Se o PC estiver desligado ou suspenso na hora, ele fica para o
 dia seguinte.
+
+
+Banimentos
+----------
+Um banimento impede o login. Se o jogador estiver online, ele é derrubado
+na hora. Ao tentar entrar, ele vê "Impedido de efetuar logon", o motivo e
+o tempo que falta.
+
+  ban       bloqueia a conta.
+  ban-hwid  bloqueia o computador: o jogo envia uma identificação do
+            computador (processador, placa-mãe e disco) a cada login, e o
+            pwserver guarda a do último login de cada conta. Nenhuma conta
+            entra a partir desse computador, nem contas novas.
+  ban-ip    bloqueia o endereço de internet. Cuidado: muitas operadoras
+            trocam o IP do cliente de tempos em tempos e às vezes dividem um
+            mesmo IP entre várias casas.
+
+Tempo: 30m, 12h, 7d... Sem tempo, o banimento é permanente. O motivo é
+opcional e aparece para o jogador. Para banir de vez, use ban e ban-hwid
+na mesma conta.
+
+O ban-hwid é a proteção mais forte, mas não é infalível: a identificação
+é calculada pelo client, e quem modifica o client consegue trocá-la.
+Clients antigos ou que não conseguem ler o hardware não enviam
+identificação; nesse caso o ban-hwid avisa e não bane.
+
+Os banimentos ficam no accounts.db (tabela bans) e continuam valendo se o
+servidor for reiniciado. Os vencidos são ignorados sozinhos. Um site ou
+painel pode ler e criar banimentos na mesma tabela (veja ACCOUNTS-DB.md no
+código-fonte).
 
 
 Backup

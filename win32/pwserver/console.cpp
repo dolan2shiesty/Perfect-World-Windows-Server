@@ -1,6 +1,7 @@
 // the console: help and the command dispatcher
 #include "console.h"
 #include "backup.h"
+#include "bans.h"
 #include "updater.h"
 #include "events.h"
 #include "players.h"
@@ -22,6 +23,11 @@ void help()
 		"  atualizacao [publicar]         atualizacoes do client: publicar = enviar o que esta em atualizador\\novos",
 		"  op <conta> / deop <conta>      dar / tirar GM",
 		"  kick <conta>                   derrubar jogador",
+		"  ban <conta> [tempo] [motivo]   bane a conta; sem tempo = permanente (ex: ban fulano 7d Uso de hack)",
+		"  ban-hwid <conta> [tempo] [mot] bane o computador do ultimo login da conta (todas as contas dele)",
+		"  ban-ip <conta|IP> [tempo] [mot] bane o IP (o do ultimo login da conta, ou um IP)",
+		"  unban <conta|numero>           tira o banimento (com a conta, tira todos os feitos a partir dela)",
+		"  bans                           banimentos ativos",
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
 		"  unstuck <roleid>               leva o jogador (online) para a cidade mais proxima",
 		"  tp <roleid> <mapa>             leva o jogador (online) a um ponto seguro do mapa (ex: tp 1024 is22, tp 1024 1)",
@@ -238,6 +244,7 @@ void command(const std::string &line)
 	else if (c == "modelos" || c == "modelo") templates_command(a);
 	else if (c == "exp") event_command(g_exp_event, a);
 	else if (c == "drop") event_command(g_drop_event, a);
+	else if (c == "ban" || c == "ban-hwid" || c == "ban-ip" || c == "unban" || c == "bans") ban_command(a, line);
 	else if (c == "kick" && a.size() == 2) {
 		if (g_auth.kick(a[1])) INFO("'%s' derrubado", a[1].c_str());
 		else ERR("'%s' nao esta online", a[1].c_str());

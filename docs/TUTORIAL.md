@@ -182,6 +182,7 @@ usados:
 | `restart <serviço\|mapa>` | reinicia um serviço ou mapa |
 | `backup` | cópia do banco de contas em `backups\` |
 | `anunciar <texto>` | aviso para todos os jogadores online |
+| `ban <conta> 7d motivo` / `ban-hwid <conta>` | bane a conta ou o computador dela (`unban` desfaz, `bans` lista) |
 | `reiniciar 10m` / `exit 10m` | reinicia ou desliga avisando os jogadores antes (`cancelar` desfaz) |
 | `atualizacao publicar` | publica as atualizações do client que estão em `atualizador\novos\` |
 

@@ -26,6 +26,7 @@ Backup com o servidor ligado: comando `backup` no console, que grava em
 | created    | INTEGER | criação (unix time)                                   |
 | last_login | INTEGER | último login (unix time), gravado pelo pwserver       |
 | last_ip    | TEXT    | IP do último login, gravado pelo pwserver             |
+| last_hwid  | TEXT    | identificação do computador do último login (vazio = o client não enviou) |
 
 O `passkey` usa o nome exatamente como foi cadastrado (maiúsculas contam).
 O pwserver recusa nomes que só diferem em maiúsculas/minúsculas; um site deve
@@ -40,6 +41,26 @@ fazer o mesmo: `SELECT 1 FROM accounts WHERE name = ? COLLATE NOCASE`.
 Ids de contas apagadas (comando `account delete`, que também apaga os
 personagens). `reusable = 0` enquanto o servidor que apagou ainda roda; vira 1
 no próximo início do pwserver.
+
+### bans
+
+Banimentos (comandos `ban`, `ban-hwid`, `ban-ip`, `unban`, `bans`). O
+pwserver consulta a tabela a cada login: um banimento gravado por um site
+vale no próximo login. Para derrubar quem já está online, use `kick`.
+
+| coluna  | tipo    | conteúdo                                                 |
+|---------|---------|----------------------------------------------------------|
+| id      | INTEGER | chave (o número que aparece em `bans`)                   |
+| kind    | TEXT    | `conta`, `ip` ou `hwid`                                  |
+| value   | TEXT    | o nome da conta, o IP ou a identificação do computador   |
+| account | TEXT    | a conta a partir da qual foi feito (`unban <conta>` usa) |
+| reason  | TEXT    | motivo, mostrado ao jogador (pode ser vazio)             |
+| created | INTEGER | quando foi feito (unix time)                             |
+| until   | INTEGER | até quando vale (unix time); 0 = permanente              |
+
+Vale o banimento ativo (`until = 0` ou `until` no futuro) que bater com a
+conta (sem diferença de maiúsculas), o IP ou o `last_hwid` do login. Para
+tirar um banimento, apague a linha.
 
 ## Criar uma conta (como o pwserver faz)
 

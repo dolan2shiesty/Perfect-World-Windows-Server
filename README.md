@@ -69,6 +69,7 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 | `players.cpp/.h` | comandos sobre jogadores: `give`, `gold`, `unstuck`, `tp` |
 | `actions.cpp/.h` | texto dos logs `jogadores`, `gm` e `chat`, a partir das linhas marcadas dos serviços |
 | `events.cpp/.h` | eventos de EXP e drop |
+| `bans.cpp/.h` | banimentos por conta, computador (hwid) e IP (`ban`, `ban-hwid`, `ban-ip`, `unban`, `bans`) |
 | `shutdown.cpp/.h` | `anunciar`, e o reinício e desligamento com contagem regressiva (`reiniciar`, `exit <tempo>`, `restart-schedule`) |
 | `updater.cpp/.h` | atualizador do client: comando `atualizacao`, publicação assinada e o servidor HTTP que o patcher do jogo acessa |
 | `services.h` | os serviços: pastas de trabalho, geração dos `gamesys.conf`, ordem de início e parada, watchdog, mapas, leitura da saída de cada serviço |

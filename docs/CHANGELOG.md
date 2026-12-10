@@ -19,6 +19,16 @@ são acrescentadas sozinhas ao `server.properties` no primeiro início.
   `restart-warning` (antecedência dos avisos, padrão `10m`), na seção
   "PROCESSOS E MAPAS" do `server.properties`.
 
+**Banimentos**
+
+- Comandos novos `ban`, `ban-hwid` e `ban-ip` (`<conta> [tempo] [motivo]`):
+  banem a conta, o computador do último login dela ou o IP. Sem tempo, o
+  banimento é permanente. Quem está online é derrubado, e quem tenta entrar
+  vê o motivo e o tempo que falta. `unban` tira o banimento e `bans`
+  lista os ativos.
+- O `accounts.db` ganha a tabela `bans` e a coluna `last_hwid` em
+  `accounts`, criadas sozinhas no primeiro início.
+
 **Segurança**
 
 - A porta em que os mapas (gs) se conectam ao glinkd (29301) passa a
