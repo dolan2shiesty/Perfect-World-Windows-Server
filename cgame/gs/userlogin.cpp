@@ -99,9 +99,10 @@ void do_player_login(const A3DVECTOR & ppos, const GDB::base_info * pInfo, const
 
 	//ÉèÖÃdebugÄ£Ê½
 	gplayer_controller * pCtrl = (gplayer_controller*)pImp->_commander;
-	pCtrl->SetDebugMode(player_template::GetDebugMode());
-
 	pCtrl->SetPrivilege(user._auth_data,user._auth_size);
+	// pwserver: the test commands (debug_command_mode = active in ptemplate.conf)
+	// only for GM accounts. Before, every player got them: money, levels, items...
+	pCtrl->SetDebugMode(player_template::GetDebugMode() && pCtrl->HasGMPrivilege());
 	if(user._auth_data)
 	{
 		int ad[256];

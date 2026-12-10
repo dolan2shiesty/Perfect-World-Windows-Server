@@ -5,6 +5,16 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## Próxima versão
+
+**Segurança**
+
+- Os comandos de teste do servidor de mapas (ligados por
+  `debug_command_mode = active` no `gamed\ptemplate.conf`) passam a
+  funcionar só para contas GM. Antes, com essa opção ligada, qualquer
+  jogador com um client modificado podia criar dinheiro, subir de nível e
+  pegar itens. Recomendado: deixe `debug_command_mode = inactive`.
+
 ## 2.2
 
 **Avisos e reinício com contagem regressiva**

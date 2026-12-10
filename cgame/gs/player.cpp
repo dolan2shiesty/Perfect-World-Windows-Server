@@ -24379,12 +24379,12 @@ void gplayer_imp::PlayerLateSignin(char type, int itempos, int desttime)
 			GLog::log(LOG_INFO, "roleid:%d late signin success", _parent->ID.id);
 		}
 	}
-	else if (1 == type && player_template::GetDebugMode()) // ²âÊÔÓÃ
+	else if (1 == type && player_template::GetDebugMode() && CheckGMPrivilege())   // pwserver: GMs only // ²âÊÔÓÃ
 	{
 		_player_dailysign.MonthSignIn(desttime);
 		GLog::log(LOG_INFO, "roleid:%d month late signin success", _parent->ID.id);
 	}
-	else if (2 == type && player_template::GetDebugMode()) // ²âÊÔÓÃ
+	else if (2 == type && player_template::GetDebugMode() && CheckGMPrivilege())   // pwserver: GMs only // ²âÊÔÓÃ
 	{
 		_player_dailysign.YearSignIn(desttime);
 		GLog::log(LOG_INFO, "roleid:%d year late signin success", _parent->ID.id);
