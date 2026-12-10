@@ -312,6 +312,16 @@ inline int remote_off_mask()
 	return mask;
 }
 
+// pwserver (server.properties log-load-warnings / log-performance): "1" or "0"
+// in PW_LOG_INFO / PW_LOG_PERF. -1 when not set (gs started without pwserver):
+// the caller then keeps the ptemplate.conf output_normal_info behaviour.
+inline int log_env(const char *name)
+{
+	const char *e = getenv(name);
+	if (!e || !*e) return -1;
+	return atoi(e) != 0 ? 1 : 0;
+}
+
 // pwserver (server.properties combat-swap-weapon / combat-swap-armor = false):
 // equipment slots that cannot be changed while in combat, as a bit mask in
 // PW_COMBAT_SWAP_OFF (1 = weapon, 2 = armor and accessories), read once

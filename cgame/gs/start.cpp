@@ -17,6 +17,7 @@
 #include <hashmap.h>
 #include "threadusage.h"
 #include "global_controller.h"
+#include "config.h"
 #ifndef PW_TM_GMTOFF
 #define PW_TM_GMTOFF(tmv) ((tmv).tm_gmtoff)
 #endif
@@ -293,7 +294,10 @@ int main(int argn, char **argv)
 	int log_counter = 0;
 
 	//	InitHookTab();
-	if (__PRINT_INFO_FLAG)
+	// the 40 s performance report (thread cpu, task queue, timers, memory):
+	// server.properties log-performance; without pwserver, output_normal_info
+	const bool perf = log_env("PW_LOG_PERF") >= 0 ? log_env("PW_LOG_PERF") != 0 : __PRINT_INFO_FLAG;
+	if (perf)
 		ThreadUsage::Start(60, 0);
 
 	setlinebuf(stdout);
@@ -306,6 +310,9 @@ int main(int argn, char **argv)
 			log_counter -= 240;
 			GLog::log(GLOG_INFO, "gameserver %d , 用户数目:%d", world_manager::GetWorldIndex(), world_manager::GetInstance()->GetOnlineUserNumber());
 		}
+		if (perf) {
+		const bool info_was = __PRINT_INFO_FLAG;
+		__SETPRTFFLAG_INFO(true);
 		time_t ct = time(NULL);
 		__PRINTINFO("current time:%s", ctime(&ct));
 		if (__PRINT_INFO_FLAG)
@@ -367,10 +374,13 @@ int main(int argn, char **argv)
 			__PRINTINFO("_________________________________________________________\n");
 		}
 
+		__SETPRTFFLAG_INFO(info_was);
+		}
+
 		long pos = ftell(stdout);
 		if (pos >= 0)
 		{
-			__PRINTINFO("cur_file_size %u\n", pos);
+			if (perf) printf("cur_file_size %u\n", (unsigned)pos);
 			fflush(stdout);
 			if (pos > 0x5FFFFFFF)
 			{

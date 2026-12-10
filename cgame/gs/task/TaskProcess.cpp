@@ -2,6 +2,8 @@
 #include "TaskInterface.h"
 #include "TaskTemplMan.h"
 #include <algorithm>
+#include <string>
+#include <stdlib.h>
 
 #ifndef _TASK_CLIENT
 #include "TaskServer.h"
@@ -1188,6 +1190,40 @@ long _ConvertPeriod(long lPeriod, TaskInterface* pTask)
 
 #else
 
+// pwserver: completed tasks and their rewards in logs\jogadores (see
+// ../actionlog.h). "{p:id}", "{i:id}" and "{m:n}" are written out by pwserver
+// (character name, item name, "1.234 moedas"). PW_LOG_ACTIONS=0 turns it off.
+static bool pw_actlog_on()
+{
+	static int on = -1;
+	if (on < 0)
+	{
+		const char *e = getenv("PW_LOG_ACTIONS");
+		on = (!e || !*e || atoi(e) != 0) ? 1 : 0;
+	}
+	return on != 0;
+}
+
+static std::string pw_task_name(const ATaskTempl *t, unsigned long id)
+{
+	std::string out;
+	if (t)
+	{
+		const unsigned short *s = (const unsigned short *)t->m_szName;
+		for (int i = 0; i < MAX_TASK_NAME_LEN && s[i]; ++i)
+		{
+			unsigned int c = s[i];
+			if (c < 0x80) out += (char)c;
+			else if (c < 0x800) { out += (char)(0xC0 | (c >> 6)); out += (char)(0x80 | (c & 0x3F)); }
+			else { out += (char)(0xE0 | (c >> 12)); out += (char)(0x80 | ((c >> 6) & 0x3F)); out += (char)(0x80 | (c & 0x3F)); }
+		}
+		while (!out.empty() && out[out.size() - 1] == ' ') out.erase(out.size() - 1);
+	}
+	char b[32];
+	snprintf(b, sizeof(b), " [%lu]", id);
+	return (out.empty() ? std::string("miss\xc3\xa3" "o") : out) + b;
+}
+
 inline void _DeliverItem(
 	TaskInterface* pTask,
 	unsigned long ulTask,
@@ -1199,6 +1235,12 @@ inline void _DeliverItem(
 	char log[1024];
 	sprintf(log, "DeliverItem: Item id = %d, Count = %d", wi.m_ulItemTemplId, ulCount);
 	TaskInterface::WriteLog(pTask->GetPlayerId(), ulTask, 1, log);
+	if (pw_actlog_on())
+	{
+		printf("@@act {p:%d} recebeu %lux {i:%lu} da miss\xc3\xa3" "o %s\n", pTask->GetPlayerId(), ulCount,
+		       (unsigned long)wi.m_ulItemTemplId, pw_task_name(GetTaskTemplMan()->GetTaskTemplByID(ulTask), ulTask).c_str());
+		fflush(stdout);
+	}
 	TaskInterface::WriteKeyLog(pTask->GetPlayerId(), ulTask, 1, log);
 
 	long lPeriod = _ConvertPeriod(wi.m_lPeriod, pTask);
@@ -1337,7 +1379,20 @@ unsigned long ATaskTempl::DeliverByAwardData(
 	
 	TaskInterface::WriteLog(pTask->GetPlayerId(), m_ID, 1, log);
 	TaskInterface::WriteKeyLog(pTask->GetPlayerId(), m_ID, 1, log);
-	
+	if (pw_actlog_on())
+	{
+		std::string rw;
+		char nb[64];
+		if (ulGold) { snprintf(nb, sizeof(nb), "{m:%lu}", ulGold); rw += nb; }
+		if (ulExp) { snprintf(nb, sizeof(nb), "%lu de experi\xc3\xaa" "ncia", ulExp); rw += (rw.empty() ? "" : ", ") + std::string(nb); }
+		if (ulSP) { snprintf(nb, sizeof(nb), "%lu de SP", ulSP); rw += (rw.empty() ? "" : ", ") + std::string(nb); }
+		if (lRepu) { snprintf(nb, sizeof(nb), "%ld de reputa\xc3\xa7\xc3\xa3" "o", lRepu); rw += (rw.empty() ? "" : ", ") + std::string(nb); }
+		printf("@@act {p:%d} %s %s%s%s\n", pTask->GetPlayerId(),
+		       pEntry->IsSuccess() ? "concluiu a miss\xc3\xa3" "o" : "falhou na miss\xc3\xa3" "o",
+		       pw_task_name(this, m_ID).c_str(), rw.empty() ? "" : " e recebeu ", rw.c_str());
+		fflush(stdout);
+	}
+
 	if (pAward->m_ulCandItems)
 	{
 		if (nChoice < 0 || nChoice >= static_cast<int>(pAward->m_ulCandItems))

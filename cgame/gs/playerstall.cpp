@@ -13,6 +13,7 @@
 #include "playertemplate.h"
 #include <common/protocol_imp.h>
 #include "playerstall.h"
+#include "actionlog.h"
 #include "serviceprovider.h"
 
 bool gplayer_imp::PlayerOpenPersonalMarket(size_t count, const char name[PLAYER_MARKET_MAX_NAME_LEN], int *entry_list)
@@ -835,6 +836,7 @@ void gplayer_imp::DoPlayerMarketTrade(player_stall::trade_request &req, gplayer_
 			continue;
 		}
 		GLog::log(GLOG_INFO, "用户%d卖给用户%d*%d个%d，单价%d", _parent->ID.id, pImp->_parent->ID.id, item_count, ent.type, ent.price);
+		actlog::player(this, "vendeu na sua loja pessoal %s para %s, %s cada", actlog::items(item_count, ent.type).c_str(), actlog::who(pImp).c_str(), actlog::money(ent.price).c_str());
 
 		//组织要发给客户端的数据
 		CMD::Make<CMD::player_purchase_item>::SecondStep(h1, ent.type, expire_date, item_count, rst);
@@ -938,6 +940,7 @@ void gplayer_imp::DoPlayerMarketPurchase(player_stall::trade_request &req, gplay
 			continue;
 		}
 		GLog::log(GLOG_INFO, "用户%d收购用户%d*%d个%d，单价%d", _parent->ID.id, pImp->_parent->ID.id, item_count, ent.type, ent.price);
+		actlog::player(this, "comprou na sua loja pessoal %s de %s, %s cada", actlog::items(item_count, ent.type).c_str(), actlog::who(pImp).c_str(), actlog::money(ent.price).c_str());
 
 		//组织要发给客户端的数据
 		CMD::Make<CMD::player_purchase_item>::SecondStep(h1, ent.type, expire_date, item_count, rst, stall_index & 0xFF);

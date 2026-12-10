@@ -7,6 +7,7 @@
 #include "player_imp.h"
 #include "config.h"
 #include "userlogin.h"
+#include "actionlog.h"
 #include "usermsg.h"
 #include "clstab.h"
 #include "playertemplate.h"
@@ -510,6 +511,7 @@ void user_enter_world(int cs_index,int sid,int uid, int locktime, int max_lockti
 	}
 	//将player放入世界
 	pPlane->InsertPlayer(pPlayer);
+	actlog::player((gplayer_imp *)pPlayer->imp, "entrou no jogo em %s", actlog::where(pPlayer->pos).c_str());
 	MSG msg;
 	BuildMessage(msg,GM_MSG_ENTER_WORLD,pPlayer->ID,pPlayer->ID,pPlayer->pos, locktime, &max_locktime, sizeof(max_locktime));
 	pPlayer->imp->DispatchMessage(pPlane,msg);

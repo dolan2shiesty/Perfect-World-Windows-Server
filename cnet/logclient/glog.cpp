@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 
 #include "glog.h"
 #include "statistic.h"
@@ -20,10 +21,29 @@ namespace GLog
 		Log::setprogname( "gamed" );
 	}
 
+	// pwserver: GM actions ("GM:...") and formatted records ("formatlog:...")
+	// also on stderr, as "@@gm ..." / "@@fl ...", for logs\gm and logs\jogadores
+	static void pw_mirror( const char * __fmt, va_list ap )
+	{
+		char buf[1024];
+		vsnprintf( buf, sizeof(buf), __fmt, ap );
+		if( strchr( buf, '\n' ) ) *strchr( buf, '\n' ) = 0;
+		if( strncmp( buf, "GM:", 3 ) == 0 )
+			fprintf( stderr, "@@gm %s\n", buf + 3 );
+		else if( strncmp( buf, "formatlog:", 10 ) == 0 )
+			fprintf( stderr, "@@fl %s\n", buf );
+	}
+
 	void log( int __priority, const char * __fmt, ... )
 	{
 		va_list ap;
 		va_start(ap,__fmt);
+		{
+			va_list ap2;
+			va_copy( ap2, ap );
+			pw_mirror( __fmt, ap2 );
+			va_end( ap2 );
+		}
 
 		if( __priority <= LOG_NOTICE )
 			Log::vlogvital( __priority, __fmt, ap );
@@ -105,6 +125,12 @@ namespace GLog
 	{
 		va_list ap;
 		va_start(ap,__fmt);
+		{
+			va_list ap2;
+			va_copy( ap2, ap );
+			pw_mirror( __fmt, ap2 );
+			va_end( ap2 );
+		}
 		Log::vlogvital( LOG_NOTICE, __fmt, ap );
 		va_end(ap);
 	}

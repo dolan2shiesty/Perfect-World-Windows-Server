@@ -327,6 +327,15 @@ namespace GNET
 				if( len > 0 && __fmt[len-1] != '\n' )
 					fprintf( stderr, "\n" );
 			}
+			else
+			{
+				// pwserver: formatted records (trade, auction, GM...) also on
+				// stderr as "@@fl formatlog:<title>:..." for logs\jogadores and logs\gm
+				char pwbuf[1024];
+				vsnprintf( pwbuf, sizeof(pwbuf), __fmt, ap );
+				if( strncmp( pwbuf, "formatlog:", 10 ) == 0 && !strchr( pwbuf, '\n' ) )
+					fprintf( stderr, "@@fl %s\n", pwbuf );
+			}
 
 			va_end(ap);
 			Log::vlogvital( __priority, __fmt, ap2 );

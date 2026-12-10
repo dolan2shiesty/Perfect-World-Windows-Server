@@ -63,6 +63,11 @@ struct WinsockInit {
 		WSAStartup(0x0202, &wsa);
 		/* the server writes a lot of binary data through stdio */
 		_set_fmode(_O_BINARY);
+		/* under pwserver stdout is a pipe, which the CRT buffers in 4 KB blocks:
+		 * printf output without an fflush() would reach the log late (with the
+		 * wrong time) or never. Write each printf through at once instead. */
+		if (GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) == FILE_TYPE_PIPE)
+			setvbuf(stdout, NULL, _IONBF, 0);
 		/* 1ms timer resolution: the game loop relies on short usleep()s */
 		timeBeginPeriod_dyn();
 	}

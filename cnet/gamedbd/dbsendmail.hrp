@@ -111,6 +111,9 @@ class DBSendMail : public Rpc
 						   	src, dst, id, arg->mail.context.size(), arg->mail.attach_money, 
 							arg->mail.attach_obj.id, arg->mail.attach_obj.count, 
 							arg->mail.attach_obj.pos);
+						// pwserver: correio em logs/jogadores (de para moedas item quantidade)
+						printf("@@mail sys %d %d %d %d %d\n", src, dst, (int)arg->mail.attach_money, (int)arg->mail.attach_obj.id, (int)arg->mail.attach_obj.count);
+						fflush(stdout);
 						arg->mail.header.id = id;
 						arg->mail.header.receiver = arg->mail.header.send_time;
 						box.mails.push_back(arg->mail);
@@ -161,6 +164,9 @@ class DBSendMail : public Rpc
 					   	arg->syncdata.inventory.timestamp, src, dst, id, arg->mail.context.size(), 
 						arg->mail.attach_money, arg->mail.attach_obj.id, arg->mail.attach_obj.count, 
 						arg->mail.attach_obj.pos);
+					// pwserver: correio em logs/jogadores (de para moedas item quantidade)
+					printf("@@mail send %d %d %d %d %d\n", src, dst, (int)arg->mail.attach_money, (int)arg->mail.attach_obj.id, (int)arg->mail.attach_obj.count);
+					fflush(stdout);
 					arg->mail.header.id = id;
 					if(arg->syncdata.inventory.money < 500)
 						throw DbException(DB_VERIFY_BAD);

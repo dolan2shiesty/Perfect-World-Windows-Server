@@ -391,6 +391,7 @@ public:
 	};
 
 	bool QueryObject(const XID & id,object_info & info);	//查询一个其他对象的状态
+	int pw_npc_tid(const XID &id);	// pwserver: template id of an NPC/monster (0 = none); defined in actionlog.h
 
 public:
 	int RebuildMapRes();

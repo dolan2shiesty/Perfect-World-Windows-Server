@@ -53,6 +53,9 @@ class DBGetMailAttach : public Rpc
 					arg->syncdata.inventory.timestamp, im->header.sender, arg->mail_id.roleid, 
 					im->header.id, im->attach_money, im->attach_obj.id, im->attach_obj.count, 
 					im->attach_obj.pos);
+				// pwserver: correio em logs/jogadores (de para moedas item quantidade)
+				printf("@@mail get %d %d %d %d %d\n", (int)im->header.sender, (int)arg->mail_id.roleid, (int)im->attach_money, (int)im->attach_obj.id, (int)im->attach_obj.count);
+				fflush(stdout);
 				if(im->header.attribute & (1<<_MA_ATTACH_MONEY))
 				{
 					if(im->attach_money + arg->syncdata.inventory.money > MAX_CASH_IN_POCKET)

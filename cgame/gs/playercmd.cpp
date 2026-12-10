@@ -9330,6 +9330,7 @@ int gplayer_controller::DebugCommandHandler(int cmd_type, const void *buf, size_
 		}
 		gplayer_imp *pImp = (gplayer_imp *)_imp;
 		A3DVECTOR pos(pg.pos);
+		GLog::log(GLOG_INFO, "GM:%d½øÐÐÁË¿Õ¼äÌøÔ¾(%f,%f,%f)", pImp->_parent->ID.id, pos.x, pos.y, pos.z);
 		pos.y = pImp->_plane->GetHeightAt(pos.x, pos.z);
 		path_finding::GetValidPos(pImp->_plane, pos); //ÊÔÍ¼ÈÃÍæ¼ÒÂäÔÚÅö×²ºÐÉÏ
 		pImp->PlayerGoto(pos);

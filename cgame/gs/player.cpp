@@ -13,6 +13,7 @@
 #include <stocklib.h>
 #include "world.h"
 #include "player_imp.h"
+#include "actionlog.h"
 #include "usermsg.h"
 #include "clstab.h"
 #include "actsession.h"
@@ -1525,6 +1526,7 @@ int gplayer_imp::MessageHandler(world *pPlane, const MSG &msg)
 				if (count > data->pile_limit)
 					count = data->pile_limit;
 				GLog::log(GLOG_INFO, "用户%d采集得到%d个%d", _parent->ID.id, count, item_id);
+				actlog::player(this, "coletou %s em %s e recebeu %s", actlog::name(res->mine_tid).c_str(), actlog::where(_parent->pos).c_str(), actlog::items((int)count, item_id).c_str());
 
 				world_manager::TestCashItemGenerated(data->type, count);
 
@@ -2658,6 +2660,7 @@ void gplayer_imp::LevelUp()
 		size_t m = GetMoney() + _trashbox.GetMoney();
 		int tu = GetPlayEd();
 		GLog::upgrade(_parent->ID.id, _basic.level, m);
+		actlog::player(this, "subiu para o n\xc3\xad" "vel %d", (int)_basic.level);
 		GLog::log(GLOG_INFO, "用户%d升级到%d级金钱%d,游戏时间%d:%02d:%02d",
 				  _parent->ID.id, _basic.level, m, tu / 3600, (tu / 60) % 60, tu % 60);
 		if (_basic.level >= player_template::GetMaxLevel())
@@ -7298,6 +7301,13 @@ void gplayer_imp::OnDeath(const XID &lastattack, bool is_pariah, char attacker_m
 		death_type |= taskdead << 12;
 	GLog::die(_parent->ID.id, death_type, lastattack.id);
 	GLog::log(GLOG_INFO, "用户%d被%d杀死，类别(%d)", _parent->ID.id, lastattack.id, death_type);
+	if (actlog::enabled())
+	{
+		std::string killer = lastattack.IsPlayer() ? "por " + actlog::role(lastattack.id) : actlog::npc(_plane, lastattack);
+		if (!lastattack.IsPlayer() && !killer.empty()) killer = "pelo " + killer;
+		if (killer.empty()) actlog::player(this, "morreu em %s", actlog::where(_parent->pos).c_str());
+		else actlog::player(this, "morreu em %s, morto %s", actlog::where(_parent->pos).c_str(), killer.c_str());
+	}
 
 	if ((CheckVipService(CVS_RESURRECT)) && !world_manager::GetWorldLimit().nocash_resurrect)
 	{
@@ -7665,14 +7675,22 @@ void gplayer_imp::PlayerExchangeTrashInv(int where, size_t idx_tra, size_t idx_i
 	if (IsPortableTrashBox(where))
 		IncTrashBoxChangeCounter();
 	_runner->exchange_trashbox_inventory(where, idx_tra, idx_inv);
+	if (_inventory[idx_inv].type > 0)
+		actlog::player(this, "retirou do %s %s", actlog::box(where), actlog::items(_inventory[idx_inv].count, _inventory[idx_inv].type).c_str());
+	if (box[idx_tra].type > 0)
+		actlog::player(this, "guardou no %s %s", actlog::box(where), actlog::items(box[idx_tra].count, box[idx_tra].type).c_str());
 
 	//从帐号仓库移出移入物品需要纪录log
 	if (where == gplayer_imp::IL_USER_TRASH_BOX)
 	{
 		if (_inventory[idx_inv].type > 0)
+		{
 			GLog::log(GLOG_INFO, "用户%d将%d个物品%d移出帐号仓库", _parent->ID.id, _inventory[idx_inv].count, _inventory[idx_inv].type);
+		}
 		if (box[idx_tra].type > 0)
+		{
 			GLog::log(GLOG_INFO, "用户%d将%d个物品%d移入帐号仓库", _parent->ID.id, box[idx_tra].count, box[idx_tra].type);
+		}
 	}
 }
 
@@ -7696,6 +7714,7 @@ void gplayer_imp::PlayerTrashItemToInv(int where, size_t idx_tra, size_t idx_inv
 		if (IsPortableTrashBox(where))
 			IncTrashBoxChangeCounter();
 		_runner->trash_item_to_inventory(where, idx_tra, idx_inv, delta);
+		actlog::player(this, "retirou do %s %s", actlog::box(where), actlog::items(delta, _inventory[idx_inv].type).c_str());
 
 		//从帐号仓库移出移入物品需要纪录log
 		if (where == gplayer_imp::IL_USER_TRASH_BOX)
@@ -7738,6 +7757,7 @@ void gplayer_imp::PlayerInvItemToTrash(int where, size_t idx_inv, size_t idx_tra
 		if (IsPortableTrashBox(where))
 			IncTrashBoxChangeCounter();
 		_runner->inventory_item_to_trash(where, idx_inv, idx_tra, delta);
+		actlog::player(this, "guardou no %s %s", actlog::box(where), actlog::items(delta, box[idx_tra].type).c_str());
 
 		//从帐号仓库移出移入物品需要纪录log
 		if (where == gplayer_imp::IL_USER_TRASH_BOX)
@@ -7782,6 +7802,7 @@ void gplayer_imp::PlayerExchangeTrashMoney(char is_usertrashbox, size_t inv_mone
 		box->GetMoney() += delta;
 		SpendMoney(delta);
 		GLog::log(GLOG_INFO, "用户%d%s仓库放入金钱%d", _parent->ID.id, is_usertrashbox ? "帐号" : "", delta);
+		actlog::player(this, "guardou %s no %s", actlog::money(delta).c_str(), is_usertrashbox ? "ba\xc3\xba" " da conta" : "armaz\xc3\xa9" "m");
 		_runner->exchange_trash_money(is_usertrashbox, -(int)delta, delta);
 	}
 	else
@@ -7801,6 +7822,7 @@ void gplayer_imp::PlayerExchangeTrashMoney(char is_usertrashbox, size_t inv_mone
 		delta = _player_money - delta;
 		box->GetMoney() -= delta;
 		GLog::log(GLOG_INFO, "用户%d%s仓库移出金钱%d", _parent->ID.id, is_usertrashbox ? "帐号" : "", delta);
+		actlog::player(this, "retirou %s do %s", actlog::money(delta).c_str(), is_usertrashbox ? "ba\xc3\xba" " da conta" : "armaz\xc3\xa9" "m");
 		_runner->exchange_trash_money(is_usertrashbox, delta, -(int)delta);
 	}
 }
@@ -7885,6 +7907,7 @@ void gplayer_imp::ThrowInvItem(size_t index, size_t count, bool isProtected, uns
 		DropItemFromData(_plane, pos, data, XID(0, 0), 0, 0, _parent->ID.id);
 
 	GLog::log(LOG_INFO, "用户%d丢弃包裹%d个%d", _parent->ID.id, data.count, data.type);
+	actlog::player(this, "largou no ch\xc3\xa3" "o %s em %s", actlog::items(data.count, data.type).c_str(), actlog::where(_parent->pos).c_str());
 
 	_inventory.DecAmount(index, data.count);
 	_runner->player_drop_item(IL_INVENTORY, index, data.type, data.count, drop_type);
@@ -7996,6 +8019,7 @@ void gplayer_imp::ThrowEquipItem(size_t index, bool isProtected, unsigned char d
 		DropItemFromData(_plane, pos, data, XID(0, 0), 0, 0, _parent->ID.id);
 
 	GLog::log(LOG_INFO, "用户%d丢弃装备%d", _parent->ID.id, data.type);
+	actlog::player(this, "largou no ch\xc3\xa3" "o o equipamento %s em %s", actlog::name(data.type).c_str(), actlog::where(_parent->pos).c_str());
 	_equipment.DecAmount(index, data.count);
 	_runner->player_drop_item(IL_EQUIPMENT, index, data.type, data.count, drop_type);
 
@@ -8604,6 +8628,7 @@ void gplayer_imp::ThrowMoney(size_t amount, bool isProtected)
 	if (amount == 0)
 		return;
 	GLog::log(LOG_INFO, "用户%d丢弃金钱%d", _parent->ID.id, amount);
+	actlog::player(this, "largou no ch\xc3\xa3" "o %s em %s", actlog::money(amount).c_str(), actlog::where(_parent->pos).c_str());
 	SpendMoney(amount, false);
 
 	//设置随机的位置
@@ -8892,10 +8917,12 @@ void gplayer_imp::OnPickupMoney(size_t money, int drop_id)
 	if (drop_id)
 	{
 		GLog::log(GLOG_INFO, "用户%d拣起金钱%d[用户%d丢弃]", _parent->ID.id, money, drop_id);
+		actlog::player(this, "pegou do ch\xc3\xa3" "o %s em %s (largado por %s)", actlog::money(money).c_str(), actlog::where(_parent->pos).c_str(), actlog::role(drop_id).c_str());
 	}
 	else
 	{
 		GLog::log(GLOG_INFO, "用户%d拣起金钱%d", _parent->ID.id, money);
+		actlog::player(this, "pegou do ch\xc3\xa3" "o %s em %s", actlog::money(money).c_str(), actlog::where(_parent->pos).c_str());
 	}
 	size_t nmoney = _player_money;
 	GainMoneyWithDrop(money, false); //里面不再记录日志
@@ -8971,6 +8998,7 @@ void gplayer_imp::PurchaseItem(abase::pair<const item_data *, int> *pItem, size_
 
 	char logtxt[24 * 14 + 512]; //假设最多购买12件物品
 	int index = 0;
+	std::string act_items;
 
 	for (size_t i = 0; i < size; i++, pItem++)
 	{
@@ -8981,11 +9009,13 @@ void gplayer_imp::PurchaseItem(abase::pair<const item_data *, int> *pItem, size_
 
 		CMD::Make<CMD::player_purchase_item>::SecondStep(h1, pItem->first, pItem->second, rst);
 		index += snprintf(logtxt + index, sizeof(logtxt) - index, "%d个%d,", pItem->second, pItem->first->type);
+		if (actlog::enabled()) act_items += (act_items.empty() ? "" : ", ") + actlog::items(pItem->second, pItem->first->type);
 	}
 	ASSERT(index);
 	index--;
 	logtxt[index] = 0;
 	GLog::log(GLOG_INFO, "用户%d从NPC购买了%s", _parent->ID.id, logtxt);
+	actlog::player(this, "comprou na loja%s: %s por %s", actlog::with_npc(this, " do").c_str(), act_items.c_str(), actlog::money(money).c_str());
 	SpendMoney(money);
 	if (consume_contrib > 0)
 		DecFactionContrib(consume_contrib, 0);
@@ -9010,10 +9040,12 @@ void gplayer_imp::OnPickupItem(const A3DVECTOR &pos, const void *data, size_t si
 	if (drop_id)
 	{
 		GLog::log(GLOG_INFO, "用户%d拣起%d个%d[用户%d丢弃]", _parent->ID.id, ocount, pData->type, drop_id);
+		actlog::player(this, "pegou do ch\xc3\xa3" "o %s em %s (largado por %s)", actlog::items(ocount, pData->type).c_str(), actlog::where(_parent->pos).c_str(), actlog::role(drop_id).c_str());
 	}
 	else
 	{
 		GLog::log(GLOG_INFO, "用户%d拣起%d个%d", _parent->ID.id, ocount, pData->type);
+		actlog::player(this, "pegou do ch\xc3\xa3" "o %s em %s", actlog::items(ocount, pData->type).c_str(), actlog::where(_parent->pos).c_str());
 		FirstAcquireItem(pData);
 	}
 
@@ -9893,6 +9925,7 @@ void gplayer_imp::PlayerLogout(int type)
 	}
 
 	GLog::log(GLOG_INFO, "用户%d执行登出逻辑%d", _parent->ID.id, type);
+	actlog::player(this, "saiu do jogo em %s", actlog::where(_parent->pos).c_str());
 	ASSERT(_offline_type == 0);
 	//这里调用玩家的登出操作  先用LostConnection 代替
 	_team.PlayerLogout();
@@ -14088,6 +14121,7 @@ bool gplayer_imp::ItemToMoney(size_t inv_index, int type, size_t count, int pric
 	}
 
 	GLog::log(GLOG_INFO, "用户%d卖店%d个%d", _parent->ID.id, count, type);
+	actlog::player(this, "vendeu na loja%s: %s por %s", actlog::with_npc(this, " do").c_str(), actlog::items(count, type).c_str(), actlog::money(imoney).c_str());
 	//减去物品和增加钱数
 	UpdateMallConsumptionDestroying(it.type, it.proc_type, count);
 	_inventory.DecAmount(inv_index, count);
@@ -16645,6 +16679,7 @@ bool gplayer_imp::ProduceItem(const recipe_template &rt)
 		}
 
 		GLog::log(GLOG_INFO, "用户%d制造了%d个%d, 配方%d, 消耗%s", _parent->ID.id, rt.count, item_id, rt.recipe_id, itembuf.c_str());
+		actlog::player(this, "fabricou %s (receita %d)%s", actlog::items(rt.count, item_id).c_str(), rt.recipe_id, actlog::with_npc(this, " no").c_str());
 	}
 	else
 	{
@@ -16870,6 +16905,7 @@ bool gplayer_imp::ProduceItem2(const recipe_template &rt, int materials[16], int
 		}
 
 		GLog::log(GLOG_INFO, "用户%d制造了%d个%d, 配方%d, 消耗%s", _parent->ID.id, rt.count, item_id, rt.recipe_id, itembuf.c_str());
+		actlog::player(this, "fabricou %s (receita %d)%s", actlog::items(rt.count, item_id).c_str(), rt.recipe_id, actlog::with_npc(this, " no").c_str());
 	}
 	else
 	{
@@ -17245,6 +17281,7 @@ bool gplayer_imp::ProduceItem3(const recipe_template &rt, int materials[16], int
 		itembuf += buf;
 
 		GLog::log(GLOG_INFO, "用户%d制造了%d个%d, 配方%d, 消耗%s", _parent->ID.id, rt.count, item_id, rt.recipe_id, itembuf.c_str());
+		actlog::player(this, "fabricou %s (receita %d)%s", actlog::items(rt.count, item_id).c_str(), rt.recipe_id, actlog::with_npc(this, " no").c_str());
 	}
 	else
 	{
@@ -17661,6 +17698,7 @@ bool gplayer_imp::ProduceItem4(const recipe_template &rt, int materials[16], int
 		itembuf += buf;
 
 		GLog::log(GLOG_INFO, "用户%d制造了%d个%d, 配方%d, 消耗%s", _parent->ID.id, rt.count, item_id, rt.recipe_id, itembuf.c_str());
+		actlog::player(this, "fabricou %s (receita %d)%s", actlog::items(rt.count, item_id).c_str(), rt.recipe_id, actlog::with_npc(this, " no").c_str());
 	}
 	else
 	{
@@ -18062,6 +18100,7 @@ bool gplayer_imp::ProduceItem5(const recipe_template &rt, int materials[16], int
 		itembuf += buf;
 
 		GLog::log(GLOG_INFO, "用户%d制造了%d个%d, 配方%d, 消耗%s", _parent->ID.id, rt.count, item_id, rt.recipe_id, itembuf.c_str());
+		actlog::player(this, "fabricou %s (receita %d)%s", actlog::items(rt.count, item_id).c_str(), rt.recipe_id, actlog::with_npc(this, " no").c_str());
 	}
 	else
 	{

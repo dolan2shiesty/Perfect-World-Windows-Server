@@ -7,6 +7,7 @@
 #include "playertemplate.h"
 #include "template/itemdataman.h"
 #include "template/npcgendata.h"
+#include "config.h"
 
 
 int __allow_login_class_mask = 0xFFFFFFFF;
@@ -225,6 +226,8 @@ player_template::__Load(const char * filename,itemdataman * pDataMan)
 		__SETPRTFLAG(p);
 		p = (strcmp(conf.find("GENERAL","output_normal_info").c_str(),"active") ==0)?1:0;
 		__SETPRTFFLAG_INFO(p);
+		// server.properties log-load-warnings overrides output_normal_info
+		if (log_env("PW_LOG_INFO") >= 0) __SETPRTFFLAG_INFO(log_env("PW_LOG_INFO") != 0);
 
 	}
 	catch(const std::string & str)

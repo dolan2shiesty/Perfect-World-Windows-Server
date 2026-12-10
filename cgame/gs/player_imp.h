@@ -1913,6 +1913,8 @@ public:
 		_username_len = size;
 	}
 
+	// pwserver (actionlog.h): the NPC the player is talking to
+	inline const XID &GetProviderID() const { return _provider.id; }
 	inline const void *GetPlayerName(size_t &len)
 	{
 		len = _username_len;
