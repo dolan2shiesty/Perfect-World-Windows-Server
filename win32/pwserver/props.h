@@ -29,6 +29,7 @@ inline const PropDef PROP_DEFS[] = {
 	{ nullptr, nullptr, "ATUALIZADOR DO CLIENT - o patcher do jogo baixa daqui as atualizacoes (comando atualizacao)" },
 	{ "update-server",       "false",        "Servir as atualizacoes do client para o patcher (pasta atualizador). Precisa de atualizador\\chave-privada.pem" },
 	{ "update-port",         "29080",        "Porta HTTP do servidor de atualizacao (o updateserver.txt do patcher aponta para ela)" },
+	{ "update-pid",          "101",          "Identificacao do client: o pid= do patcher\\server\\pid.ini dele (o patcher so atualiza se for igual)" },
 	{ "update-base-version", "2",            "Versao do client distribuido: o primeiro numero do config\\element\\version.sw dele (\"2 0\" = 2). Cada publicacao soma 1" },
 	{ nullptr, nullptr, "EVENTOS - EXP e drop (use os comandos exp e drop)" },
 	{ "exp-rate",          "1",              "Multiplicador de EXP do servidor (1 a 10, em passos de 0.5) - use o comando exp" },

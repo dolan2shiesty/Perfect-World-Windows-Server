@@ -1,4 +1,6 @@
 // client updater server, see updater.h. Formats (client CNewSkin\Update.cpp, packdll):
+//   site/info/pid               the client's product id (patcher\server\pid.ini, pid=): the patcher
+//                               first checks it and does not update a client whose id differs
 //   site/element/version        "<version> 0"
 //   site/element/v-<k>.inc      update list for a client k versions behind:
 //                                 "# <from> <to>" then "+<md5> /<name>" per file, signed
@@ -162,6 +164,11 @@ std::string list_lines(const std::map<std::string, std::string> &files)
 bool write_site(const std::vector<Entry> &h, std::string &err)
 {
 	int now = current_version(h), base = base_version();
+	make_dirs(site() + "\\info");
+	if (!write_file(site() + "\\info\\pid", std::to_string(std::max(1, g_props.geti("update-pid"))))) {
+		err = "nao foi possivel gravar " + site() + "\\info";
+		return false;
+	}
 	std::string el = site() + "\\element";
 	make_dirs(el + "\\element");
 	std::string text;
