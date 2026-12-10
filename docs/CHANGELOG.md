@@ -14,11 +14,16 @@ são acrescentadas sozinhas ao `server.properties` no primeiro início.
   ou fora dos pacotes `.pck`.
 - Comando novo `atualizacao`: mostra a versão atual; `atualizacao publicar`
   publica o que está em `atualizador\novos\` como uma versão nova.
-- As atualizações são assinadas com `atualizador\chave-privada.pem`, e o
-  patcher só aceita as assinadas pela chave correspondente.
+- As atualizações são assinadas com `atualizador\chave-privada.pem`,
+  criada pelo pwserver no primeiro início, e o patcher só aceita as
+  assinadas pela chave correspondente.
+- A cada início, o pwserver monta `atualizador\client\` com o endereço do
+  servidor e a chave pública: basta copiar a pasta `patcher` de lá para a
+  pasta do jogo.
 - Seção nova no `server.properties`, "ATUALIZADOR DO CLIENT":
   `update-server` (padrão `false`), `update-port` (padrão `29080`),
-  `update-pid` (padrão `101`) e `update-base-version` (padrão `2`).
+  `update-address` (padrão vazio = o IP do PC na rede local), `update-pid`
+  (padrão `101`) e `update-base-version` (padrão `2`).
 - O passo a passo está na seção "Atualizador do client" do `LEIA-ME.txt`.
 
 ## 2.0

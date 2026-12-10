@@ -166,6 +166,9 @@ CLIENT - botões do inventário e da janela de pets
 ATUALIZADOR DO CLIENT (veja "Atualizador do client" abaixo)
   update-server     liga o servidor de atualizações (padrão false)
   update-port       porta HTTP que o patcher acessa (padrão 29080)
+  update-address    endereço que os jogadores usam para chegar a este PC
+                    (vai no updateserver.txt de atualizador\client).
+                    Vazio = o IP deste PC na rede local (padrão)
   update-pid        o pid= do patcher\server\pid.ini do client (padrão
                     101); o patcher só atualiza se for igual
   update-base-version
@@ -285,26 +288,26 @@ O pwserver pode distribuir arquivos novos do client: o patcher do jogo
 e depois abre o jogo.
 
 Preparar (uma vez):
-  1. Gere um par de chaves RSA 2048 (no MSYS2):
-       openssl genrsa -traditional -out chave-privada.pem 2048
-       openssl rsa -in chave-privada.pem -pubout -out chave-publica.pem
-     Coloque a chave-privada.pem em atualizador\ (ao lado do
-     pwserver.exe). Ela assina as atualizações: guarde-a em segurança e
-     NUNCA a distribua.
-  2. O patcher do client precisa ter a chave-publica.pem correspondente
-     embutida (ele recusa atualizações assinadas por outra chave) e não
-     pode ser o patcher original, que estraga o surfaces.pck ao fim de
-     cada atualização.
-  3. No client, edite patcher\server\updateserver.txt (texto UTF-16 LE)
-     com o endereço deste servidor, separado por dois TAB:
-       "Servidor"		"http://<IP do servidor>:29080/"
-     O nome entre as primeiras aspas é o que o patcher mostra na lista de
-     servidores.
-  4. No server.properties: update-server=true e update-base-version com a
+  1. No server.properties: update-server=true e update-base-version com a
      versão do client distribuído (o primeiro número de
      config\element\version.sw). Reinicie o pwserver.
+  2. No primeiro início, o pwserver cria a chave que assina as
+     atualizações, atualizador\chave-privada.pem. Guarde uma cópia dela em
+     lugar seguro e NUNCA a distribua: quem a tiver pode mandar
+     atualizações para os seus jogadores. Se ela se perder, os clients
+     precisam receber a pasta do passo 3 de novo.
+  3. A cada início, o pwserver monta atualizador\client\ com o que o
+     client precisa: patcher\server\updateserver.txt (o endereço deste
+     servidor) e patcher\server\chave-publica.pem (a chave que confirma
+     que as atualizações vêm deste servidor). Copie a pasta patcher de lá
+     por cima da pasta patcher do jogo e distribua o client assim.
+  4. O endereço é o IP deste PC na rede local. Para jogadores pela
+     internet, ponha o IP público (ou um domínio) em update-address e
+     reinicie o pwserver antes de copiar a pasta.
   5. Para jogadores de outros computadores, libere a porta 29080 TCP no
      Firewall do Windows (e no roteador, para jogar pela internet).
+  O patcher precisa ser o patcher novo do client: o original não lê a
+  chave do arquivo e estraga o surfaces.pck ao fim de cada atualização.
 
 Publicar uma atualização:
   1. Coloque os arquivos em atualizador\novos\ com as mesmas pastas que
@@ -317,7 +320,11 @@ Publicar uma atualização:
   3. Os jogadores recebem ao abrir o patcher.
 
 Pastas em atualizador\:
-  chave-privada.pem     a chave que assina as atualizações
+  chave-privada.pem     a chave que assina as atualizações (criada no
+                        primeiro início; nunca distribua)
+  chave-publica.pem     a parte pública dela, que vai para o client
+  client\               o que copiar para a pasta do jogo (recriada a
+                        cada início)
   novos\                o que será publicado no próximo "atualizacao publicar"
   publicados\<versão>\  cópia dos arquivos de cada versão publicada
   versoes.txt           histórico: versão, arquivo e md5
@@ -331,7 +338,7 @@ Limitações:
     anterior dele (as cópias ficam em publicados\).
   - Não há como apagar um arquivo dos jogadores pelo atualizador.
   - Recomeçar do zero: com o servidor desligado, apague site\,
-    publicados\ e versoes.txt (nunca a chave) e volte o
+    publicados\ e versoes.txt (não a chave) e volte o
     config\element\version.sw de cada client para a versão base. Um
     client com versão maior que a do servidor mostra "servidor em
     manutenção" no patcher.
@@ -392,9 +399,11 @@ Não consigo entrar no jogo logo depois de ligar o servidor
   carregar; o console mostra "servidor iniciado" nesse momento.
 
 Patcher: "Servidor de atualização falhou"
-  O patcher não alcançou o servidor de atualizações. Confira update-server
-  =true, o endereço e a porta em patcher\server\updateserver.txt e a porta
-  29080 TCP no firewall. O console mostra, ao iniciar, a porta e a versão.
+  O patcher não alcançou o servidor de atualizações ou não reconheceu a
+  chave. Confira update-server=true, se a pasta patcher de
+  atualizador\client foi copiada para o jogo depois da última mudança de
+  chave ou de endereço, e a porta 29080 TCP no firewall. O console mostra,
+  ao iniciar, a porta, a versão e o endereço.
 
 Patcher: "servidor em manutenção"
   A versão do client é maior que a do servidor (por exemplo, depois de

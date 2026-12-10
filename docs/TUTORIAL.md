@@ -195,8 +195,9 @@ Veja a seção "Ping e intervalo de envio" do `LEIA-ME.txt`.
 **Atualizar o client dos jogadores:** com `update-server=true`, o
 pwserver distribui arquivos novos do client e o patcher do jogo
 (`patcher\patcher.exe`) os instala sozinho. Coloque os arquivos em
-`atualizador\novos\` e digite `atualizacao publicar`. A preparação (chave,
-`updateserver.txt` do patcher, porta 29080) está na seção "Atualizador do
+`atualizador\novos\` e digite `atualizacao publicar`. Na preparação, o
+pwserver cria sozinho a chave e a pasta `atualizador\client\`, que você
+copia para a pasta do jogo. O passo a passo está na seção "Atualizador do
 client" do `LEIA-ME.txt`.
 
 ## 10. Atualizar o servidor
@@ -226,7 +227,7 @@ client" do `LEIA-ME.txt`.
 | Jogador preso | `unstuck <roleid>` (o jogador precisa estar online). |
 | "Repetição de login, a conta está bloqueada" | Espere alguns segundos ou derrube a conta com `kick <conta>`. |
 | Compilação travando o PC | Use `build.bat -j 4` (ou menos). |
-| Patcher: "Servidor de atualização falhou" | `update-server=false`, endereço errado no `patcher\server\updateserver.txt` ou porta 29080 bloqueada no firewall. |
+| Patcher: "Servidor de atualização falhou" | `update-server=false`, a pasta `atualizador\client\patcher` não foi copiada para o jogo depois de mudar a chave ou o endereço, ou a porta 29080 está bloqueada no firewall. |
 | Leilão: "o salão de vendas não está aberto" | O `auctionid.txt` do servidor não bate com o do client. Veja "Problemas comuns" no LEIA-ME. |
 
 O log principal de cada execução fica em `logs\latest.log` (início e parada

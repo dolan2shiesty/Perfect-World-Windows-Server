@@ -19,6 +19,8 @@
 #include <map>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
+#include <openssl/rsa.h>
+#include <ws2tcpip.h>
 #include <zlib.h>
 
 namespace {
@@ -116,6 +118,108 @@ bool sign(const std::string &text, std::string &signed_text, std::string &err)
 	signed_text = text + "-----BEGIN ELEMENT SIGNATURE-----\n";
 	for (size_t i = 0; i < b64.size(); i += 64) signed_text += b64.substr(i, 64) + "\n";
 	return true;
+}
+
+// ------------------------------------------------------------------ the key and the client's files
+
+// the address players reach this PC at: update-address, or this PC's IPv4 on the local network
+std::string public_address()
+{
+	std::string a = trim(g_props.get("update-address"));
+	if (!a.empty()) return a;
+	char host[256] = "";
+	addrinfo hints{}, *res = nullptr;
+	hints.ai_family = AF_INET;
+	std::string best = "127.0.0.1";
+	int best_rank = 0;
+	if (gethostname(host, sizeof(host)) == 0 && getaddrinfo(host, nullptr, &hints, &res) == 0) {
+		for (addrinfo *p = res; p; p = p->ai_next) {
+			const unsigned char *b = (const unsigned char *)&((sockaddr_in *)p->ai_addr)->sin_addr;
+			int rank = b[0] == 127 || (b[0] == 169 && b[1] == 254) ? 0
+			         : b[0] == 192 && b[1] == 168 ? 3
+			         : b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ? 2 : 1;
+			if (rank > best_rank) {
+				char s[32];
+				snprintf(s, sizeof(s), "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+				best = s;
+				best_rank = rank;
+			}
+		}
+		freeaddrinfo(res);
+	}
+	return best;
+}
+
+// chave-privada.pem (created on the first start) and chave-publica.pem (from the private one)
+bool ensure_keys(std::string &err)
+{
+	std::string priv = dir() + "\\chave-privada.pem", pub = dir() + "\\chave-publica.pem";
+	EVP_PKEY *key = nullptr;
+	std::string pem;
+	if (read_file(priv, pem)) {
+		BIO *b = BIO_new_mem_buf(pem.data(), (int)pem.size());
+		key = PEM_read_bio_PrivateKey(b, nullptr, nullptr, nullptr);
+		BIO_free(b);
+		if (!key) { err = "a chave atualizador\\chave-privada.pem nao e uma chave RSA valida"; return false; }
+	} else {
+		key = EVP_RSA_gen(2048);
+		BIO *b = BIO_new(BIO_s_mem());
+		if (!key || !PEM_write_bio_PrivateKey(b, key, nullptr, nullptr, 0, nullptr, nullptr)) {
+			BIO_free(b); EVP_PKEY_free(key);
+			err = "nao foi possivel criar a chave do atualizador";
+			return false;
+		}
+		char *d; long n = BIO_get_mem_data(b, &d);
+		bool ok = write_file(priv, std::string(d, n));
+		BIO_free(b);
+		if (!ok) { EVP_PKEY_free(key); err = "nao foi possivel gravar " + priv; return false; }
+		logf("atualizacao", C_WHITE, "chave nova criada: atualizador\\chave-privada.pem - guarde uma copia e nunca a distribua");
+	}
+	BIO *b = BIO_new(BIO_s_mem());
+	bool ok = PEM_write_bio_PUBKEY(b, key) == 1;
+	char *d; long n = BIO_get_mem_data(b, &d);
+	std::string public_pem(d, ok ? n : 0), old;
+	BIO_free(b);
+	EVP_PKEY_free(key);
+	if (!ok) { err = "nao foi possivel ler a chave publica"; return false; }
+	if (!(read_file(pub, old) && old == public_pem) && !write_file(pub, public_pem)) {
+		err = "nao foi possivel gravar " + pub;
+		return false;
+	}
+	return true;
+}
+
+std::string utf16le(const std::string &utf8)
+{
+	int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), (int)utf8.size(), nullptr, 0);
+	std::wstring w(n, L'\0');
+	if (n) MultiByteToWideChar(CP_UTF8, 0, utf8.data(), (int)utf8.size(), &w[0], n);
+	return std::string("\xFF\xFE") + std::string((const char *)w.data(), w.size() * 2);
+}
+
+// atualizador\client\: what goes over the game folder so its patcher finds and trusts this server
+std::string write_client_files(std::string &err)
+{
+	std::string out = dir() + "\\client", srv = out + "\\patcher\\server";
+	std::string name = g_props.get("server-name"), pub;
+	name.erase(std::remove(name.begin(), name.end(), '"'), name.end());
+	if (trim(name).empty()) name = "Servidor";
+	std::string url = "http://" + public_address() + ":" + std::to_string(g_props.geti("update-port")) + "/";
+	make_dirs(srv);
+	if (!read_file(dir() + "\\chave-publica.pem", pub) || !write_file(srv + "\\chave-publica.pem", pub) ||
+	    !write_file(srv + "\\updateserver.txt", utf16le("\"" + name + "\"\t\t\"" + url + "\"\r\n")) ||
+	    !write_file(out + "\\COMO-USAR.txt",
+	        "Copie a pasta patcher daqui para dentro da pasta do jogo (a que tem element\\ e patcher\\),\r\n"
+	        "substituindo os arquivos. Depois abra o jogo pelo patcher\\patcher.exe.\r\n\r\n"
+	        "  patcher\\server\\updateserver.txt   o endereco deste servidor: " + url + "\r\n"
+	        "  patcher\\server\\chave-publica.pem  a chave que confirma que as atualizacoes vem deste servidor\r\n\r\n"
+	        "O endereco e o do PC do servidor na rede local. Para jogadores pela internet, ponha o IP\r\n"
+	        "publico em update-address no server.properties e reinicie o pwserver: esta pasta e\r\n"
+	        "recriada a cada inicio.\r\n")) {
+		err = "nao foi possivel gravar " + out;
+		return "";
+	}
+	return url;
 }
 
 // ------------------------------------------------------------------ the published state
@@ -382,13 +486,14 @@ void updater_start()
 {
 	if (!g_props.getb("update-server")) return;
 	make_dirs(dir() + "\\novos");
-	std::string err;
-	if (!file_exists(dir() + "\\chave-privada.pem")) {
-		WARN("atualizacao: falta a chave atualizador\\chave-privada.pem - sem ela o patcher recusa as atualizacoes "
-		     "(veja \"Atualizador do client\" no LEIA-ME)");
+	std::string err, url;
+	if (!ensure_keys(err)) {
+		WARN("atualizacao: %s - sem ela o patcher recusa as atualizacoes", err.c_str());
 	} else {
 		std::lock_guard<std::mutex> l(g_m);
 		if (!write_site(load_history(), err)) WARN("atualizacao: %s", err.c_str());
+		url = write_client_files(err);
+		if (url.empty()) WARN("atualizacao: %s", err.c_str());
 	}
 	int port = g_props.geti("update-port");
 	SOCKET ls = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -406,6 +511,8 @@ void updater_start()
 	std::thread(accept_loop, ls).detach();
 	logf("atualizacao", C_WHITE, "servidor de atualizacao do client na porta %d, versao %d (comando: atualizacao)",
 	     port, current_version(load_history()));
+	if (!url.empty())
+		INFO("atualizacao: arquivos para o client em atualizador\\client (endereco %s) - veja o COMO-USAR.txt de la", url.c_str());
 }
 
 void updater_stop()
@@ -427,5 +534,6 @@ void updater_command(const std::string &arg)
 	walk(dir() + "\\novos", "", novos);
 	INFO("atualizacao: versao %d (base %d), %d arquivo(s) publicados, %d em atualizador\\novos esperando o 'atualizacao publicar'",
 	     current_version(h), base_version(), (int)changes_since(h, 0).size(), (int)novos.size());
-	INFO("no client, patcher\\server\\updateserver.txt:  \"Servidor\"<TAB><TAB>\"http://<IP deste PC>:%d/\"", g_props.geti("update-port"));
+	INFO("para o client: copie atualizador\\client\\patcher por cima da pasta patcher do jogo (endereco http://%s:%d/)",
+	     public_address().c_str(), g_props.geti("update-port"));
 }
