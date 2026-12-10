@@ -306,8 +306,9 @@ Preparar (uma vez):
      reinicie o pwserver antes de copiar a pasta.
   5. Para jogadores de outros computadores, libere a porta 29080 TCP no
      Firewall do Windows (e no roteador, para jogar pela internet).
-  O patcher precisa ser o patcher novo do client: o original não lê a
-  chave do arquivo e estraga o surfaces.pck ao fim de cada atualização.
+  O patcher do jogo precisa ser o patcher novo, que faz parte do client
+  (não vem com este servidor): o original não lê a chave do arquivo e
+  estraga o surfaces.pck ao fim de cada atualização.
 
 Publicar uma atualização:
   1. Coloque os arquivos em atualizador\novos\ com as mesmas pastas que
@@ -340,8 +341,8 @@ Limitações:
   - Recomeçar do zero: com o servidor desligado, apague site\,
     publicados\ e versoes.txt (não a chave) e volte o
     config\element\version.sw de cada client para a versão base. Um
-    client com versão maior que a do servidor mostra "servidor em
-    manutenção" no patcher.
+    client com versão maior que a do servidor mostra "Servidor de
+    atualização ocupado" no patcher.
 
 
 Ordem de inicialização
@@ -352,9 +353,8 @@ logservice -> uniquenamed -> gamedbd -> auth (embutido) -> gdeliveryd
 Cada serviço só inicia depois que o anterior está pronto. Depois do gs, o
 pwserver espera o mundo principal carregar antes de mostrar "servidor
 iniciado"; até lá quem tenta entrar recebe "servidor em manutenção".
-Se um serviço
-cair, o pwserver o reinicia sozinho (auto-restart=true), até 3 vezes em
-5 minutos.
+Se um serviço cair, o pwserver o reinicia sozinho (auto-restart=true),
+até 3 vezes em 5 minutos.
 
 Se um mapa cair com jogadores dentro, eles podem entrar de novo: quem estava
 no mundo entra em fallback-pos; quem estava numa instância (dungeon) volta
@@ -405,7 +405,7 @@ Patcher: "Servidor de atualização falhou"
   chave ou de endereço, e a porta 29080 TCP no firewall. O console mostra,
   ao iniciar, a porta, a versão e o endereço.
 
-Patcher: "servidor em manutenção"
+Patcher: "Servidor de atualização ocupado"
   A versão do client é maior que a do servidor (por exemplo, depois de
   recomeçar o atualizador do zero). Volte o config\element\version.sw do
   client para a versão do servidor.

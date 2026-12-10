@@ -11,6 +11,6 @@ if not exist "%MSYS2_ROOT%\usr\bin\pacman.exe" (
 "%MSYS2_ROOT%\usr\bin\pacman.exe" -S --needed --noconfirm ^
   mingw-w64-i686-gcc mingw-w64-i686-cmake mingw-w64-i686-ninja ^
   mingw-w64-i686-openssl mingw-w64-i686-pcre2 mingw-w64-i686-libiconv ^
-  mingw-w64-i686-libxml2 mingw-w64-i686-sqlite3 mingw-w64-i686-python || exit /b 1
+  mingw-w64-i686-libxml2 mingw-w64-i686-sqlite3 mingw-w64-i686-zlib mingw-w64-i686-python || exit /b 1
 echo.
 echo [setup] OK - now run build.bat

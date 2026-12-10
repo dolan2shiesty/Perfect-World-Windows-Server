@@ -149,7 +149,8 @@ Auth1	29000:127.0.0.1	1
   servidor. Pela internet, pelo IP público (passo 8).
 
 Abra o jogo pelo `ElementClient.bat` (ou pelo atalho dele) e entre com a
-conta criada no passo 6.
+conta criada no passo 6. Se você usar o atualizador do client (passo 9), os
+jogadores abrem o jogo pelo `patcher\patcher.exe`, que atualiza antes.
 
 ## 8. Jogar pela internet
 
@@ -160,8 +161,9 @@ conta criada no passo 6.
    servidor.
 4. Os jogadores usam o seu IP público no `serverlist.txt`.
 
-Só a porta 29000 precisa ficar aberta. As outras portas (29100, 29200,
-29400...) são internas e não devem ser liberadas.
+Só a porta 29000 precisa ficar aberta, e também a **29080 TCP** se você
+usar o atualizador do client (`update-server=true`). As outras portas
+(29100, 29200, 29400...) são internas e não devem ser liberadas.
 
 ## 9. Dia a dia
 
@@ -197,8 +199,9 @@ pwserver distribui arquivos novos do client e o patcher do jogo
 (`patcher\patcher.exe`) os instala sozinho. Coloque os arquivos em
 `atualizador\novos\` e digite `atualizacao publicar`. Na preparação, o
 pwserver cria sozinho a chave e a pasta `atualizador\client\`, que você
-copia para a pasta do jogo. O passo a passo está na seção "Atualizador do
-client" do `LEIA-ME.txt`.
+copia para a pasta do jogo. O patcher precisa ser o patcher novo, que faz
+parte do client (não vem com o servidor). O passo a passo está na seção
+"Atualizador do client" do `LEIA-ME.txt`.
 
 ## 10. Atualizar o servidor
 

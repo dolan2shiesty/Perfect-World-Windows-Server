@@ -26,6 +26,10 @@ são acrescentadas sozinhas ao `server.properties` no primeiro início.
   (padrão `101`) e `update-base-version` (padrão `2`).
 - O passo a passo está na seção "Atualizador do client" do `LEIA-ME.txt`.
 
+**Outros**
+
+- Os executáveis não guardam mais o caminho da pasta onde foram compilados.
+
 ## 2.0
 
 **Logs separados e detalhados**

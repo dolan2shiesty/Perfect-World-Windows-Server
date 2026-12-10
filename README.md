@@ -26,7 +26,7 @@ O que mudou em cada versão: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 1. Instale o [MSYS2](https://www.msys2.org) (pasta padrão `C:\msys64`).
 2. Rode `win32\setup-msys2.bat` uma vez: ele instala o GCC, o CMake, o
-   Ninja e as bibliotecas (OpenSSL, PCRE2, libiconv, libxml2, SQLite,
+   Ninja e as bibliotecas (OpenSSL, PCRE2, libiconv, libxml2, SQLite, zlib,
    Python) do ambiente MINGW32.
 3. Rode `build.bat`.
 
@@ -104,6 +104,11 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
   `share/common/log.h`), `@@mail` (gamedbd) e as linhas `chat :` do glinkd e
   do gfactiond. O pwserver traduz essas linhas em `win32/pwserver/actions.cpp`;
   elas não vão para os logs comuns dos serviços.
+
+- **Atualizador do client:** o pwserver serve, por HTTP, os arquivos no
+  formato que o patcher do jogo lê (listas assinadas com RSA/SHA-1, nomes
+  em base64, arquivos com zlib). O formato está descrito no início de
+  `win32/pwserver/updater.cpp`.
 
 ## Linux
 
