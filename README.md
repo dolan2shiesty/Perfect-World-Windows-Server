@@ -97,8 +97,10 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
   já no correio.
 - **Opções do `server.properties` nos serviços:** o pwserver passa as opções
   que os serviços precisam por variáveis de ambiente (`PW_LOG_ACTIONS`,
-  `PW_BLOCKED_REGIONS`, `PW_COMBAT_SWAP_OFF`, `PW_BLOCKED_CLASSES`...), lidas
-  em `cgame/gs/config.h` e no gdeliveryd.
+  `PW_BLOCKED_REGIONS`, `PW_COMBAT_SWAP_OFF`, `PW_BLOCKED_CLASSES`,
+  `PW_MAX_LEVEL`, `PW_PK_MIN_LEVEL`...), lidas em `cgame/gs/config.h`,
+  `cgame/gs/playertemplate.cpp` e no gdeliveryd. O `pk-mandatory` vira o
+  `pvp` do `gamesys.conf` do gdeliveryd.
 - **Logs:** o pwserver lê a saída de cada serviço e separa em `logs\`. As
   ações viram linhas marcadas na saída dos serviços: `@@act` (gs, texto
   pronto em `cgame/gs/actionlog.h`), `@@gm` e `@@fl` (registros de GM e

@@ -19,6 +19,17 @@ são acrescentadas sozinhas ao `server.properties` no primeiro início.
   `restart-warning` (antecedência dos avisos, padrão `10m`), na seção
   "PROCESSOS E MAPAS" do `server.properties`.
 
+**Regras de jogo**
+
+- `max-level`: nível máximo dos personagens (1 a 150). Vazio = o dos dados
+  do mundo (normalmente 105).
+- `pk-mandatory`: PK obrigatório para todos (`true`, como antes) ou
+  opcional, ligado e desligado por cada jogador (`false`).
+- `pk-min-level`: nível mínimo para o PK (padrão 30). No PK obrigatório,
+  quem está abaixo dele agora fica fora do PK em todo o mapa (antes, só
+  nas áreas de iniciantes).
+- No PK opcional, deixa de existir o PK forçado a partir do nível 90.
+
 **Banimentos**
 
 - Comandos novos `ban`, `ban-hwid` e `ban-ip` (`<conta> [tempo] [motivo]`):

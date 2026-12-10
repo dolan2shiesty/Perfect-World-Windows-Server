@@ -219,6 +219,13 @@ player_template::__Load(const char * filename,itemdataman * pDataMan)
 		_max_player_level = atoi(conf.find("GENERAL","logic_level_limit").c_str());
 		__allow_login_class_mask  = atoi(conf.find("GENERAL","allow_login_class_mask").c_str());
 		if(_max_player_level <= 0 || _max_player_level > MAX_PLAYER_LEVEL) _max_player_level = MAX_PLAYER_LEVEL;
+		// max-level in the pwserver's server.properties (PW_MAX_LEVEL) replaces logic_level_limit
+		if(const char *ml = getenv("PW_MAX_LEVEL"))
+		{
+			int v = atoi(ml);
+			if(v > 0 && v <= MAX_PLAYER_LEVEL) _max_player_level = v;
+		}
+		printf("nivel maximo dos personagens: %d\n", _max_player_level);
 		_exp_bonus = atof(conf.find("GENERAL","exp_bonus").c_str());
 		_sp_bonus = atof(conf.find("GENERAL","sp_bonus").c_str());
 		_money_bonus = atof(conf.find("GENERAL","money_bonus").c_str());

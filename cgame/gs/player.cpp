@@ -449,7 +449,8 @@ void gplayer_imp::PlayerEnterWorld()
 	if (!world_manager::GetWorldParam().pve_mode)
 	{
 		//现在先全部开启PVP开关，一会检测如果是新手并且在新手安全区的话再添加filter关闭PVP开关
-		// if(_basic.level > PVP_PROTECT_LEVEL)
+		// pwserver: only from pk-min-level (below it, out of PK)
+		if(_basic.level >= pk_min_level())
 		{
 			GetParent()->object_state |= gactive_object::STATE_PVPMODE;
 			_pvp_enable_flag = true;
@@ -526,9 +527,6 @@ void gplayer_imp::PlayerEnterWorld()
 		PlayerEnterSoloChallengeInstance();
 	}
 
-	if(_basic.level >= 90){
-		PlayerEnablePVPState();
-	}
 }
 
 void gplayer_imp::GetCommonDataList(bool send_content)
@@ -12083,6 +12081,10 @@ bool gplayer_imp::TestSanctuary()
 
 bool gplayer_imp::TestPKProtected()
 {
+	// pwserver: below pk-min-level the player stays out of PK, so there is
+	// nothing to protect (the protection filter would switch PK on when it ends)
+	if (_basic.level < pk_min_level())
+		return false;
 	//在pve服务器新手不能开启pk，所以不要调用这个函数
 	if (_basic.level <= PVP_PROTECT_LEVEL && _invader_state == gactive_imp::INVADER_LVL_0)
 	{
@@ -12095,6 +12097,9 @@ bool gplayer_imp::TestPKProtected()
 	}
 	//试图去除pk保护效果
 	_filters.RemoveFilter(FILTER_INDEX_PK_PROTECTED);
+	// pwserver: PK server and the player just reached pk-min-level: PK on
+	if (!world_manager::GetWorldParam().pve_mode && !_pvp_enable_flag)
+		EnablePVPFlag(PLAYER_PVP_CLIENT);
 	return false;
 }
 
@@ -12552,7 +12557,7 @@ void gplayer_imp::PlayerEnablePVPState()
 
 	if (_pvp_enable_flag)
 		return;
-	if (_basic.level <= PVP_PROTECT_LEVEL)
+	if (_basic.level < pk_min_level())   // pwserver: server.properties pk-min-level
 		return;
 	GetParent()->object_state |= gactive_object::STATE_PVPMODE;
 	_pvp_enable_flag = true;
@@ -12565,12 +12570,6 @@ void gplayer_imp::PlayerDisablePVPState()
 {
 	if (!world_manager::GetWorldParam().pve_mode)
 		return; //若是PVP模式则不允许手动关闭此开关，直接返回
-
-	if(_basic.level >= 90)
-	{
-		_runner->error_message(S2C::ERR_CAN_NOT_DISABLE_PVP_STATE);
-		return;
-	}
 
 	if (!_pvp_enable_flag)
 		return;

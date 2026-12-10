@@ -163,6 +163,19 @@ REGRAS DE JOGO
                     recusa ("operação inválida em combate"). Flechas,
                     amuletos, tomo, cartas, voo e roupas continuam livres.
                     Vale ao reiniciar os mapas
+  pk-mandatory      PK obrigatório (padrão true): todos a partir do
+                    pk-min-level ficam sempre com o PK ligado. false = cada
+                    jogador liga e desliga o próprio PK (depois de ligado,
+                    só desliga 1 hora depois). Vale ao reiniciar o servidor
+  pk-min-level      nível mínimo para o PK (padrão 30). Abaixo dele, o
+                    jogador não ataca nem é atacado por outros jogadores. No
+                    PK obrigatório, o PK liga sozinho ao chegar nesse nível.
+                    Até o nível 29, as áreas de iniciantes continuam
+                    protegidas. Vale ao reiniciar os mapas
+  max-level         nível máximo dos personagens, de 1 a 150. Vazio = o do
+                    gamed\ptemplate.conf (logic_level_limit, normalmente
+                    105). Ao chegar nele, o personagem para de ganhar EXP.
+                    Vale ao reiniciar os mapas
 
 CRIAÇÃO DE PERSONAGEM - raças
   race-human / race-untamed / race-winged-elf / race-tideborn /

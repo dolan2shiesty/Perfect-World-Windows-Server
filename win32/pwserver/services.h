@@ -358,6 +358,8 @@ public:
 			patch(s, "gamesys.conf", [&](std::string &c) {
 				conf_set(c, "GDeliveryServer", "zoneid", std::to_string(zone));
 				conf_set(c, "GDeliveryServer", "aid", std::to_string(aid));
+				// pk-mandatory: 1 = PvP server (PK always on), 0 = PvE (each player switches it)
+				conf_set(c, "GDeliveryServer", "pvp", g_props.getb("pk-mandatory") ? "1" : "0");
 				if (!is_number(conf_get(c, "GDeliveryServer", "district_id")))   // "districtzone" placeholder
 					conf_set(c, "GDeliveryServer", "district_id", std::to_string(aid));
 				conf_set(c, "GAuthClient", "address", "127.0.0.1");
@@ -653,6 +655,40 @@ public:
 		SetEnvironmentVariableW(L"PW_COMBAT_SWAP_OFF", widen(std::to_string(mask)).c_str());
 	}
 
+	// max-level -> PW_MAX_LEVEL for the gs (cgame/gs/playertemplate.cpp): replaces
+	// logic_level_limit of gamed\ptemplate.conf. Empty = the file's value
+	static void set_max_level_env()
+	{
+		std::string v = trim(g_props.get("max-level"));
+		int lv = atoi(v.c_str());
+		if (!v.empty() && (v.find_first_not_of("0123456789") != std::string::npos || lv < 1 || lv > 150)) {
+			static std::string warned;   // once, not before every service
+			if (warned != v) WARN("max-level=%s invalido (use um numero de 1 a 150, ou vazio): vale o nivel maximo de gamed\\ptemplate.conf", v.c_str());
+			warned = v;
+			v.clear();
+		}
+		SetEnvironmentVariableW(L"PW_MAX_LEVEL", v.empty() ? NULL : widen(std::to_string(lv)).c_str());
+	}
+
+	// pk-min-level -> PW_PK_MIN_LEVEL for the gs (cgame/gs/config.h pk_min_level)
+	static void set_pk_env()
+	{
+		std::string v = trim(g_props.get("pk-min-level"));
+		int lv = atoi(v.c_str());
+		if (v.empty() || v.find_first_not_of("0123456789") != std::string::npos || lv < 1 || lv > 150) {
+			static std::string warned;   // once, not before every service
+			if (warned != v) WARN("pk-min-level=%s invalido (use um numero de 1 a 150): vale 30", v.c_str());
+			warned = v;
+			lv = 30;
+		}
+		SetEnvironmentVariableW(L"PW_PK_MIN_LEVEL", widen(std::to_string(lv)).c_str());
+		static std::string last;   // once per start, and again only if it changes
+		std::string now = std::string(g_props.getb("pk-mandatory") ? "PK obrigatorio" : "PK opcional (cada jogador liga o seu)") +
+		                  " a partir do nivel " + std::to_string(lv);
+		if (now != last) INFO("%s", now.c_str());
+		last = now;
+	}
+
 	// log-load-warnings / log-performance -> PW_LOG_INFO / PW_LOG_PERF ("1" or "0")
 	// for the gs (cgame/gs/config.h log_info_enabled, log_perf_enabled)
 	static void set_log_env()
@@ -683,6 +719,8 @@ public:
 		set_remote_env();
 		set_race_env();
 		set_combat_swap_env();
+		set_max_level_env();
+		set_pk_env();
 		set_region_env();
 		set_log_env();
 		std::string exe = bin + "\\" + s->exe;

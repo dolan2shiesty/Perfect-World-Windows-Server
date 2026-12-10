@@ -339,6 +339,20 @@ inline bool combat_swap_blocked(size_t equip_index)
 	return false;
 }
 
+// pwserver (server.properties pk-min-level): the lowest level that takes part in
+// PK, in PW_PK_MIN_LEVEL, read once. 30 when unset (the original rule: above 29)
+inline int pk_min_level()
+{
+	static int lv = -1;
+	if (lv < 0)
+	{
+		const char *e = getenv("PW_PK_MIN_LEVEL");
+		int v = e ? atoi(e) : 0;
+		lv = (v >= 1 && v <= 150) ? v : 30;
+	}
+	return lv;
+}
+
 // pwserver (server.properties region-* = false): areas of the main world
 // (tag 1) that players cannot walk or teleport into, as "x1 z1 x2 z2;..."
 // in PW_BLOCKED_REGIONS (world units), read once
