@@ -5,7 +5,7 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
-## Próxima versão
+## 2.1
 
 **Atualizador do client**
 
