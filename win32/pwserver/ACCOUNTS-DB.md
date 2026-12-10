@@ -10,7 +10,8 @@ lado dele são normais; não apague com o servidor ligado. Abra a conexão com u
 timeout (por exemplo 5 s) para esperar se o pwserver estiver gravando.
 
 Backup com o servidor ligado: comando `backup` no console, que grava em
-`backups\accounts_<data>.db`. Com o servidor desligado basta copiar o
+`backups\manual_<data>\accounts.db` (o pwserver também faz backups
+automáticos em `backups\auto_<data>\`). Com o servidor desligado basta copiar o
 `accounts.db`.
 
 ## Tabelas
@@ -59,7 +60,8 @@ vale no próximo login. Para derrubar quem já está online, use `kick`.
 | until   | INTEGER | até quando vale (unix time); 0 = permanente              |
 
 Vale o banimento ativo (`until = 0` ou `until` no futuro) que bater com a
-conta (sem diferença de maiúsculas), o IP ou o `last_hwid` do login. Para
+conta (sem diferença de maiúsculas), o IP ou a identificação do computador
+enviados nesse login. Para
 tirar um banimento, apague a linha.
 
 ## Criar uma conta (como o pwserver faz)

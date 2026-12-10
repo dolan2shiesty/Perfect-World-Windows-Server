@@ -53,6 +53,9 @@ Contas
   account delete <conta>           apaga a conta e os personagens (derruba se online)
   op <conta> / deop <conta>        dá / tira GM (vale no próximo login)
   kick <conta>                     derruba o jogador
+  backup                           backup das contas, personagens e nomes em
+                                   backups\manual_<data> (pode rodar com o
+                                   servidor ligado; veja "Backup" abaixo)
 
 Banimentos (veja "Banimentos" abaixo)
   ban <conta> [tempo] [motivo]     bane a conta (ex: ban fulano 7d Uso de hack).
@@ -65,9 +68,6 @@ Banimentos (veja "Banimentos" abaixo)
   unban <conta|número>             tira o banimento; com a conta, tira todos os
                                    feitos a partir dela
   bans                             banimentos ativos, com número, prazo e motivo
-  backup                           backup das contas, personagens e nomes em
-                                   backups\manual_<data> (pode rodar com o
-                                   servidor ligado; veja "Backup" abaixo)
 
 Jogadores
   give <roleid> <item> [qtd]       envia itens pelo correio (ex: give 1024 19)
@@ -477,6 +477,14 @@ Leilão: "o salão de vendas não está aberto"
 Não consigo entrar no jogo logo depois de ligar o servidor
   O login fica bloqueado ("servidor em manutenção") até o mundo principal
   carregar; o console mostra "servidor iniciado" nesse momento.
+
+Jogador não consegue entrar: "Impedido de efetuar logon"
+  A conta, o computador ou o IP dele está banido. Veja com o comando bans
+  e tire com unban <conta> ou unban <número>.
+
+Jogador não consegue entrar: "O servidor está em manutenção"
+  O mundo principal ainda está carregando, ou falta menos de 1 minuto
+  para um reinício ou desligamento marcado (cancele com cancelar).
 
 Patcher: "Servidor de atualização falhou"
   O patcher não alcançou o servidor de atualizações ou não reconheceu a

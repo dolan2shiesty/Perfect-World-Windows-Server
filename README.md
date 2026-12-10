@@ -73,7 +73,7 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 | `shutdown.cpp/.h` | `anunciar`, e o reinício e desligamento com contagem regressiva (`reiniciar`, `exit <tempo>`, `restart-schedule`) |
 | `updater.cpp/.h` | atualizador do client: comando `atualizacao`, publicação assinada e o servidor HTTP que o patcher do jogo acessa |
 | `services.h` | os serviços: pastas de trabalho, geração dos `gamesys.conf`, ordem de início e parada, watchdog, mapas, leitura da saída de cada serviço |
-| `auth.h` | auth embutido (substitui o `gauthd`): login, lista de online, correio, gold |
+| `auth.h` | auth embutido (substitui o `gauthd`): login (com os banimentos), lista de online, correio, gold |
 | `accounts.h` | banco de contas `accounts.db` (SQLite); o formato está em [ACCOUNTS-DB.md](win32/pwserver/ACCOUNTS-DB.md) |
 | `gnet.h` | formato de rede GNET e RPCs avulsas aos serviços |
 | `props.h` | `server.properties` (opções, seções e descrições) e edição de arquivos INI |
@@ -106,6 +106,11 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
   `share/common/log.h`), `@@mail` (gamedbd) e as linhas `chat :` do glinkd e
   do gfactiond. O pwserver traduz essas linhas em `win32/pwserver/actions.cpp`;
   elas não vão para os logs comuns dos serviços.
+
+- **Banimentos:** a cada login, o auth manda ao gdeliveryd um
+  `QueryUserForbid_Re` da conta: com um banimento, o gdeliveryd recusa o
+  login e mostra ao jogador o motivo e o tempo (`AnnounceForbidInfo`);
+  sem banimento, a lista vazia apaga o que ele tinha guardado.
 
 - **Atualizador do client:** o pwserver serve, por HTTP, os arquivos no
   formato que o patcher do jogo lê (listas assinadas com RSA/SHA-1, nomes

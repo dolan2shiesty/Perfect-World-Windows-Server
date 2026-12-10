@@ -180,7 +180,7 @@ usados:
 | `tp <roleid> <mapa>` | leva um jogador para um ponto seguro de outro mapa |
 | `exp 2 3h` / `drop on 3h` | eventos de EXP e drop |
 | `restart <serviço\|mapa>` | reinicia um serviço ou mapa |
-| `backup` | cópia do banco de contas em `backups\` |
+| `backup` | backup das contas, personagens e nomes em `backups\` (com o servidor ligado) |
 | `anunciar <texto>` | aviso para todos os jogadores online |
 | `ban <conta> 7d motivo` / `ban-hwid <conta>` | bane a conta ou o computador dela (`unban` desfaz, `bans` lista) |
 | `reiniciar 10m` / `exit 10m` | reinicia ou desliga avisando os jogadores antes (`cancelar` desfaz) |
@@ -190,8 +190,9 @@ usados:
 o servidor reinicia sozinho todo dia nesse horário, avisando os jogadores
 10 minutos antes (`restart-warning`).
 
-**Backups:** faça cópias regulares do `accounts.db` (comando `backup`) e da
-pasta `run\gamedbd\` (personagens; copie com o servidor desligado).
+**Backups:** o pwserver faz backup automático das contas, dos personagens e
+dos nomes a cada 6 horas (`backup-interval`), em `backups\`. O comando
+`backup` faz um na hora. Guarde cópias da pasta `backups\` em outro lugar.
 
 **Configurações dos serviços:** edite em `templates\<serviço>\`, nunca em
 `run\`. O pwserver recria os arquivos de `run\` a partir de `templates\` a
@@ -235,6 +236,8 @@ parte do client (não vem com o servidor). O passo a passo está na seção
 | Mudei um `gamesys.conf` e não fez efeito | A mudança foi feita em `run\`. Faça em `templates\` e reinicie o pwserver. |
 | `restart <serviço>` não pegou a configuração nova | O `restart` não recria a configuração: reinicie o pwserver inteiro. |
 | Jogador preso | `unstuck <roleid>` (o jogador precisa estar online). |
+| "Impedido de efetuar logon" | A conta, o computador ou o IP do jogador está banido. Veja com `bans` e tire com `unban`. |
+| "O servidor está em manutenção" | O mundo principal ainda está carregando, ou falta menos de 1 minuto para um `reiniciar`/`exit` marcado (`cancelar` desfaz). |
 | "Repetição de login, a conta está bloqueada" | Espere alguns segundos ou derrube a conta com `kick <conta>`. |
 | Compilação travando o PC | Use `build.bat -j 4` (ou menos). |
 | Patcher: "Servidor de atualização falhou" | `update-server=false`, a pasta `atualizador\client\patcher` não foi copiada para o jogo depois de mudar a chave ou o endereço, ou a porta 29080 está bloqueada no firewall. |
