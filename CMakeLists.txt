@@ -45,6 +45,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_options(
 	"$<$<COMPILE_LANGUAGE:C,CXX>:${PW_COMMON_FLAGS}>"
 	"$<$<COMPILE_LANGUAGE:CXX>:-Wno-narrowing>"
+	# __FILE__ (asserts and logs) relative to the source folder: the executables do not carry
+	# the path of the machine that built them
+	"$<$<COMPILE_LANGUAGE:C,CXX>:-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=>"
 )
 add_compile_definitions(__USER__="pwserver")
 
