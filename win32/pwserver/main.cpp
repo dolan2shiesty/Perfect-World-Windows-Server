@@ -40,6 +40,8 @@ int main()
 
 	bool existed = g_props.load(g_mgr.base + "\\server.properties");
 	g_log.debug = g_props.getb("debug");
+	g_log.keep_days = g_props.geti("log-keep-days");
+	g_log.start_cleanup();
 	SetConsoleTitleW(widen("pwserver - " + g_props.get("server-name")).c_str());
 	INFO("pwserver %s - %s", PWSERVER_VERSION, g_props.get("server-name").c_str());
 	if (!existed) INFO("server.properties criado com os valores padrao");

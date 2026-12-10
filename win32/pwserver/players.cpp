@@ -61,6 +61,17 @@ static bool load_items(std::string &err)
 	return !g_items.empty() || (err = "lista de itens vazia", false);
 }
 
+// "Nome [id]" for the logs (logs\jogadores); "item [id]" when unknown
+std::string item_label(unsigned id)
+{
+	std::string err;
+	load_items(err);
+	std::lock_guard<std::mutex> l(g_items_m);
+	auto it = g_items.find(id);
+	std::string n = it != g_items.end() ? it->second.name : std::string();
+	return (n.empty() ? std::string("item") : n) + " [" + std::to_string(id) + "]";
+}
+
 // the complete default body of an item (attributes included), made by the gs
 // itself: "gs.exe --itembody <elements.data> <id>". Cached per item while
 // elements.data does not change. false = not available (the gs then fills in
@@ -163,7 +174,7 @@ void give_gold(const std::string &who, const std::string &amount_arg)
 	double gold = strtod(am.c_str(), &end);
 	long long cash = (long long)std::llround(gold * 100);
 	if (am.empty() || *end || cash <= 0) {
-		ERR("uso: gold <conta ou userid> <quantidade> (ex: gold dolan 1000, gold 1024 2.5)");
+		ERR("uso: gold <conta ou userid> <quantidade> (ex: gold minhaconta 1000, gold 1024 2.5)");
 		return;
 	}
 	if (cash > 2000000000LL) { ERR("quantidade grande demais (maximo 20000000 gold de uma vez)"); return; }
@@ -174,7 +185,7 @@ void give_gold(const std::string &who, const std::string &amount_arg)
 	}
 	if (!g_auth.delivery_connected()) { ERR("gdeliveryd nao esta conectado - o servidor esta rodando?"); return; }
 	int r = g_auth.add_cash(acc.userid, (int)cash, g_props.geti("zone-id"));
-	if (r == 0) INFO("%g gold enviado(s) para a conta %s (userid %d)", cash / 100.0, acc.name.c_str(), acc.userid);
+	if (r == 0) INFO("%s enviado(s) para a conta %s (userid %d)", gold_label(cash).c_str(), acc.name.c_str(), acc.userid);
 	else if (r == -1) ERR("gdeliveryd desconectou");
 	else if (r == -2) ERR("gdeliveryd nao respondeu");
 	else if (r == -3) ERR("gamedbd nao respondeu - o servidor esta rodando?");

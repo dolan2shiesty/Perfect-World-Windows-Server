@@ -2,9 +2,11 @@
 #pragma once
 #include "common.h"
 
+// key == nullptr: a section title (comment) for server.properties
 struct PropDef { const char *key, *def, *comment; };
 
 inline const PropDef PROP_DEFS[] = {
+	{ nullptr, nullptr, "SERVIDOR - rede e identificacao" },
 	{ "server-name",       "Perfect World",  "Nome mostrado no console" },
 	{ "zone-id",           "1",              "ID da zona (numero do servidor) - preferencialmente deixe 1" },
 	{ "aid",               "1",              "ID da area (grupo de servidores) - preferencialmente deixe 1" },
@@ -13,19 +15,37 @@ inline const PropDef PROP_DEFS[] = {
 	{ "max-players",       "3000",           "Limite de jogadores conectados no glinkd" },
 	{ "max-conn-per-ip",   "10",             "Conexoes simultaneas permitidas por IP no glinkd; as demais sao recusadas (0 = sem limite; 127.0.0.1 nao conta)" },
 	{ "auth-port",         "29200",          "Porta interna do auth embutido (gdeliveryd conecta aqui)" },
+	{ nullptr, nullptr, "PROCESSOS E MAPAS" },
 	{ "auto-restart",      "true",           "Reiniciar automaticamente um servico que cair" },
 	{ "start-gs",          "auto",           "auto = inicia o gs se houver dados do mundo; true / false" },
 	{ "gs-instances",      "gs01,is61",      "Instancias de mapa do gs (separadas por virgula); is61 = mapa inicial dos personagens novos" },
 	{ "gamed-dir",         "gamed",          "Pasta com os dados do servidor de jogo (config/, world/, gs.conf ...)" },
+	{ "fallback-pos",      "510 650",        "Jogador cujo mapa esta desligado entra no mundo (gs01) nesta coordenada: X Y como no mapa do jogo, e a altura opcional (sem altura = no chao). Vazio = desligado. Vale ao reiniciar gs e gdeliveryd" },
+	{ nullptr, nullptr, "CONTAS E BACKUP" },
+	{ "accounts-db",       "accounts.db",    "Banco de contas (SQLite), relativo a pasta do pwserver ou caminho completo" },
 	{ "gm-on-create",      "false",          "Contas novas ja nascem GM" },
 	{ "backup-interval",   "6h",             "Backup automatico das contas e dos personagens em backups\\auto_...: 30m, 6h, 1d... (minimo 5m); 0 = desligado" },
 	{ "backup-keep",       "10",             "Quantos backups automaticos guardar; os mais antigos sao apagados (0 = guardar todos)" },
-	{ "accounts-db",       "accounts.db",    "Banco de contas (SQLite), relativo a pasta do pwserver ou caminho completo" },
-	{ "debug",             "false",          "Mostrar mensagens de depuracao do auth" },
+	{ nullptr, nullptr, "EVENTOS - EXP e drop (use os comandos exp e drop)" },
 	{ "exp-rate",          "1",              "Multiplicador de EXP do servidor (1 a 10, em passos de 0.5) - use o comando exp" },
 	{ "exp-rate-until",    "0",              "Fim do evento de EXP (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
 	{ "drop-rate",         "1",              "Drop de itens: 1 = normal, 2 = em dobro - use o comando drop" },
 	{ "drop-rate-until",   "0",              "Fim do evento de drop (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
+	{ nullptr, nullptr, "REGRAS DE JOGO" },
+	{ "combat-swap-weapon", "true",           "Trocar a arma em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
+	{ "combat-swap-armor",  "true",           "Trocar elmo, capa, peito, cinto, calca, bota, bracadeira, colar e aneis em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
+	{ nullptr, nullptr, "CRIACAO DE PERSONAGEM - racas" },
+	{ "race-human",        "true",           "Criacao de personagem da raca Humanos (Guerreiro e Mago). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "race-untamed",      "true",           "Criacao de personagem da raca Barbaros (Barbaro e Feiticeira). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "race-winged-elf",   "true",           "Criacao de personagem da raca Alados (Arqueiro e Sacerdote). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "race-tideborn",     "true",           "Criacao de personagem da raca Abissais (Mercenario e Espiritualista). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "race-earthguard",   "true",           "Criacao de personagem da raca Guardioes (Arcano e Mistica). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ "race-nightshade",   "true",           "Criacao de personagem da raca Sombrios (Retalhador e Tormentador). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
+	{ nullptr, nullptr, "REGIOES DE PAN GU" },
+	{ "region-nightshade", "true",           "Regiao dos Sombrios em Pan Gu (Cidade da Nevoa Sombria, Templo Obscuro...). false = ninguem entra andando ou por teleporte (GMs podem). Vale ao reiniciar os mapas" },
+	{ "region-tideborn",   "true",           "Regiao dos Abissais em Pan Gu (Cidade das Tormentas, Acampamento Mare Negra, Ilha do Pesadelo...). false = ninguem entra andando ou por teleporte (GMs podem). Vale ao reiniciar os mapas" },
+	{ "region-earthguard", "true",           "Regiao dos Guardioes em Pan Gu (Cidade de Tellus, do Altar da Lua ao Santuario Esquecido). false = ninguem entra andando ou por teleporte (GMs podem). Vale ao reiniciar os mapas" },
+	{ nullptr, nullptr, "CLIENT - botoes do inventario e da janela de pets" },
 	{ "remote-bank",       "true",           "Botao do inventario/pets: armazem (bau). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-mail",       "true",           "Botao do inventario/pets: correio (envelope). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-add-socket", "true",           "Botao do inventario/pets: abrir slots (+). false = a janela nao abre. Vale ao reiniciar os mapas" },
@@ -36,18 +56,14 @@ inline const PropDef PROP_DEFS[] = {
 	{ "equip-macro",       "true",           "Botao do inventario/pets: macro de equipamento (armadura). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-pet-hatch",  "true",           "Botao do inventario/pets: incubar pet (janela de pets). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-pet-restore", "true",           "Botao do inventario/pets: desincubar pet (janela de pets). false = a janela nao abre. Vale ao reiniciar os mapas" },
-	{ "race-human",        "true",           "Criacao de personagem da raca Humanos (Guerreiro e Mago). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
-	{ "race-untamed",      "true",           "Criacao de personagem da raca Barbaros (Barbaro e Feiticeira). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
-	{ "race-winged-elf",   "true",           "Criacao de personagem da raca Alados (Arqueiro e Sacerdote). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
-	{ "race-tideborn",     "true",           "Criacao de personagem da raca Abissais (Mercenario e Espiritualista). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
-	{ "race-earthguard",   "true",           "Criacao de personagem da raca Guardioes (Arcano e Mistica). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
-	{ "race-nightshade",   "true",           "Criacao de personagem da raca Sombrios (Retalhador e Tormentador). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
-	{ "combat-swap-weapon", "true",           "Trocar a arma em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
-	{ "combat-swap-armor",  "true",           "Trocar elmo, capa, peito, cinto, calca, bota, bracadeira, colar e aneis em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
-	{ "region-nightshade", "true",           "Regiao dos Sombrios em Pan Gu (Cidade da Nevoa Sombria, Templo Obscuro...). false = ninguem entra andando ou por teleporte (GMs podem). Vale ao reiniciar os mapas" },
-	{ "region-tideborn",   "true",           "Regiao dos Abissais em Pan Gu (Cidade das Tormentas, Acampamento Mare Negra, Ilha do Pesadelo...). false = ninguem entra andando ou por teleporte (GMs podem). Vale ao reiniciar os mapas" },
-	{ "region-earthguard", "true",           "Regiao dos Guardioes em Pan Gu (Cidade de Tellus, do Altar da Lua ao Santuario Esquecido). false = ninguem entra andando ou por teleporte (GMs podem). Vale ao reiniciar os mapas" },
-	{ "fallback-pos",      "510 650",        "Jogador cujo mapa esta desligado entra no mundo (gs01) nesta coordenada: X Y como no mapa do jogo, e a altura opcional (sem altura = no chao). Vazio = desligado. Vale ao reiniciar gs e gdeliveryd" },
+	{ nullptr, nullptr, "LOGS - pasta logs: latest.log (principal), mapas\\<mapa>, servicos\\<servico>, jogadores, gm, chat" },
+	{ "log-player-actions", "true",          "Registrar em logs\\jogadores o que os jogadores fazem (entrar/sair, coletar, itens, lojas, fabricar, nivel, morte, armazens, correio, missoes, comercio, leilao, loja de cash). Vale ao reiniciar os mapas" },
+	{ "log-chat",          "false",          "Registrar em logs\\chat as conversas dos jogadores (todos os canais, sussurros e cla). Desligado por padrao: sao mensagens privadas dos jogadores" },
+	{ "log-keep-days",     "0",              "Apagar os arquivos de log com mais de N dias (latest.log nunca). 0 = guardar todos" },
+	{ nullptr, nullptr, "DIAGNOSTICO (debug) - deixe desligado no dia a dia" },
+	{ "debug",             "false",          "Mostrar no console as mensagens de depuracao do auth e as mensagens comuns dos servicos" },
+	{ "log-load-warnings", "false",          "Diagnostico: cada mapa lista no log os dados com erro ao iniciar (NPC, mina, monstro ou receita que nao existe...). Ligue para conferir e desligue depois. Vale ao reiniciar os mapas" },
+	{ "log-performance",   "false",          "Diagnostico: cada mapa escreve a cada 40 s um relatorio de desempenho (CPU das threads, fila de tarefas, timers, memoria), cerca de 250 linhas por mapa. Ligue so para investigar e desligue depois. Vale ao reiniciar os mapas" },
 };
 
 class Properties
@@ -56,6 +72,8 @@ class Properties
 	mutable std::recursive_mutex mu;   // the console and the exp event thread both use it
 public:
 	std::string path;
+
+	static std::string section_line(const char *title) { return std::string("# ") + title + "\r\n"; }
 
 	bool load(const std::string &p)
 	{
@@ -72,6 +90,10 @@ public:
 		}
 		bool missing = false;
 		for (const PropDef &d : PROP_DEFS) {
+			if (!d.key) {   // a new or renamed section: rewrite
+				if (data.find(section_line(d.comment)) == std::string::npos) missing = true;
+				continue;
+			}
 			if (!v.count(d.key)) { v[d.key] = d.def; missing = true; }
 			// a description changed in a new pwserver: rewrite (values are kept)
 			if (data.find(std::string("# ") + d.comment + "\r\n") == std::string::npos) missing = true;
@@ -94,6 +116,12 @@ public:
 		o << "# Gerado em " << now_str("%Y-%m-%d %H:%M:%S") << "\r\n";
 		std::set<std::string> known;
 		for (const PropDef &d : PROP_DEFS) {
+			if (!d.key) {
+				o << "\r\n\r\n# ============================================================\r\n"
+				  << section_line(d.comment)
+				  << "# ============================================================\r\n";
+				continue;
+			}
 			o << "\r\n# " << d.comment << "\r\n" << d.key << "=" << v[d.key] << "\r\n";
 			known.insert(d.key);
 		}

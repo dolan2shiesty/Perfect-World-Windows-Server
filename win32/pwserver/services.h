@@ -1,6 +1,33 @@
 // the daemons: working dirs, configs, start/stop order, watchdog, maps
 #pragma once
 #include "auth.h"
+#include "actions.h"
+
+std::string item_label(unsigned id);      // players.cpp: "Nome [id]"
+
+// "1.234 moedas"
+inline std::string money_label(long long m)
+{
+	std::string s = std::to_string(m < 0 ? -m : m), out;
+	for (size_t i = 0; i < s.size(); ++i) {
+		if (i && (s.size() - i) % 3 == 0) out += '.';
+		out += s[i];
+	}
+	return (m < 0 ? "-" : "") + out + (m == 1 ? " moeda" : " moedas");
+}
+
+// gold of the cash shop (100 = 1 gold): "2.500.000 gold", "12,50 gold"
+inline std::string gold_label(long long cash)
+{
+	std::string s = money_label(cash / 100);              // "1.234 moedas"
+	s = s.substr(0, s.find(' '));
+	if (cash % 100) {
+		char c[8];
+		snprintf(c, sizeof(c), ",%02d", (int)(cash < 0 ? -cash : cash) % 100);
+		s += c;
+	}
+	return s + " gold";
+}
 
 inline bool port_open(int port)
 {
@@ -145,6 +172,7 @@ public:
 	}
 
 	static std::string gs_service_name(const std::string &inst) { return inst == "gs01" ? "gs" : "gs-" + inst; }
+	static std::string instance_of(const std::string &service) { return service == "gs" ? "gs01" : service.substr(3); }
 
 	// "gs", "gs01", "is61", "gs-is61", or a world tag ("161") -> instance name
 	std::string resolve_instance(const std::string &arg)
@@ -482,8 +510,48 @@ public:
 		return false;
 	}
 
+	// a marked line of a service (actions.h) -> logs\jogadores, logs\gm or logs\chat
+	void route_marked(Service *s, bool is_gs, const std::string &line)
+	{
+		std::string place = is_gs ? "[" + map_label(instance_of(s->name)) + "] " : std::string();
+		std::string text, folder;
+		if (line.compare(0, 6, "@@act ") == 0) {            // gs: player action
+			text = line.substr(6);
+			act_learn_role(text);
+			g_log.service_line(s->name, "jogadores", place + act_strip_colors(act_resolve(text)), s->color, false);
+		}
+		else if (line.compare(0, 7, "@@mail ") == 0) {      // gamedbd: mail
+			if (g_props.getb("log-player-actions"))
+				g_log.service_line(s->name, "jogadores", "[correio] " + act_strip_colors(act_mail(line)), s->color, false);
+		}
+		else if (line.compare(0, 5, "@@gm ") == 0) {        // gs: GM action
+			text = act_gm(line.substr(5));
+			if (!text.empty()) g_log.service_line(s->name, "gm", place + act_strip_colors(text), s->color, false);
+		}
+		else if (line.compare(0, 5, "@@fl ") == 0) {        // formatted record
+			if (act_formatlog(line.substr(5), folder, text) && (folder == "gm" || g_props.getb("log-player-actions")))
+				g_log.service_line(s->name, folder, (folder == "gm" ? place : std::string()) + act_strip_colors(text), s->color, false);
+		}
+		else if (act_chat(line, text)) {                    // glinkd / gfactiond: chat
+			if (g_props.getb("log-chat")) g_log.service_line(s->name, "chat", text, s->color, false);
+		}
+	}
+
+	// logs\ folder of a service's own output: mapas\<instance> for a gs,
+	// servicos\<name> for the others
+	static std::string log_folder(const Service *s)
+	{
+		if (s->name == "gs" || s->name.compare(0, 3, "gs-") == 0)
+			return "mapas\\" + instance_of(s->name);
+		return "servicos\\" + s->name;
+	}
+
 	void reader_loop(Service *s, HANDLE rd)
 	{
+		const std::string folder = log_folder(s);
+		const bool is_gs = folder.compare(0, 6, "mapas\\") == 0;
+		size_t load_lines = 0;          // gs: lines printed while the map loads
+		bool loaded = !is_gs;
 		std::string buf;
 		char tmp[4096];
 		DWORD n;
@@ -495,18 +563,35 @@ public:
 				buf.erase(0, nl + 1);
 				while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
 				if (line.empty()) continue;
+				// marked lines of the services -> logs\jogadores, logs\gm, logs\chat (actions.h)
+				if (line.compare(0, 2, "@@") == 0 || line.compare(0, 7, "chat : ") == 0) {
+					route_marked(s, is_gs, line);
+					continue;
+				}
 				std::string l = lower(line);
 				int col = s->color;
 				if (l.compare(0, 3, "err") == 0 || l.find("error") != std::string::npos || l.find("fail") != std::string::npos) col = C_RED;
 				else if (l.compare(0, 4, "warn") == 0) col = C_YELLOW;
-				g_log.line(s->name, line, col, g_log.debug || !noisy(line));
-				if (s->name == "gdeliveryd") {
+				bool main_world = s->name == "gdeliveryd" && line.find("mundo principal ") != std::string::npos;
+				// the main log keeps errors, warnings and status; the rest stays in
+				// logs\mapas\... / logs\servicos\... (pwserver "debug": everything)
+				bool to_main = col != s->color || main_world || (g_log.debug && !noisy(line));
+				g_log.service_line(s->name, folder, line, col, to_main);
+				if (!loaded) {
+					++load_lines;
+					// the gs has loaded the map once it reaches gdeliveryd
+					if (line.find("announceproviderid") != std::string::npos || line.find("Add dispatcher") != std::string::npos) {
+						loaded = true;
+						g_log.line(s->name, "mapa carregado (" + std::to_string(load_lines) + " mensagens em logs\\" + folder + ")", s->color);
+					}
+				}
+				if (main_world) {
 					if (line.find("mundo principal pronto") != std::string::npos) main_world_ready = true;
 					else if (line.find("mundo principal desconectado") != std::string::npos) main_world_ready = false;
 				}
 			}
 		}
-		if (!buf.empty()) g_log.line(s->name, buf, s->color);
+		if (!buf.empty()) g_log.service_line(s->name, folder, buf, s->color, false);
 		CloseHandle(rd);
 	}
 
@@ -563,6 +648,15 @@ public:
 		SetEnvironmentVariableW(L"PW_COMBAT_SWAP_OFF", widen(std::to_string(mask)).c_str());
 	}
 
+	// log-load-warnings / log-performance -> PW_LOG_INFO / PW_LOG_PERF ("1" or "0")
+	// for the gs (cgame/gs/config.h log_info_enabled, log_perf_enabled)
+	static void set_log_env()
+	{
+		SetEnvironmentVariableW(L"PW_LOG_INFO", g_props.getb("log-load-warnings") ? L"1" : L"0");
+		SetEnvironmentVariableW(L"PW_LOG_PERF", g_props.getb("log-performance") ? L"1" : L"0");
+		SetEnvironmentVariableW(L"PW_LOG_ACTIONS", g_props.getb("log-player-actions") ? L"1" : L"0");
+	}
+
 	// region-* = false -> PW_BLOCKED_REGIONS "x1 z1 x2 z2;..." (world units of
 	// Pan Gu) for the gs, which refuses walking or teleporting into them
 	static void set_region_env()
@@ -585,6 +679,7 @@ public:
 		set_race_env();
 		set_combat_swap_env();
 		set_region_env();
+		set_log_env();
 		std::string exe = bin + "\\" + s->exe;
 		if (!file_exists(exe)) { ERR("%s nao encontrado", exe.c_str()); return false; }
 		std::string cmd = quote(exe);

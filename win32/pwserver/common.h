@@ -40,7 +40,7 @@
 #include <thread>
 #include <vector>
 
-inline const char *PWSERVER_VERSION = "1.9";
+inline const char *PWSERVER_VERSION = "2.0";
 
 // ===================================================================== utils
 
@@ -273,11 +273,85 @@ class Logger
 	FILE *file = nullptr;
 	HANDLE console = INVALID_HANDLE_VALUE;
 	bool is_console = false;
+	std::string dir;
+	// logs\<folder>\<YYYY-MM-DD>.log, one open file per folder (mapas\is155, servicos\glinkd...)
+	struct Daily { FILE *f = nullptr; std::string day; };
+	std::map<std::string, Daily> daily;
+	std::string cleaned_day;
+
+	// delete the .log files under dir older than keep_days (by last write); recursive
+	void cleanup_dir(const std::string &d, const FILETIME &limit)
+	{
+		WIN32_FIND_DATAW fd;
+		HANDLE h = FindFirstFileW(widen(d + "\\*").c_str(), &fd);
+		if (h == INVALID_HANDLE_VALUE) return;
+		do {
+			std::string name = narrow(fd.cFileName);
+			if (name == "." || name == "..") continue;
+			std::string p = d + "\\" + name;
+			if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { cleanup_dir(p, limit); continue; }
+			if (name == "latest.log" || name.size() < 4 || name.compare(name.size() - 4, 4, ".log") != 0) continue;
+			if (CompareFileTime(&fd.ftLastWriteTime, &limit) < 0) DeleteFileW(widen(p).c_str());
+		} while (FindNextFileW(h, &fd));
+		FindClose(h);
+	}
+
+	void cleanup_old()   // with m held
+	{
+		std::string today = now_str("%Y-%m-%d");
+		if (keep_days <= 0 || dir.empty() || today == cleaned_day) return;
+		cleaned_day = today;
+		FILETIME now;
+		GetSystemTimeAsFileTime(&now);
+		ULARGE_INTEGER u;
+		u.LowPart = now.dwLowDateTime; u.HighPart = now.dwHighDateTime;
+		u.QuadPart -= (ULONGLONG)keep_days * 24ULL * 3600ULL * 10000000ULL;
+		FILETIME limit;
+		limit.dwLowDateTime = u.LowPart; limit.dwHighDateTime = u.HighPart;
+		cleanup_dir(dir, limit);
+	}
+
+	void write_daily(const std::string &folder, const std::string &msg)   // with m held
+	{
+		std::string day = now_str("%Y-%m-%d");
+		Daily &d = daily[folder];
+		if (!d.f || d.day != day) {
+			if (d.f) fclose(d.f);
+			make_dirs(dir + "\\" + folder);
+			d.f = _wfopen(widen(dir + "\\" + folder + "\\" + day + ".log").c_str(), L"ab");
+			d.day = day;
+			cleanup_old();
+		}
+		if (!d.f) return;
+		std::string s = "[" + now_str() + "] " + msg + "\n";
+		fwrite(s.data(), 1, s.size(), d.f);
+		fflush(d.f);
+	}
+
 public:
 	bool debug = false;
+	int keep_days = 0;    // server.properties log-keep-days (0 = keep everything)
 
-	void open(const std::string &dir)
+	// a line of a service's output: always to logs\<folder>\<day>.log; to the
+	// console and latest.log too when it matters (errors, status, summaries)
+	void service_line(const std::string &source, const std::string &folder, const std::string &text, int color, bool to_main)
 	{
+		{
+			std::lock_guard<std::mutex> l(m);
+			write_daily(folder, to_utf8_display(text));
+		}
+		if (to_main) line(source, text, color);
+	}
+
+	void start_cleanup()
+	{
+		std::lock_guard<std::mutex> l(m);
+		cleanup_old();
+	}
+
+	void open(const std::string &d)
+	{
+		dir = d;
 		make_dirs(dir);
 		std::string latest = dir + "\\latest.log";
 		if (file_exists(latest)) {
