@@ -1,6 +1,7 @@
 // the console: help and the command dispatcher
 #include "console.h"
 #include "backup.h"
+#include "updater.h"
 #include "events.h"
 #include "players.h"
 #include "services.h"
@@ -17,6 +18,7 @@ void help()
 		"  account delete <conta>         apagar conta e personagens (derruba se online)",
 		"  accounts                       listar contas (com ultimo login)",
 		"  backup                         backup das contas, personagens e nomes em backups\\ (pode rodar com o servidor ligado)",
+		"  atualizacao [publicar]         atualizacoes do client: publicar = enviar o que esta em atualizador\\novos",
 		"  op <conta> / deop <conta>      dar / tirar GM",
 		"  kick <conta>                   derrubar jogador",
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
@@ -196,6 +198,7 @@ void command(const std::string &line)
 			INFO("  %-20s userid %-6d %-5s ultimo login: %s", acc.name.c_str(), acc.userid, acc.gm ? "[GM]" : "",
 			     acc.last_login ? (format_when((time_t)acc.last_login) + " (" + acc.last_ip + ")").c_str() : "nunca");
 	}
+	else if (c == "atualizacao") updater_command(a.size() > 1 ? lower(a[1]) : "");
 	else if (c == "backup") {
 		// the storage copy can take a few seconds: do not block the console
 		std::thread([] { run_backup(false); }).detach();

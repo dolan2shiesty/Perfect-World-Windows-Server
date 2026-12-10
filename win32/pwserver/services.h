@@ -3,6 +3,8 @@
 #include "auth.h"
 #include "actions.h"
 
+void updater_stop();  // updater.cpp
+
 std::string item_label(unsigned id);      // players.cpp: "Nome [id]"
 
 // "1.234 moedas"
@@ -886,6 +888,7 @@ inline void shutdown_all()
 		WARN("desligando (aguarde o salvamento dos bancos)...");
 		g_mgr.stop_all();
 		g_auth.stop();
+		updater_stop();
 		g_accounts.close();
 		INFO("servidor desligado");
 	});

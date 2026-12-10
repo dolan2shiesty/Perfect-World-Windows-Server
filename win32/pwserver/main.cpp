@@ -12,6 +12,7 @@
 //
 // Build: part of the MinGW32 CMake project (target pwserver).
 
+#include "updater.h"
 #include "console.h"
 #include "backup.h"
 #include "events.h"
@@ -76,6 +77,7 @@ int main()
 	g_mgr.follower = std::thread(&Manager::follow_formatlog, &g_mgr);
 	std::thread(events_loop).detach();
 	std::thread(backup_loop).detach();
+	updater_start();  // the client's patcher: independent of the game services
 
 	std::thread starter([] { g_mgr.start_all(); });
 	starter.detach();
