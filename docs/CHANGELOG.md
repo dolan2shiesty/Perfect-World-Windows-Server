@@ -5,6 +5,12 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## Próxima versão
+
+- Segurança: a porta em que os mapas (gs) se conectam ao glinkd (29301)
+  passa a aceitar conexões só do próprio computador. Antes ela ficava
+  aberta para a rede, protegida apenas pelo firewall.
+
 ## 2.1
 
 **Atualizador do client**

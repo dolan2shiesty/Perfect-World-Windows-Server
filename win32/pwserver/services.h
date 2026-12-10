@@ -381,6 +381,9 @@ public:
 				conf_set(c, "GLinkServer1", "address", g_props.get("link-bind-address"));
 				conf_set(c, "GLinkServer1", "max_users", g_props.get("max-players"));
 				conf_set(c, "GLinkServer1", "max_conn_per_ip", std::to_string(std::max(0, g_props.geti("max-conn-per-ip"))));
+				// the gs connect here and are trusted as part of the server: only from this PC
+				for (const std::string &sec : conf_sections(c))
+					if (sec.rfind("GProviderServer", 0) == 0) conf_set(c, sec, "address", "127.0.0.1");
 			});
 		}
 		// ---- gs
