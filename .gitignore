@@ -39,4 +39,4 @@ cnet/logservice/logs/
 *.tar
 
 # original live server data (gamed, pwadmin, configs) kept next to the code
-EternalServerFull/
+*ServerFull/

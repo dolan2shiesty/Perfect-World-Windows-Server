@@ -1,0 +1,111 @@
+# Histórico de versões
+
+Para atualizar um servidor instalado, com ele desligado: copie
+`pwserver.exe` e `bin\*.exe` por cima dos antigos. Não substitua
+`accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
+são acrescentadas sozinhas ao `server.properties` no primeiro início.
+
+## 2.0
+
+**Logs separados e detalhados**
+
+- O console e o `logs\latest.log` mostram só o essencial: início e parada
+  dos serviços, erros, alertas, o estado do mundo principal e uma linha de
+  resumo por mapa (`mapa carregado (N mensagens em logs\mapas\...)`). Antes,
+  cada mapa despejava milhares de linhas ao iniciar.
+- Pastas novas em `logs\`, com um arquivo por dia:
+  - `mapas\<mapa>\`: tudo o que cada mapa escreve;
+  - `servicos\<serviço>\`: tudo o que cada serviço escreve;
+  - `jogadores\`: o que os jogadores fazem, em português, com mapa, nome,
+    posição e nomes dos itens: entrar e sair, coletar (mina e itens),
+    pegar e largar itens e moedas (e quem largou), comprar e vender em NPC
+    (qual NPC) e na loja pessoal, fabricar (em qual NPC), subir de nível,
+    morrer (para qual monstro ou jogador), armazéns e baú da conta,
+    correio, missões concluídas (nome e recompensas), comércio direto entre
+    jogadores, leilão e loja de cash;
+  - `gm\`: comandos de GM no jogo (com o destino dos teleportes), login de
+    GMs, expulsões, bloqueios de conta e mudanças de configuração;
+  - `chat\`: canais, sussurros e clã, só com `log-chat=true`.
+- Opções novas no `server.properties`: `log-player-actions` (padrão
+  `true`), `log-chat` (padrão `false`), `log-keep-days` (apaga logs antigos;
+  padrão `0` = guardar todos), `log-load-warnings` e `log-performance`
+  (diagnóstico dos mapas, padrão `false`).
+- Os nomes dos personagens nos logs ficam guardados em
+  `run\nomes-personagens.txt`.
+
+**server.properties organizado em seções**: servidor, processos e mapas,
+contas e backup, eventos, regras de jogo, criação de personagem, regiões de
+Pan Gu, client, logs e diagnóstico. Um `server.properties` antigo é
+reorganizado sozinho no primeiro início, mantendo os valores.
+
+**Regras novas**
+
+- `race-human`, `race-untamed`, `race-winged-elf`, `race-tideborn`,
+  `race-earthguard`, `race-nightshade`: bloqueiam a criação de personagens
+  de uma raça ("Esta raça está bloqueada neste servidor"). Quem já existe
+  continua jogando.
+- `combat-swap-weapon` e `combat-swap-armor`: proíbem trocar a arma ou o set
+  em modo de combate, também pelo macro de equipamento.
+- `region-nightshade`, `region-tideborn`, `region-earthguard`: fecham as
+  regiões das raças em Pan Gu, andando ou por teleporte (GMs podem entrar).
+
+**Correções**
+
+- O comando `gold` mostra o valor com separador de milhar, sem notação
+  científica.
+
+**Documentação:** LEIA-ME com as configurações por seção e uma seção de
+problemas comuns (por exemplo o leilão recusando itens com "o salão de
+vendas não está aberto" quando o `auctionid.txt` do servidor não bate com o
+do client); histórico de versões neste arquivo.
+
+**Para quem compila:** os serviços repassam ao pwserver os registros de
+log marcados (`@@act`, `@@gm`, `@@fl`, `@@mail`); veja "Logs" no README.
+
+## 1.9
+
+- Botões de serviço à distância configuráveis: `remote-bank`, `remote-mail`,
+  `remote-add-socket`, `remote-refine`, `remote-remove-stone`,
+  `remote-add-stone`, `remote-repair`, `equip-macro`, `remote-pet-hatch` e
+  `remote-pet-restore`. Com `false` a janela não abre e o servidor recusa o
+  serviço à distância; os NPCs continuam atendendo.
+- O conserto à distância cobra conforme o nível de VIP do jogador (sem VIP
+  ×3 até VIP 6 ×2,0), o mesmo valor que o client mostra.
+
+## 1.8
+
+- Comando `tp <roleid> <mapa>`: leva um jogador online para um ponto seguro
+  de outro mapa.
+- GMs entram em campos de batalha (is44 a is47, is71) mesmo sem batalha
+  ativa.
+- Personagem salvo em mapa desligado não derruba mais a lista de
+  personagens: ele aparece no `fallback-pos`.
+- Uma conexão perdida tira o personagem do jogo; só o "Sair Online" da loja
+  pessoal o mantém no mundo, até a loja esvaziar.
+
+## 1.5
+
+- A altura do `fallback-pos` é lida na mesma escala que o jogo mostra.
+- Tutorial com o atalho de baixar o zip pronto.
+
+## 1.4
+
+- Backup automático a cada `backup-interval` (padrão 6h), guardando os
+  `backup-keep` mais recentes, com `RESTAURAR.txt`.
+- O comando `backup` faz o backup completo na hora.
+- `max-conn-per-ip` no `server.properties`.
+- Correção de um erro de memória no acesso aos arquivos do banco de dados.
+
+## 1.2
+
+- Personagens iniciais editáveis: `modelos exportar` e `modelos aplicar`.
+- Login bloqueado ("servidor em manutenção") até o mundo principal
+  carregar.
+- Limite de conexões por IP no glinkd.
+- Daimon: o desbloqueio para negociação leva 30 minutos.
+- Pedidos de ajuda e denúncias chegam aos GMs online (Ctrl+G).
+
+## 1.0
+
+- Primeira versão do servidor para Windows: `pwserver.exe` (gerenciador),
+  `bin\` (serviços), `templates\` (configurações) e `LEIA-ME.txt`.

@@ -16,9 +16,11 @@ console.
 **Começando do zero?** Siga o [tutorial passo a passo](docs/TUTORIAL.md):
 compilar, montar a pasta do servidor, configurar o client e jogar.
 
-O guia para quem opera o servidor (comandos, configurações, arquivos)
-está em [win32/LEIA-ME.txt](win32/LEIA-ME.txt), que também vai junto na
-pasta pronta (`dist`).
+O guia para quem opera o servidor (comandos, configurações, logs,
+arquivos) está em [win32/LEIA-ME.txt](win32/LEIA-ME.txt), que também vai
+junto na pasta pronta (`dist`).
+
+O que mudou em cada versão: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Compilar no Windows
 
@@ -65,13 +67,14 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 | `main.cpp` | inicialização e o laço do console |
 | `console.cpp/.h` | `help` e o tratamento de cada comando |
 | `players.cpp/.h` | comandos sobre jogadores: `give`, `gold`, `unstuck`, `tp` |
+| `actions.cpp/.h` | texto dos logs `jogadores`, `gm` e `chat`, a partir das linhas marcadas dos serviços |
 | `events.cpp/.h` | eventos de EXP e drop |
-| `services.h` | os serviços: pastas de trabalho, geração dos `gamesys.conf`, ordem de início e parada, watchdog, mapas |
+| `services.h` | os serviços: pastas de trabalho, geração dos `gamesys.conf`, ordem de início e parada, watchdog, mapas, leitura da saída de cada serviço |
 | `auth.h` | auth embutido (substitui o `gauthd`): login, lista de online, correio, gold |
 | `accounts.h` | banco de contas `accounts.db` (SQLite); o formato está em [ACCOUNTS-DB.md](win32/pwserver/ACCOUNTS-DB.md) |
 | `gnet.h` | formato de rede GNET e RPCs avulsas aos serviços |
-| `props.h` | `server.properties` e edição de arquivos INI |
-| `common.h` | includes, utilitários e o log (console + `logs\latest.log`) |
+| `props.h` | `server.properties` (opções, seções e descrições) e edição de arquivos INI |
+| `common.h` | includes, utilitários e o log (console, `logs\latest.log` e os arquivos diários de `logs\`) |
 
 ## Pontos importantes do port
 
@@ -89,6 +92,17 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 - **Itens do `give`:** o conteúdo do item é gerado pelo próprio gs
   (`gs.exe --itembody <elements.data> <id>`), para os atributos aparecerem
   já no correio.
+- **Opções do `server.properties` nos serviços:** o pwserver passa as opções
+  que os serviços precisam por variáveis de ambiente (`PW_LOG_ACTIONS`,
+  `PW_BLOCKED_REGIONS`, `PW_COMBAT_SWAP_OFF`, `PW_BLOCKED_CLASSES`...), lidas
+  em `cgame/gs/config.h` e no gdeliveryd.
+- **Logs:** o pwserver lê a saída de cada serviço e separa em `logs\`. As
+  ações viram linhas marcadas na saída dos serviços: `@@act` (gs, texto
+  pronto em `cgame/gs/actionlog.h`), `@@gm` e `@@fl` (registros de GM e
+  "formatlog", espelhados em `cnet/logclient/glog.cpp` e
+  `share/common/log.h`), `@@mail` (gamedbd) e as linhas `chat :` do glinkd e
+  do gfactiond. O pwserver traduz essas linhas em `win32/pwserver/actions.cpp`;
+  elas não vão para os logs comuns dos serviços.
 
 ## Linux
 

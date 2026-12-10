@@ -115,7 +115,7 @@ C:\PW\Servidor\
    - `server.properties`: as configurações;
    - `accounts.db`: o banco de contas;
    - `run\`: as pastas de trabalho e bancos de cada serviço;
-   - `logs\`: os logs.
+   - `logs\`: os logs (`latest.log` é o principal; veja "Logs" no LEIA-ME).
 2. Os serviços sobem em ordem. Quando aparecer
    `servidor iniciado - jogadores conectam na porta 29000`, está pronto.
 3. Crie uma conta e, se quiser, torne-a GM:
@@ -218,8 +218,12 @@ Veja a seção "Ping e intervalo de envio" do `LEIA-ME.txt`.
 | Jogador preso | `unstuck <roleid>` (o jogador precisa estar online). |
 | "Repetição de login, a conta está bloqueada" | Espere alguns segundos ou derrube a conta com `kick <conta>`. |
 | Compilação travando o PC | Use `build.bat -j 4` (ou menos). |
+| Leilão: "o salão de vendas não está aberto" | O `auctionid.txt` do servidor não bate com o do client. Veja "Problemas comuns" no LEIA-ME. |
 
-O log completo de cada execução fica em `logs\latest.log`.
+O log principal de cada execução fica em `logs\latest.log` (início e parada
+dos serviços, erros e um resumo de cada mapa). As mensagens completas de
+cada mapa e serviço ficam em `logs\mapas\` e `logs\servicos\`, e as ações
+dos jogadores e dos GMs em `logs\jogadores\` e `logs\gm\`.
 
 ## 12. Para quem vai mexer no código
 

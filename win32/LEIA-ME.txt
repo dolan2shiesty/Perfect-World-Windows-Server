@@ -8,7 +8,7 @@ Como usar
      server.properties   configurações (portas, zona, mapas, eventos...)
      accounts.db         banco de contas dos jogadores (SQLite)
      run\                pastas de trabalho e bancos de dados de cada serviço
-     logs\latest.log     log completo (o log anterior é guardado com data)
+     logs\               logs (veja "Logs" abaixo)
 
 2. Crie uma conta no console:
      account create minhaconta minhasenha
@@ -59,7 +59,7 @@ Contas
 
 Jogadores
   give <roleid> <item> [qtd]       envia itens pelo correio (ex: give 1024 19)
-  gold <conta> <quantidade>        envia gold da loja para a conta (ex: gold dolan 1000)
+  gold <conta> <quantidade>        envia gold da loja para a conta (ex: gold minhaconta 1000)
   unstuck <roleid>                 leva o jogador (online) para a cidade mais próxima
   tp <roleid> <mapa>               leva o jogador (online) para um ponto seguro do mapa
                                    (ex: tp 1024 is76). O mapa precisa estar ligado.
@@ -90,38 +90,39 @@ Serviços e mapas
 
 Configurações (server.properties)
 ---------------------------------
-Edite o arquivo e reinicie o pwserver. Cada opção tem a descrição no
-próprio arquivo. As principais:
+Edite o arquivo e reinicie o pwserver. O arquivo é dividido nas mesmas
+seções abaixo, e cada opção tem a descrição no próprio arquivo. Opções
+novas de uma versão nova aparecem sozinhas no primeiro início.
 
+SERVIDOR - rede e identificação
+  server-name       nome mostrado no console
+  zone-id / aid     identificação do servidor - preferencialmente deixe 1
   link-port         porta dos jogadores (padrão 29000)
+  link-bind-address endereço em que o glinkd escuta (0.0.0.0 = todos)
   max-players       limite de jogadores conectados
   max-conn-per-ip   conexões simultâneas por IP (padrão 10; 0 = sem limite)
-  backup-interval   backup automático: 30m, 6h, 1d... (padrão 6h; 0 = desligado)
-  backup-keep       quantos backups automáticos guardar (padrão 10)
+  auth-port         porta interna do auth embutido (padrão 29200)
+
+PROCESSOS E MAPAS
+  auto-restart      reinicia sozinho um serviço que cair (padrão true)
+  start-gs          auto = inicia o gs se houver dados do mundo; true / false
   gs-instances      mapas ligados ao iniciar (ex: gs01,is61,is05)
   gamed-dir         pasta com os dados do mundo
   fallback-pos      onde entra o jogador cujo mapa está desligado: "X Y" como
-                    no mapa do jogo, no mundo principal (gs01). Vazio = desligado
+                    no mapa do jogo, no mundo principal (gs01), e a altura
+                    opcional. Vazio = desligado
+
+CONTAS E BACKUP
   accounts-db       arquivo do banco de contas
-  zone-id / aid     identificação do servidor - preferencialmente deixe 1
+  gm-on-create      contas novas já nascem GM (padrão false)
+  backup-interval   backup automático: 30m, 6h, 1d... (padrão 6h; 0 = desligado)
+  backup-keep       quantos backups automáticos guardar (padrão 10)
+
+EVENTOS - EXP e drop
   exp-rate / drop-rate e *-until
                     eventos em andamento (use os comandos exp e drop)
-  remote-* / equip-macro
-                    botões do inventário e da janela de pets que abrem serviços
-                    de qualquer lugar: remote-bank, remote-mail, remote-add-socket,
-                    remote-refine, remote-remove-stone, remote-add-stone,
-                    remote-repair, remote-pet-hatch, remote-pet-restore e
-                    equip-macro. false = a janela não abre (o client mostra
-                    "serviço desativado") e o servidor recusa o serviço à
-                    distância; os NPCs continuam atendendo. Vale ao reiniciar
-                    os mapas
-  race-human / race-untamed / race-winged-elf / race-tideborn /
-  race-earthguard / race-nightshade
-                    criação de personagem de cada raça (Humanos, Bárbaros,
-                    Alados, Abissais, Guardiões, Sombrios). false = o servidor
-                    recusa criar as duas classes da raça ("Esta raça está
-                    bloqueada neste servidor"); quem já existe continua
-                    jogando. Vale ao reiniciar o servidor
+
+REGRAS DE JOGO
   combat-swap-weapon / combat-swap-armor
                     trocar a arma / o set (elmo, capa, peito, cinto, calça,
                     bota, braçadeira, colar e anéis) em modo de combate,
@@ -129,12 +130,98 @@ próprio arquivo. As principais:
                     recusa ("operação inválida em combate"). Flechas,
                     amuletos, tomo, cartas, voo e roupas continuam livres.
                     Vale ao reiniciar os mapas
+
+CRIAÇÃO DE PERSONAGEM - raças
+  race-human / race-untamed / race-winged-elf / race-tideborn /
+  race-earthguard / race-nightshade
+                    criação de personagem de cada raça (Humanos, Bárbaros,
+                    Alados, Abissais, Guardiões, Sombrios). false = o servidor
+                    recusa criar as duas classes da raça ("Esta raça está
+                    bloqueada neste servidor"); quem já existe continua
+                    jogando. Vale ao reiniciar o servidor
+
+REGIÕES DE PAN GU
   region-nightshade / region-tideborn / region-earthguard
                     regiões dos Sombrios (leste de Pan Gu), Abissais (sul) e
                     Guardiões (Cidade de Tellus, sudoeste). false = ninguém
                     entra andando ou por teleporte (é puxado de volta / o
                     teleporte é recusado); GMs podem. Quem sair do jogo lá
                     dentro volta no fallback-pos. Vale ao reiniciar os mapas
+
+CLIENT - botões do inventário e da janela de pets
+  remote-bank, remote-mail, remote-add-socket, remote-refine,
+  remote-remove-stone, remote-add-stone, remote-repair, equip-macro,
+  remote-pet-hatch, remote-pet-restore
+                    botões que abrem serviços de qualquer lugar. false = a
+                    janela não abre (o client mostra "serviço desativado") e
+                    o servidor recusa o serviço à distância; os NPCs
+                    continuam atendendo. Vale ao reiniciar os mapas
+
+LOGS (veja "Logs" abaixo)
+  log-player-actions registra em logs\jogadores o que os jogadores fazem
+                    (padrão true). Vale ao reiniciar os mapas
+  log-chat          registra as conversas em logs\chat (padrão false).
+                    São mensagens privadas dos jogadores: ligue só se
+                    precisar. Obs.: o logservice guarda o chat à parte em
+                    run\logservice\logs\world2.chat (codificado)
+  log-keep-days     apaga os arquivos de log com mais de N dias (o
+                    latest.log nunca). 0 = guardar todos (padrão)
+
+DIAGNÓSTICO (debug) - deixe desligado no dia a dia
+  debug             mostra no console as mensagens de depuração do auth e
+                    as mensagens comuns dos serviços (padrão false)
+  log-load-warnings cada mapa lista no log, ao iniciar, os dados com erro
+                    (NPC, mina, monstro ou receita que não existe...). Ligue
+                    para conferir e desligue depois. Vale ao reiniciar os
+                    mapas
+  log-performance   cada mapa escreve a cada 40 s um relatório de desempenho
+                    (CPU das threads, fila de tarefas, timers, memória),
+                    cerca de 250 linhas por mapa. Ligue só para investigar e
+                    desligue depois. Vale ao reiniciar os mapas
+
+
+Logs
+----
+  logs\latest.log              log principal (o mesmo do console): início e
+                               parada dos serviços, erros e alertas, estado
+                               do mundo principal e um resumo de cada mapa
+                               ("mapa carregado (N mensagens em ...)"). O log
+                               anterior é guardado com a data
+  logs\mapas\<mapa>\<dia>.log  tudo o que o mapa escreve (gs01, is155...):
+                               mensagens de carregamento, avisos de dados
+                               (log-load-warnings), desempenho (log-performance)
+  logs\jogadores\<dia>.log     o que os jogadores fazem, com mapa, nome,
+                               posição e nomes dos itens, por exemplo:
+                               [gs01 (Pan Gu)] Fulano (1024) coletou
+                               <mina> [id] em 495, 663 e recebeu
+                               3x <item> [id]
+                               Registra: entrar/sair do jogo, coletar,
+                               pegar/largar itens e moedas (e quem largou),
+                               comprar/vender em NPC (qual NPC) e na loja
+                               pessoal, fabricar (em qual NPC), subir de
+                               nível, morrer (para qual monstro ou
+                               jogador), guardar/retirar itens e moedas
+                               dos armazéns e do baú da conta, correio
+                               (enviar, retirar anexos, correio do sistema),
+                               missões concluídas (nome e recompensas),
+                               comércio direto entre jogadores, leilão e
+                               compras na loja de cash (log-player-actions)
+  logs\gm\<dia>.log            ações de GM: comandos no jogo (teleportes,
+                               criar monstros, apagar itens, invisibilidade,
+                               eventos...), login de GMs, expulsões e
+                               bloqueios de conta, mudanças de configuração
+                               (sempre registrado)
+  logs\chat\<dia>.log          conversas: canais, sussurros e clã. Só com
+                               log-chat=true (desligado por padrão)
+  logs\servicos\<serviço>\<dia>.log
+                               tudo o que cada serviço escreve (gdeliveryd,
+                               glinkd, gamedbd, logservice...)
+Um arquivo novo por dia em cada pasta. Com debug=true o console também mostra
+as mensagens comuns dos serviços. log-keep-days apaga os antigos.
+
+Os nomes dos personagens nos logs vêm de run\nomes-personagens.txt, que o
+pwserver preenche sozinho quando cada personagem entra no jogo. Quem ainda
+não entrou aparece como "personagem <roleid>".
 
 
 Ping e intervalo de envio
@@ -207,9 +294,31 @@ Arquivos
                         serviço não recria: reinicie o pwserver)
   run\gamedbd\          banco de dados dos personagens: faça backup!
   gamed\                dados do mundo, gs.conf, maps.txt
-  logs\                 latest.log e os logs anteriores
+  logs\                 latest.log, mapas\, servicos\, jogadores\, gm\,
+                        chat\ (veja "Logs")
   backups\              backups (automáticos e do comando backup) e
                         cópias do comando modelos
+
+
+Problemas comuns
+----------------
+Leilão: "o salão de vendas não está aberto"
+  O servidor só aceita um item no leilão se a categoria que o client manda
+  bater com templates\gdeliveryd\auctionid.txt (item, categoria e nome por
+  linha). O client usa o seu surfaces\ingame\auctionid.txt (dentro do
+  surfaces.pck, em UTF-16). Se o seu client for de outra versão, gere o
+  arquivo do servidor a partir do do client (mesmos números, texto em GBK
+  ou ASCII), copie para templates\gdeliveryd\ e run\gdeliveryd\ e
+  reinicie o servidor.
+
+Não consigo entrar no jogo logo depois de ligar o servidor
+  O login fica bloqueado ("servidor em manutenção") até o mundo principal
+  carregar; o console mostra "servidor iniciado" nesse momento.
+
+O mapa não inicia
+  Veja o resumo do mapa em logs\latest.log e as mensagens completas em
+  logs\mapas\<mapa>\. Para listar os dados com erro, ligue
+  log-load-warnings e reinicie o mapa (restart <mapa>).
 
 
 Atualizar o servidor
