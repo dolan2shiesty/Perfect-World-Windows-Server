@@ -44,6 +44,9 @@ inline const PropDef PROP_DEFS[] = {
 	{ "race-nightshade",   "true",           "Criacao de personagem da raca Sombrios (Retalhador e Tormentador). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
 	{ "combat-swap-weapon", "true",           "Trocar a arma em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
 	{ "combat-swap-armor",  "true",           "Trocar elmo, capa, peito, cinto, calca, bota, bracadeira, colar e aneis em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
+	{ "region-nightshade", "true",           "Regiao dos Sombrios em Pan Gu (Cidade da Nevoa Sombria, Templo Obscuro...). false = ninguem entra andando ou por teleporte (GMs podem). Vale ao reiniciar os mapas" },
+	{ "region-tideborn",   "true",           "Regiao dos Abissais em Pan Gu (Cidade das Tormentas, Acampamento Mare Negra, Ilha do Pesadelo...). false = ninguem entra andando ou por teleporte (GMs podem). Vale ao reiniciar os mapas" },
+	{ "region-earthguard", "true",           "Regiao dos Guardioes em Pan Gu (Cidade de Tellus, do Altar da Lua ao Santuario Esquecido). false = ninguem entra andando ou por teleporte (GMs podem). Vale ao reiniciar os mapas" },
 	{ "fallback-pos",      "510 650",        "Jogador cujo mapa esta desligado entra no mundo (gs01) nesta coordenada: X Y como no mapa do jogo, e a altura opcional (sem altura = no chao). Vazio = desligado. Vale ao reiniciar gs e gdeliveryd" },
 };
 

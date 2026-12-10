@@ -129,6 +129,12 @@ próprio arquivo. As principais:
                     recusa ("operação inválida em combate"). Flechas,
                     amuletos, tomo, cartas, voo e roupas continuam livres.
                     Vale ao reiniciar os mapas
+  region-nightshade / region-tideborn / region-earthguard
+                    regiões dos Sombrios (leste de Pan Gu), Abissais (sul) e
+                    Guardiões (Cidade de Tellus, sudoeste). false = ninguém
+                    entra andando ou por teleporte (é puxado de volta / o
+                    teleporte é recusado); GMs podem. Quem sair do jogo lá
+                    dentro volta no fallback-pos. Vale ao reiniciar os mapas
 
 
 Ping e intervalo de envio

@@ -14,6 +14,7 @@
 #include "invincible_filter.h"
 #include "skillwrapper.h"
 #include "item.h"
+#include "config.h"
 
 DEFINE_SUBSTANCE_ABSTRACT(act_session,substance,CLS_SESSION_BASE)
 DEFINE_SUBSTANCE(session_empty,act_session,CLS_SESSION_EMPTY)
@@ -180,9 +181,17 @@ inline bool CheckPlayerMove(gactive_imp * obj, const A3DVECTOR & target,const A3
 	ASSERT(pImp->GetRunTimeClass()->IsDerivedFrom(CLASSINFO(gplayer_imp)));
 	const A3DVECTOR & pos = pImp->_parent->pos;
 	int rst = -1;
+	// pwserver region-* = false: no walking into a closed region (GMs exempt;
+	// a player already inside, e.g. logged out there, can still walk out)
+	bool closed = region_blocked(world_manager::GetWorldTag(), target.x, target.z)
+		&& !region_blocked(world_manager::GetWorldTag(), pos.x, pos.z) && !pImp->CheckGMPrivilege();
 	//检查一下高度信息
 	float terrain_height = pImp->_plane->GetHeightAt(target.x,target.z);
-	if(terrain_height <= target.y+0.3f)	 //允许有1.5 米的误差
+	if(closed)
+	{
+		GLog::log(GLOG_INFO,"user %d: region closed (%f,%f)",pImp->_parent->ID.id,target.x,target.z);
+	}
+	else if(terrain_height <= target.y+0.3f)	 //允许有1.5 米的误差
 	{
 		rst = pImp->CheckPlayerMove(offset,mode,use_time);
 	}

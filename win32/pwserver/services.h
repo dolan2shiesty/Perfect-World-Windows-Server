@@ -563,12 +563,28 @@ public:
 		SetEnvironmentVariableW(L"PW_COMBAT_SWAP_OFF", widen(std::to_string(mask)).c_str());
 	}
 
+	// region-* = false -> PW_BLOCKED_REGIONS "x1 z1 x2 z2;..." (world units of
+	// Pan Gu) for the gs, which refuses walking or teleporting into them
+	static void set_region_env()
+	{
+		static const struct { const char *key; const char *rects; } regions[] = {
+			{ "region-nightshade", "3072 2560 4096 4608" },
+			{ "region-tideborn", "1024 -4608 3072 -3584;2048 -3584 3072 -2560" },
+			{ "region-earthguard", "-3072 -3584 1024 -2560" },
+		};
+		std::string v;
+		for (const auto &r : regions)
+			if (!g_props.getb(r.key)) { if (!v.empty()) v += ";"; v += r.rects; }
+		SetEnvironmentVariableW(L"PW_BLOCKED_REGIONS", v.empty() ? NULL : widen(v).c_str());
+	}
+
 	bool spawn(Service *s)
 	{
 		set_fallback_env();
 		set_remote_env();
 		set_race_env();
 		set_combat_swap_env();
+		set_region_env();
 		std::string exe = bin + "\\" + s->exe;
 		if (!file_exists(exe)) { ERR("%s nao encontrado", exe.c_str()); return false; }
 		std::string cmd = quote(exe);

@@ -119,6 +119,21 @@ LoginTask::OnGetRole(int id,const GDB::base_info * pInfo, const GDB::vecdata * d
 		}
 	}
 
+	// pwserver region-* = false: a role saved inside a closed region of the
+	// main world logs in at the fallback point instead
+	if(pInfo->worldtag == world_manager::GetWorldTag() && region_blocked(world_manager::GetWorldTag(), login_pos.x, login_pos.z)
+	   && getenv("PW_FALLBACK_POS"))
+	{
+		float fx, fy, fz;
+		if(sscanf(getenv("PW_FALLBACK_POS"), "%f %f %f", &fx, &fy, &fz) == 3)
+		{
+			float ground = _plane->GetHeightAt(fx, fz);
+			if(fy < ground) fy = ground + 0.5f;
+			GLog::log(GLOG_INFO,"user %d: region closed, logging in at fallback (%.1f %.1f %.1f)",id,fx,fy,fz);
+			login_pos = A3DVECTOR(fx, fy, fz);
+		}
+	}
+
 	if(!world_manager::GetInstance()->IsMobileWorld() && pInfo->worldtag != world_manager::GetWorldTag())
 	{
 		GMSV::SendLoginRe(_cs_index,_uid,_cs_sid,1,_flag);	// login failed

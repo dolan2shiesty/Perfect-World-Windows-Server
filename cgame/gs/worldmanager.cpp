@@ -2,6 +2,7 @@
 #include <strtok.h>
 #include <strings.h>
 #include <conf.h>
+#include "config.h"
 
 #include "world.h"
 #include "common/message.h"
@@ -671,6 +672,12 @@ world_manager::PlaneSwitch(gplayer_imp * pImp,const A3DVECTOR & pos,int tag,cons
 {
 	gplayer * pPlayer = (gplayer*)pImp->_parent;
 	ASSERT(pPlayer->spinlock);
+	// pwserver region-* = false: no teleport into a closed region (GMs exempt)
+	if(region_blocked(tag, pos.x, pos.z) && !pImp->CheckGMPrivilege())
+	{
+		pImp->_runner->error_message(S2C::ERR_FORBIDDED_OPERATION);
+		return -1;
+	}
 	if(tag == _world_tag && pImp->_plane->PosInWorld(pos))
 	{	
 		// ÊÇ×Ô¼º

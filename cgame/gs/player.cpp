@@ -8700,6 +8700,12 @@ bool gplayer_imp::LongJump(const A3DVECTOR &pos, int target_tag, int contrl_id)
 
 bool gplayer_imp::LongJump(const A3DVECTOR &pos)
 {
+	// pwserver region-* = false: no jump into a closed region (GMs exempt)
+	if (region_blocked(world_manager::GetWorldTag(), pos.x, pos.z) && !CheckGMPrivilege())
+	{
+		_runner->error_message(S2C::ERR_FORBIDDED_OPERATION);
+		return false;
+	}
 	if (GetPlayerLimit(PLAYER_LIMIT_NOLONGJUMP)) //½ûÖ¹Ìø×ª
 	{
 		return false;

@@ -3,6 +3,8 @@
 
 #include "dbgprt.h"
 #include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
 
 #define GL_MAX_MATTER_COUNT 164000 //不可超过65536*16
 #define GL_MAX_NPC_COUNT 164000	   //不可超过65536*16
@@ -324,6 +326,32 @@ inline bool combat_swap_blocked(size_t equip_index)
 	}
 	if (equip_index == 0) return (mask & 1) != 0;                  // weapon
 	if (equip_index >= 1 && equip_index <= 10) return (mask & 2) != 0; // head .. rings
+	return false;
+}
+
+// pwserver (server.properties region-* = false): areas of the main world
+// (tag 1) that players cannot walk or teleport into, as "x1 z1 x2 z2;..."
+// in PW_BLOCKED_REGIONS (world units), read once
+inline bool region_blocked(int world_tag, float x, float z)
+{
+	struct rect { float x1, z1, x2, z2; };
+	static rect rects[16];
+	static int count = -1;
+	if (count < 0)
+	{
+		count = 0;
+		const char *e = getenv("PW_BLOCKED_REGIONS");
+		while (e && *e && count < 16)
+		{
+			rect r;
+			if (sscanf(e, "%f %f %f %f", &r.x1, &r.z1, &r.x2, &r.z2) == 4) rects[count++] = r;
+			e = strchr(e, ';');
+			if (e) ++e;
+		}
+	}
+	if (world_tag != 1) return false;
+	for (int i = 0; i < count; ++i)
+		if (x >= rects[i].x1 && x < rects[i].x2 && z >= rects[i].z1 && z < rects[i].z2) return true;
 	return false;
 }
 
