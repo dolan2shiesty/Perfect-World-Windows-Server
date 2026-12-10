@@ -5,6 +5,7 @@
 #include "events.h"
 #include "players.h"
 #include "services.h"
+#include "shutdown.h"
 #include "templates.h"
 
 void help()
@@ -32,7 +33,10 @@ void help()
 		"  start / stop                   iniciar / parar todos os servicos",
 		"  start <mapa> / stop <mapa>     iniciar / parar um mapa (ex: start is05, stop gs-is05)",
 		"  maps [filtro]                  mapas (instancias do gs.conf) e quais estao rodando",
-		"  exit                           parar tudo e sair",
+		"  anunciar <texto>               aviso para todos os jogadores online (faixa no alto da tela)",
+		"  reiniciar [tempo] [motivo]     reiniciar o servidor inteiro, avisando os jogadores (ex: reiniciar 10m)",
+		"  exit [tempo] [motivo]          parar tudo e sair; com tempo, avisa os jogadores antes (ex: exit 5m)",
+		"  cancelar                       cancelar o reinicio ou desligamento marcado",
 	};
 	for (const char *l : lines) logf("help", C_WHITE, "%s", l);
 }
@@ -263,8 +267,12 @@ void command(const std::string &line)
 	}
 	else if (c == "start") g_mgr.start_all();
 	else if (c == "stop") g_mgr.stop_all();
+	else if ((c == "exit" || c == "quit" || c == "end") && a.size() >= 2) countdown_command(true, a);
 	else if (c == "exit" || c == "quit" || c == "end") {
 		g_mgr.quit = true;
 	}
+	else if (c == "reiniciar") countdown_command(false, a);
+	else if (c == "cancelar") cancel_command();
+	else if (c == "anunciar" || c == "anuncio") anunciar_command(line);
 	else ERR("comando desconhecido: %s (digite help)", a[0].c_str());
 }

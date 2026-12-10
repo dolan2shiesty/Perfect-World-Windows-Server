@@ -14,7 +14,7 @@ namespace proto {
 		ADDCASH = 515, ADDCASH_RE = 516,
 		SSOGETTICKETREQ = 8016, SSOGETTICKETREP = 8017,
 	};
-	enum { ERR_SUCCESS = 0, ERR_INVALID_ACCOUNT = 2, ERR_INVALID_PASSWORD = 3, ERR_LOGINFAIL = 31 };
+	enum { ERR_SUCCESS = 0, ERR_INVALID_ACCOUNT = 2, ERR_INVALID_PASSWORD = 3, ERR_LOGINFAIL = 31, ERR_SRVMAINTAIN = 37 };
 }
 
 // GM privileges granted to accounts marked gm (glinkd/privilege.hxx)
@@ -29,6 +29,10 @@ inline std::string gm_privileges()
 
 class AuthServer
 {
+public:
+	// set in the last minute of a restart / shutdown countdown: logins get "server in maintenance"
+	std::atomic<bool> login_block{false};
+private:
 	SOCKET listener = INVALID_SOCKET;
 	std::thread accept_thread;
 	std::atomic<bool> running{false};
@@ -85,7 +89,10 @@ class AuthServer
 		Account a;
 		int retcode = proto::ERR_SUCCESS;
 		std::string response;
-		if (!g_accounts.find(account, a)) {
+		if (login_block) {
+			retcode = proto::ERR_SRVMAINTAIN;
+			logf("auth", C_MAGENTA, "login recusado: '%s' - o servidor vai reiniciar ou desligar (%s)", account.c_str(), ip_str(loginip).c_str());
+		} else if (!g_accounts.find(account, a)) {
 			retcode = proto::ERR_INVALID_ACCOUNT;
 			logf("auth", C_MAGENTA, "login recusado: conta '%s' nao existe (%s)", account.c_str(), ip_str(loginip).c_str());
 		} else {

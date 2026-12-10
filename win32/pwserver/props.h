@@ -17,6 +17,8 @@ inline const PropDef PROP_DEFS[] = {
 	{ "auth-port",         "29200",          "Porta interna do auth embutido (gdeliveryd conecta aqui)" },
 	{ nullptr, nullptr, "PROCESSOS E MAPAS" },
 	{ "auto-restart",      "true",           "Reiniciar automaticamente um servico que cair" },
+	{ "restart-schedule",  "",               "Reinicio diario do servidor inteiro, avisando os jogadores: HH:MM, ou varios separados por virgula (ex: 05:00 ou 05:00,17:00). Vazio = desligado" },
+	{ "restart-warning",   "10m",            "Com quanto tempo de antecedencia o reinicio diario comeca a avisar os jogadores (ex: 10m, 30m)" },
 	{ "start-gs",          "auto",           "auto = inicia o gs se houver dados do mundo; true / false" },
 	{ "gs-instances",      "gs01,is61",      "Instancias de mapa do gs (separadas por virgula); is61 = mapa inicial dos personagens novos" },
 	{ "gamed-dir",         "gamed",          "Pasta com os dados do servidor de jogo (config/, world/, gs.conf ...)" },

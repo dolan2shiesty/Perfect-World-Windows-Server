@@ -87,6 +87,16 @@ Serviços e mapas
   start / stop                     inicia / para todos os serviços
   exit                             desliga tudo e fecha
 
+Avisos e reinício (veja "Avisos e reinício" abaixo)
+  anunciar <texto>                 aviso para todos os jogadores online
+                                   (ex: anunciar Evento de EXP às 20h!)
+  reiniciar [tempo] [motivo]       reinicia o servidor inteiro, avisando os
+                                   jogadores antes (ex: reiniciar 10m Manutenção).
+                                   Sem tempo, reinicia na hora
+  exit <tempo> [motivo]            desliga e fecha, avisando os jogadores antes
+                                   (ex: exit 5m)
+  cancelar                         cancela o reinício ou desligamento marcado
+
 Atualizador do client (veja "Atualizador do client" abaixo)
   atualizacao                      versão atual e arquivos esperando em
                                    atualizador\novos
@@ -117,6 +127,11 @@ PROCESSOS E MAPAS
   fallback-pos      onde entra o jogador cujo mapa está desligado: "X Y" como
                     no mapa do jogo, no mundo principal (gs01), e a altura
                     opcional. Vazio = desligado
+  restart-schedule  reinício diário do servidor inteiro, avisando os
+                    jogadores: HH:MM, ou vários separados por vírgula (ex:
+                    05:00 ou 05:00,17:00). Vazio = desligado (padrão)
+  restart-warning   com quanto tempo de antecedência o reinício diário
+                    começa a avisar (padrão 10m)
 
 CONTAS E BACKUP
   accounts-db       arquivo do banco de contas
@@ -262,6 +277,29 @@ são fechadas na hora e aparecem no log como "conexao recusada". Isso impede
 que uma única máquina ocupe todas as vagas de login. Conexões da própria
 máquina (127.0.0.1) não contam. Para mudar, use max-conn-per-ip no
 server.properties (0 = sem limite).
+
+
+Avisos e reinício
+-----------------
+O comando anunciar mostra um texto para todos os jogadores online: uma
+faixa que passa no alto da tela e uma linha laranja no chat. Acentos
+funcionam.
+
+Os comandos reiniciar e exit com tempo marcam um reinício ou desligamento
+e avisam os jogadores do mesmo jeito: ao marcar e quando faltarem 1 h,
+30 min, 15 min, 10 min, 5 min, 3 min, 2 min, 1 min, 30 s e 10 s (só os
+que couberem no tempo), com o motivo, se houver. No último minuto,
+novos logins são recusados com "servidor em manutenção". Na hora, o
+reiniciar para e inicia todos os serviços de novo, com o pwserver aberto
+(os jogadores são desconectados e entram de novo quando o mundo
+carregar); o exit desliga tudo e fecha, como o exit sem tempo. O comando
+cancelar desfaz o que estiver marcado e avisa os jogadores.
+
+Com restart-schedule (ex: 05:00), o pwserver faz isso sozinho todos os
+dias, começando a avisar restart-warning antes (padrão 10 min). Se já
+houver um reinício ou desligamento marcado naquele horário, o diário é
+pulado. Se o PC estiver desligado ou suspenso na hora, ele fica para o
+dia seguinte.
 
 
 Backup

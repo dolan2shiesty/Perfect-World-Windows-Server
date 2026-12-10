@@ -17,6 +17,7 @@
 #include "backup.h"
 #include "events.h"
 #include "services.h"
+#include "shutdown.h"
 
 static BOOL WINAPI on_ctrl(DWORD type)
 {
@@ -77,6 +78,7 @@ int main()
 	g_mgr.follower = std::thread(&Manager::follow_formatlog, &g_mgr);
 	std::thread(events_loop).detach();
 	std::thread(backup_loop).detach();
+	std::thread(schedule_loop).detach();   // restart-schedule
 	updater_start();  // the client's patcher: independent of the game services
 
 	std::thread starter([] { g_mgr.start_all(); });

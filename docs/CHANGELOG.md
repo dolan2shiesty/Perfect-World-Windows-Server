@@ -7,8 +7,22 @@ são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
 ## Próxima versão
 
-- Segurança: a porta em que os mapas (gs) se conectam ao glinkd (29301)
-  passa a aceitar conexões só do próprio computador. Antes ela ficava
+**Avisos e reinício com contagem regressiva**
+
+- Comando novo `anunciar <texto>`: aviso para todos os jogadores online,
+  numa faixa no alto da tela e no chat.
+- Comandos novos `reiniciar [tempo] [motivo]` e `exit <tempo> [motivo]`:
+  reiniciam ou desligam o servidor avisando os jogadores antes (por
+  exemplo, 10, 5, 2 e 1 minuto antes). No último minuto, novos logins
+  são recusados. `cancelar` desfaz o que estiver marcado.
+- Reinício diário automático: `restart-schedule` (ex: `05:00`) e
+  `restart-warning` (antecedência dos avisos, padrão `10m`), na seção
+  "PROCESSOS E MAPAS" do `server.properties`.
+
+**Segurança**
+
+- A porta em que os mapas (gs) se conectam ao glinkd (29301) passa a
+  aceitar conexões só do próprio computador. Antes ela ficava
   aberta para a rede, protegida apenas pelo firewall.
 
 ## 2.1

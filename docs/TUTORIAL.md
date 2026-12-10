@@ -181,7 +181,13 @@ usados:
 | `exp 2 3h` / `drop on 3h` | eventos de EXP e drop |
 | `restart <serviço\|mapa>` | reinicia um serviço ou mapa |
 | `backup` | cópia do banco de contas em `backups\` |
+| `anunciar <texto>` | aviso para todos os jogadores online |
+| `reiniciar 10m` / `exit 10m` | reinicia ou desliga avisando os jogadores antes (`cancelar` desfaz) |
 | `atualizacao publicar` | publica as atualizações do client que estão em `atualizador\novos\` |
+
+**Reinício diário:** com `restart-schedule=05:00` no `server.properties`,
+o servidor reinicia sozinho todo dia nesse horário, avisando os jogadores
+10 minutos antes (`restart-warning`).
 
 **Backups:** faça cópias regulares do `accounts.db` (comando `backup`) e da
 pasta `run\gamedbd\` (personagens; copie com o servidor desligado).
