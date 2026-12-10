@@ -5,6 +5,22 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## Próxima versão
+
+**Atualizador do client**
+
+- O pwserver distribui atualizações do client para o patcher do jogo
+  (`patcher\patcher.exe`), que baixa e instala os arquivos sozinho, dentro
+  ou fora dos pacotes `.pck`.
+- Comando novo `atualizacao`: mostra a versão atual; `atualizacao publicar`
+  publica o que está em `atualizador\novos\` como uma versão nova.
+- As atualizações são assinadas com `atualizador\chave-privada.pem`, e o
+  patcher só aceita as assinadas pela chave correspondente.
+- Seção nova no `server.properties`, "ATUALIZADOR DO CLIENT":
+  `update-server` (padrão `false`), `update-port` (padrão `29080`),
+  `update-pid` (padrão `101`) e `update-base-version` (padrão `2`).
+- O passo a passo está na seção "Atualizador do client" do `LEIA-ME.txt`.
+
 ## 2.0
 
 **Logs separados e detalhados**

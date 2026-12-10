@@ -179,6 +179,7 @@ usados:
 | `exp 2 3h` / `drop on 3h` | eventos de EXP e drop |
 | `restart <serviço\|mapa>` | reinicia um serviço ou mapa |
 | `backup` | cópia do banco de contas em `backups\` |
+| `atualizacao publicar` | publica as atualizações do client que estão em `atualizador\novos\` |
 
 **Backups:** faça cópias regulares do `accounts.db` (comando `backup`) e da
 pasta `run\gamedbd\` (personagens; copie com o servidor desligado).
@@ -190,6 +191,13 @@ cada inicialização.
 **Ping:** o glinkd envia os pacotes em intervalos que mudam com o número de
 jogadores (`sender_interval_steps` em `templates\glinkd\gamesys.conf`).
 Veja a seção "Ping e intervalo de envio" do `LEIA-ME.txt`.
+
+**Atualizar o client dos jogadores:** com `update-server=true`, o
+pwserver distribui arquivos novos do client e o patcher do jogo
+(`patcher\patcher.exe`) os instala sozinho. Coloque os arquivos em
+`atualizador\novos\` e digite `atualizacao publicar`. A preparação (chave,
+`updateserver.txt` do patcher, porta 29080) está na seção "Atualizador do
+client" do `LEIA-ME.txt`.
 
 ## 10. Atualizar o servidor
 
@@ -218,6 +226,7 @@ Veja a seção "Ping e intervalo de envio" do `LEIA-ME.txt`.
 | Jogador preso | `unstuck <roleid>` (o jogador precisa estar online). |
 | "Repetição de login, a conta está bloqueada" | Espere alguns segundos ou derrube a conta com `kick <conta>`. |
 | Compilação travando o PC | Use `build.bat -j 4` (ou menos). |
+| Patcher: "Servidor de atualização falhou" | `update-server=false`, endereço errado no `patcher\server\updateserver.txt` ou porta 29080 bloqueada no firewall. |
 | Leilão: "o salão de vendas não está aberto" | O `auctionid.txt` do servidor não bate com o do client. Veja "Problemas comuns" no LEIA-ME. |
 
 O log principal de cada execução fica em `logs\latest.log` (início e parada

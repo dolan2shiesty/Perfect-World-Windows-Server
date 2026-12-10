@@ -69,6 +69,7 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 | `players.cpp/.h` | comandos sobre jogadores: `give`, `gold`, `unstuck`, `tp` |
 | `actions.cpp/.h` | texto dos logs `jogadores`, `gm` e `chat`, a partir das linhas marcadas dos serviços |
 | `events.cpp/.h` | eventos de EXP e drop |
+| `updater.cpp/.h` | atualizador do client: comando `atualizacao`, publicação assinada e o servidor HTTP que o patcher do jogo acessa |
 | `services.h` | os serviços: pastas de trabalho, geração dos `gamesys.conf`, ordem de início e parada, watchdog, mapas, leitura da saída de cada serviço |
 | `auth.h` | auth embutido (substitui o `gauthd`): login, lista de online, correio, gold |
 | `accounts.h` | banco de contas `accounts.db` (SQLite); o formato está em [ACCOUNTS-DB.md](win32/pwserver/ACCOUNTS-DB.md) |
