@@ -14,6 +14,13 @@ são acrescentadas sozinhas ao `server.properties` no primeiro início.
   classe, como na versão 1.2.6; a janela de habilidades (R) deixa de
   comprar à distância.
 
+**Nomes dos mapas**
+
+- `is40` passa a se chamar "Palácio Subterrâneo de Morai/Base Clã" (o mapa
+  também tem partes da base de clã).
+- `arena01` a `arena04` são as arenas das cidades: Cidade das Espadas
+  (onde acontece o Teatro Sangrento), das Feras, das Plumas e do Dragão.
+
 ## 2.3
 
 **Segurança**
