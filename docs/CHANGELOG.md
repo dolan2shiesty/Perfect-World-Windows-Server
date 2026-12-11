@@ -14,6 +14,12 @@ são acrescentadas sozinhas ao `server.properties` no primeiro início.
   classe, como na versão 1.2.6; a janela de habilidades (R) deixa de
   comprar à distância.
 
+**Segurança**
+
+- O `ptemplate.conf` padrão (usado quando o `gamed` não traz um) vem com
+  `debug_command_mode = inactive`: os comandos de teste do mapa ficam
+  desligados. Um `gamed\ptemplate.conf` existente não é alterado.
+
 **Nomes dos mapas**
 
 - `is40` passa a se chamar "Palácio Subterrâneo de Morai/Base Clã" (o mapa
