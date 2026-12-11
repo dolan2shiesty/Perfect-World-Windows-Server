@@ -73,6 +73,7 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 | `shutdown.cpp/.h` | `anunciar`, e o reinício e desligamento com contagem regressiva (`reiniciar`, `exit <tempo>`, `restart-schedule`) |
 | `updater.cpp/.h` | atualizador do client: comando `atualizacao`, publicação assinada e o servidor HTTP que o patcher do jogo acessa |
 | `services.h` | os serviços: pastas de trabalho, geração dos `gamesys.conf`, ordem de início e parada, watchdog, mapas, leitura da saída de cada serviço |
+| `mapnames.h` | nomes em português dos mapas, usados para criar o `gamed\maps.txt` quando ele não existe |
 | `auth.h` | auth embutido (substitui o `gauthd`): login (com os banimentos), lista de online, correio, gold |
 | `accounts.h` | banco de contas `accounts.db` (SQLite); o formato está em [ACCOUNTS-DB.md](win32/pwserver/ACCOUNTS-DB.md) |
 | `gnet.h` | formato de rede GNET e RPCs avulsas aos serviços |

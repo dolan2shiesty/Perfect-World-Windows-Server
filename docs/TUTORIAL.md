@@ -94,9 +94,10 @@ build-win32\dist\
    experiência e os itens ficam errados e o client pode fechar. Na dúvida,
    copie os do client para `gamed\config\` (guarde os originais).
    O mesmo vale para a loja: `gshopsev.data` e `gshopsev1.data`.
-4. Opcional: crie `gamed\maps.txt` com os nomes dos mapas, uma linha por
-   mapa (`is05=Nome do mapa`). Os nomes aparecem nos comandos `maps`,
-   `start` e `stop`.
+4. `gamed\maps.txt` guarda os nomes dos mapas, uma linha por mapa
+   (`is05=Nome do mapa`). Se ele não existir, o pwserver cria um com os
+   mapas do `gs.conf` no primeiro início; edite os nomes à vontade. Eles
+   aparecem nos comandos `maps`, `start` e `stop`.
 
 Resultado:
 

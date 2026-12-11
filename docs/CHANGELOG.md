@@ -14,6 +14,19 @@ são acrescentadas sozinhas ao `server.properties` no primeiro início.
   funcionar só para contas GM. Antes, com essa opção ligada, qualquer
   jogador com um client modificado podia criar dinheiro, subir de nível e
   pegar itens. Recomendado: deixe `debug_command_mode = inactive`.
+- A arena 3x3/6x6 fica desligada: nenhum mapa do servidor a recebe, e o
+  pedido de ingresso dava um item de graça a qualquer jogador. Os pedidos
+  de fila, de aceitar a luta e de ingresso agora são recusados.
+
+**Nomes dos mapas**
+
+- Se `gamed\maps.txt` não existir, o pwserver cria um com os mapas do
+  `gs.conf`, já com os nomes em português dos mapas que conhece. Um
+  `maps.txt` existente nunca é alterado. A lista antiga em inglês, com
+  mapas que a maioria dos pacotes não tem, saiu.
+- O `gs.conf` padrão (usado quando o `gamed` não traz um) não tem mais
+  `gs02__` (cópia desligada do mundo principal) nem `a106` (mapa que o
+  client 1.5.3 não tem).
 
 ## 2.2
 
