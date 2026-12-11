@@ -408,6 +408,10 @@ inline int remote_off_bit(int service_type)
 
 #define ARENA_TICKET_ITEM 60050
 
+// The 3v3/6v6 arena has no map on this server, so it stays off: queue, accept and
+// ticket requests are refused (the ticket would hand out a free item 60050).
+#define ARENA_ENABLED 0
+
 #define ITEM_POPPET_DUMMY_ID4 48764	  // INFINITE PROTECTION POPPET DUMMY
 #define ITEM_TRANSMITSCROLL_ID1 48765 // INFINITE TELEPORT STONE
 #define WORLD_SPEAKER_ID3 48763		  // INFINITE WORLDSPEAKER

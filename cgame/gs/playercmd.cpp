@@ -4745,6 +4745,7 @@ int gplayer_controller::CommandHandler(int cmd_type, const void *buf, size_t siz
 	break;
 	case C2S::ARENA_REQUEST_BATTLE_QUEUE:
 	{
+		if (!ARENA_ENABLED) { error_cmd(S2C::ERR_SERVICE_UNAVILABLE); break; }
 		C2S::CMD::arena_request_battle_queue &arbq = *(C2S::CMD::arena_request_battle_queue *)buf;
 		if (size != sizeof(C2S::CMD::arena_request_battle_queue))
 		{
@@ -4765,6 +4766,7 @@ int gplayer_controller::CommandHandler(int cmd_type, const void *buf, size_t siz
 
 	case C2S::ARENA_ACCEPT_BATTLE:
 	{
+		if (!ARENA_ENABLED) { error_cmd(S2C::ERR_SERVICE_UNAVILABLE); break; }
 		C2S::CMD::arena_accept_battle &arat = *(C2S::CMD::arena_accept_battle *)buf;
 		if (size != sizeof(C2S::CMD::arena_accept_battle))
 		{
@@ -4798,6 +4800,7 @@ int gplayer_controller::CommandHandler(int cmd_type, const void *buf, size_t siz
 	break;
 	case C2S::ARENA_TICKET_CREATE:
 	{
+		if (!ARENA_ENABLED) { error_cmd(S2C::ERR_SERVICE_UNAVILABLE); break; }
 		gplayer_imp *pImp = (gplayer_imp *)_imp;
 
 		if (!pImp->_cooldown.TestCoolDown(COOLDOWN_INDEX_ARENA_TICKET_REQUEST)){
