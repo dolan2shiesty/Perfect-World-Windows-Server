@@ -36,6 +36,19 @@ originais como gs.conf.linux / gsalias.conf.linux. Sem ela, todos os outros
 serviços sobem normalmente (login, banco, facções), mas o gs não inicia e
 não é possível entrar em um mapa.
 
+Os dados do servidor precisam ser os mesmos do client:
+  - config\elements.data e config\tasks.data iguais aos do element\data\
+    do client (senão itens, missões e EXP ficam errados e o client pode
+    fechar);
+  - os portais e áreas de cada mapa (config\<mapa>\region.sev e
+    precinct.sev) da mesma versão que os do client (element\maps\<mapa>\
+    region.clt e precinct.clt). Veja "Os dados do mapa da zona não estão
+    em sincronia" em Problemas comuns.
+
+Em gamed\ptemplate.conf, deixe  debug_command_mode = inactive : com
+active, as contas GM podem usar os comandos de teste do mapa (criar
+dinheiro, subir de nível, pegar itens).
+
 Os nomes dos mapas mostrados no comando maps vêm de gamed\maps.txt
 (uma linha por mapa:  is05=Nome do mapa). Se ele não existir, o pwserver cria
 um com os mapas do gs.conf, já com os nomes em português dos mapas que conhece;
@@ -76,7 +89,9 @@ Jogadores
   gold <conta> <quantidade>        envia gold da loja para a conta (ex: gold minhaconta 1000)
   unstuck <roleid>                 leva o jogador (online) para a cidade mais próxima
   tp <roleid> <mapa>               leva o jogador (online) para um ponto seguro do mapa
-                                   (ex: tp 1024 is61). O mapa precisa estar ligado.
+                                   (ex: tp 1024 is61). O jogador também pode ser o
+                                   nome do personagem ou a conta, e o mapa o número
+                                   dele (ex: tp 1024 122). O mapa precisa estar ligado.
                                    Um GM entra em campos de batalha (is44-47, is71)
                                    mesmo sem batalha ativa
 
@@ -517,6 +532,15 @@ Patcher: "Servidor de atualização ocupado"
   A versão do client é maior que a do servidor (por exemplo, depois de
   recomeçar o atualizador do zero). Volte o config\element\version.sw do
   client para a versão do servidor.
+
+Jogo: "Os dados do mapa da zona não estão em sincronia com o servidor"
+  O client compara os portais e as áreas do mapa (element\maps\<mapa>\
+  region.clt e precinct.clt) com os do servidor (gamed\config\<mapa>\
+  region.sev e precinct.sev) ao entrar nele. A mensagem aparece quando são
+  de versões diferentes; o jogo continua, mas portais e áreas podem não
+  bater (portais que não funcionam ou levam a outro lugar, áreas
+  seguras e de cidade diferentes).
+  Use os arquivos do mesmo pacote no client e no servidor.
 
 O mapa não inicia
   Veja o resumo do mapa em logs\latest.log e as mensagens completas em

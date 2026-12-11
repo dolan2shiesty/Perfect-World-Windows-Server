@@ -234,6 +234,7 @@ parte do client (não vem com o servidor). O passo a passo está na seção
 | `a porta 29000 ja esta em uso` | Outro servidor (ou outro pwserver) está rodando. Feche-o. |
 | O gs não inicia / não dá para entrar no mapa | Falta a pasta `gamed` ou o `gamed-dir` do `server.properties` aponta para o lugar errado. |
 | Barra de EXP errada, itens estranhos, client fecha | `elements.data`/`tasks.data` do servidor diferentes dos do client (passo 5). |
+| "Os dados do mapa da zona não estão em sincronia com o servidor" | Os portais e áreas do mapa no client (`element\maps\<mapa>\`) e no servidor (`gamed\config\<mapa>\`) são de versões diferentes. Veja "Problemas comuns" no LEIA-ME. |
 | Mudei um `gamesys.conf` e não fez efeito | A mudança foi feita em `run\`. Faça em `templates\` e reinicie o pwserver. |
 | `restart <serviço>` não pegou a configuração nova | O `restart` não recria a configuração: reinicie o pwserver inteiro. |
 | Jogador preso | `unstuck <roleid>` (o jogador precisa estar online). |
