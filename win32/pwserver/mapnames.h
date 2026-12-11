@@ -43,7 +43,7 @@ inline std::string known_map_name(const std::string &inst)
 		{ "is37", "Morai" },
 		{ "is38", "Vale da Fênix" },
 		{ "is39", "Universo Infinito" },
-		{ "is40", "Palácio Subterrâneo de Morai" },
+		{ "is40", "Palácio Subterrâneo de Morai/Base Clã" },
 		{ "is41", "Universo Infinito Avançado" },
 		{ "is42", "Ravina do Deus da Guerra (Interservidor)" },
 		{ "is43", "Lobby NW" },
