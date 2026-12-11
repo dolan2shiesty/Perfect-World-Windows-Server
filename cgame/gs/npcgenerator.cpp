@@ -436,7 +436,9 @@ npc_stubs_manager::LoadTemplate(itemdataman & dataman)
 			nt.npc_data.attack_rule = npc.attack_rule;
 			nt.npc_data.tax_rate = npc.tax_rate ;
 			nt.npc_data.need_domain = npc.domain_related;
-			if(npc.combined_switch & NCS_IGNORE_DISTANCE_CHECK) nt.npc_data.serve_distance_unlimited = true;
+			// pwserver: skill-learn-anywhere=false keeps the skill teachers at normal distance
+			if((npc.combined_switch & NCS_IGNORE_DISTANCE_CHECK) && !(npc.id_skill_service && !skill_learn_anywhere()))
+				nt.npc_data.serve_distance_unlimited = true;
 
 			//处理各种服务
 			if(npc.id_sell_service)

@@ -339,6 +339,21 @@ inline bool combat_swap_blocked(size_t equip_index)
 	return false;
 }
 
+// pwserver (server.properties skill-learn-anywhere = false): PW_SKILL_REMOTE_OFF=1.
+// The class skill teachers then lose their "serve at any distance" flag, so the
+// skill window (R) finds no teacher and skills are bought only next to the NPC
+// (as in 1.2.6). Read once
+inline bool skill_learn_anywhere()
+{
+	static int on = -1;
+	if (on < 0)
+	{
+		const char *e = getenv("PW_SKILL_REMOTE_OFF");
+		on = (e && atoi(e) != 0) ? 0 : 1;
+	}
+	return on != 0;
+}
+
 // pwserver (server.properties pk-min-level): the lowest level that takes part in
 // PK, in PW_PK_MIN_LEVEL, read once. 30 when unset (the original rule: above 29)
 inline int pk_min_level()

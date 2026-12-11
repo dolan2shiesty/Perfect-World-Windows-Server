@@ -178,6 +178,11 @@ REGRAS DE JOGO
                     gamed\ptemplate.conf (logic_level_limit, normalmente
                     105). Ao chegar nele, o personagem para de ganhar EXP.
                     Vale ao reiniciar os mapas
+  skill-learn-anywhere
+                    comprar habilidades pela janela de habilidades (R) de
+                    qualquer lugar do mapa (padrão true). false = como na
+                    versão 1.2.6: só falando com o mestre da classe. Vale ao
+                    reiniciar os mapas
 
 CRIAÇÃO DE PERSONAGEM - raças
   race-human / race-untamed / race-winged-elf / race-tideborn /

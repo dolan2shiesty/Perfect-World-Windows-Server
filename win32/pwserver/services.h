@@ -714,6 +714,13 @@ public:
 		last = now;
 	}
 
+	// skill-learn-anywhere = false -> PW_SKILL_REMOTE_OFF=1 for the gs
+	// (cgame/gs/config.h skill_learn_anywhere)
+	static void set_skill_env()
+	{
+		SetEnvironmentVariableW(L"PW_SKILL_REMOTE_OFF", g_props.getb("skill-learn-anywhere") ? L"0" : L"1");
+	}
+
 	// log-load-warnings / log-performance -> PW_LOG_INFO / PW_LOG_PERF ("1" or "0")
 	// for the gs (cgame/gs/config.h log_info_enabled, log_perf_enabled)
 	static void set_log_env()
@@ -746,6 +753,7 @@ public:
 		set_combat_swap_env();
 		set_max_level_env();
 		set_pk_env();
+		set_skill_env();
 		set_region_env();
 		set_log_env();
 		std::string exe = bin + "\\" + s->exe;

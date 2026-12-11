@@ -5,6 +5,15 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## Próxima versão
+
+**Regras de jogo**
+
+- Opção nova `skill-learn-anywhere` (padrão `true`, como antes): com
+  `false`, as habilidades só são compradas falando com o mestre da
+  classe, como na versão 1.2.6; a janela de habilidades (R) deixa de
+  comprar à distância.
+
 ## 2.3
 
 **Segurança**

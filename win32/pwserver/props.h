@@ -45,6 +45,7 @@ inline const PropDef PROP_DEFS[] = {
 	{ "pk-mandatory",       "true",           "PK obrigatorio: true = todos a partir do pk-min-level ficam sempre com o PK ligado; false = cada jogador liga e desliga o proprio PK. Vale ao reiniciar o servidor" },
 	{ "pk-min-level",       "30",             "Nivel minimo para o PK (1 a 150): abaixo dele o jogador nao ataca nem e atacado por jogadores. Vale ao reiniciar os mapas" },
 	{ "max-level",          "",               "Nivel maximo dos personagens (1 a 150). Vazio = o do gamed\\ptemplate.conf (logic_level_limit, normalmente 105). Vale ao reiniciar os mapas" },
+	{ "skill-learn-anywhere", "true",         "Comprar habilidades pela janela de habilidades (R) de qualquer lugar do mapa. false = so falando com o mestre da classe, como na versao 1.2.6. Vale ao reiniciar os mapas" },
 	{ nullptr, nullptr, "CRIACAO DE PERSONAGEM - racas" },
 	{ "race-human",        "true",           "Criacao de personagem da raca Humanos (Guerreiro e Mago). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
 	{ "race-untamed",      "true",           "Criacao de personagem da raca Barbaros (Barbaro e Feiticeira). false = bloqueada (quem ja existe continua jogando). Vale ao reiniciar o servidor" },
