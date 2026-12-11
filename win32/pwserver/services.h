@@ -2,6 +2,7 @@
 #pragma once
 #include "auth.h"
 #include "actions.h"
+#include "mapnames.h"
 
 void updater_stop();  // updater.cpp
 
@@ -145,6 +146,28 @@ public:
 	bool instance_exists(const std::string &inst)
 	{
 		return !conf_get(gsconf, "World_" + inst, "tag").empty() || !conf_get(gsconf, "Instance_" + inst, "tag").empty();
+	}
+
+	// no gamed\maps.txt: write one from the maps in gs.conf, named from mapnames.h
+	void write_map_names()
+	{
+		std::string text = "# Nomes dos mapas mostrados pelo pwserver (comandos maps, list, start/stop).\n"
+		                   "# Formato: instancia=nome. Pode traduzir/editar a vontade.\n";
+		int n = 0, named = 0;
+		for (const std::string &sec : conf_sections(gsconf)) {
+			std::string inst;
+			if (sec.compare(0, 6, "World_") == 0) inst = sec.substr(6);
+			else if (sec.compare(0, 9, "Instance_") == 0) inst = sec.substr(9);
+			else continue;
+			if (conf_get(gsconf, sec, "tag").empty()) continue;
+			std::string name = known_map_name(lower(inst));
+			text += inst + "=" + name + "\n";
+			++n;
+			if (!name.empty()) ++named;
+		}
+		if (!n) return;
+		if (!write_file(gamed + "\\maps.txt", text)) { WARN("nao foi possivel criar gamed\\maps.txt"); return; }
+		INFO("gamed\\maps.txt criado: %d mapas (%d com nome conhecido)", n, named);
 	}
 
 	std::vector<MapInfo> maps()
@@ -393,9 +416,11 @@ public:
 		bool have_world = file_exists(gamed + "\\config\\elements.data") || file_exists(gamed + "\\config\\npcgen.data");
 		if (start_gs == "true" || (start_gs != "false" && have_world)) {
 			if (!dir_exists(gamed)) make_dirs(gamed);
+			bool had_map_names = file_exists(gamed + "\\maps.txt");
 			copy_tree(templates + "\\gamed", gamed, false);   // gs.conf & co only when missing
 			patch_gamed(zone);
 			read_file(gamed + "\\gs.conf", gsconf);
+			if (!had_map_names) write_map_names();
 			gs_enabled = true;
 			for (const std::string &inst : split(g_props.get("gs-instances"), ',')) {
 				std::string i = trim(inst);

@@ -37,7 +37,9 @@ serviços sobem normalmente (login, banco, facções), mas o gs não inicia e
 não é possível entrar em um mapa.
 
 Os nomes dos mapas mostrados no comando maps vêm de gamed\maps.txt
-(uma linha por mapa:  is05=Nome do mapa).
+(uma linha por mapa:  is05=Nome do mapa). Se ele não existir, o pwserver cria
+um com os mapas do gs.conf, já com os nomes em português dos mapas que conhece;
+depois disso o arquivo é seu e não é mais alterado.
 
 
 Comandos do console
