@@ -22,6 +22,13 @@ junto na pasta pronta (`dist`).
 
 O que mudou em cada versão: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## Client e dados do mundo (gamed)
+
+O client do jogo e a pasta `gamed` (dados do mundo) não fazem parte deste
+repositório. Quem quiser os dois, já preparados para este servidor, pode
+pedir pelo Discord: **@dolan2shiesty**. Um link de download direto será
+colocado aqui no futuro.
+
 ## Compilar no Windows
 
 1. Instale o [MSYS2](https://www.msys2.org) (pasta padrão `C:\msys64`).

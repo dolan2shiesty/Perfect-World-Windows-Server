@@ -32,6 +32,10 @@ servidor, entrar no jogo e manter o servidor no dia a dia.
 - O **client** do jogo, com os mesmos `elements.data` e `tasks.data` do
   servidor (ver [passo 5](#5-montar-a-pasta-do-servidor)).
 
+> O client e a pasta `gamed` já preparados para este servidor podem ser
+> pedidos pelo Discord **@dolan2shiesty**, até haver um link de download
+> direto no [README](../README.md#client-e-dados-do-mundo-gamed).
+
 ## 2. Baixar o código
 
 > **Não quer compilar?** Baixe o zip pronto da versão mais recente em
