@@ -556,3 +556,11 @@ Com o servidor desligado, copie da pasta dist nova:
   templates\            -> templates\ (se a versão nova trouxer mudanças;
                            guarde antes as suas alterações)
 Não substitua accounts.db, run\, gamed\ nem server.properties.
+
+
+Licença
+-------
+O pwserver e as demais partes criadas por este projeto são software livre,
+sob a GNU General Public License v3 (arquivo LICENSE, nesta pasta). O
+código original do servidor Perfect World pertence aos seus respectivos
+donos e não é coberto por essa licença. Detalhes no README do código-fonte.

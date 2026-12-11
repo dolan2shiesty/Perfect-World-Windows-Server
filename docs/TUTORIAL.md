@@ -79,6 +79,7 @@ build-win32\dist\
   bin\             os serviços (gs, glinkd, gdeliveryd, gamedbd...)
   templates\       configurações de cada serviço
   LEIA-ME.txt      guia de comandos e arquivos
+  LICENSE          licença (GPL-3.0)
 ```
 
 > Se o computador travar ou ficar muito lento, limite a compilação
@@ -112,6 +113,7 @@ C:\PW\Servidor\
   templates\
   gamed\           dados do mundo
   LEIA-ME.txt
+  LICENSE
 ```
 
 ## 6. Primeira inicialização

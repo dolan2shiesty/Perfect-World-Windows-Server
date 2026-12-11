@@ -5,6 +5,13 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## Próxima versão
+
+- Licença: as partes criadas por este projeto (pwserver, compatibilidade
+  com o Windows, build e documentação) passam a ser GPL-3.0 (arquivo
+  `LICENSE`, que agora vai junto na pasta do servidor). O código original
+  do servidor Perfect World não é coberto por ela.
+
 ## 2.4
 
 **Regras de jogo**

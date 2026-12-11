@@ -42,7 +42,7 @@ O resultado fica em `build-win32\`:
 | Pasta | Conteúdo |
 |---|---|
 | `build-win32\bin\` | os executáveis compilados |
-| `build-win32\dist\` | o servidor pronto para copiar: `pwserver.exe`, `bin\`, `templates\`, `LEIA-ME.txt` |
+| `build-win32\dist\` | o servidor pronto para copiar: `pwserver.exe`, `bin\`, `templates\`, `LEIA-ME.txt`, `LICENSE` |
 
 Para recompilar só uma parte, use o Ninja direto no shell MINGW32, por
 exemplo `ninja -C build-win32 -j 6 gs glinkd dist`. Limite os jobs (`-j`):
@@ -133,3 +133,24 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 
 Este repositório compila só para Windows. O build Linux original
 (Makefiles e scripts) foi removido; ele continua no histórico do git.
+
+## Licença
+
+As partes criadas por este projeto são software livre, sob a
+[GNU General Public License v3](LICENSE) (GPL-3.0):
+
+- o gerenciador `pwserver` (`win32/pwserver/`);
+- a camada de compatibilidade com o Windows (`win32/compat/`,
+  `win32/include/`);
+- as ferramentas e scripts do build (`win32/tools/`, `win32/dist.cmake`,
+  `win32/setup-msys2.bat`, `build.bat`, `CMakeLists.txt`);
+- a documentação (`README.md`, `docs/`, `win32/LEIA-ME.txt`);
+- as alterações feitas por este projeto no código original.
+
+Copyright (C) 2026 dolan2shiesty e colaboradores.
+
+**O código original do servidor Perfect World** (o restante do repositório,
+como `cnet/`, `cgame/`, `share/`, `iolib/`, `PWSL/`, `cskill/` e as
+configurações em `win32/templates/`) pertence aos seus respectivos donos e
+**não** é coberto por esta licença: este projeto não tem direitos sobre ele
+e não pode licenciá-lo.
