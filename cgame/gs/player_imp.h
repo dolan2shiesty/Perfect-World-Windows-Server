@@ -1266,6 +1266,7 @@ public:
 	virtual void cash_resurrect_info(int cash_need, int cash_left);
 	virtual void body_scale_notify(float scale);
 	virtual void remote_service_flags(int off_mask);
+	virtual void auto_pot_items(int count, const int *items);
 
 	virtual void player_arena_queue_notification(int timestamp_start);
 	virtual void player_arena_queue_cancel(int failure_reason);

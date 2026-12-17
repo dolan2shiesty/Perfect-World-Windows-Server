@@ -1,3 +1,4 @@
+#include "actionlang.h"
 #include "world.h"
 #include "worldmanager.h"
 #include "player_imp.h"
@@ -102,14 +103,14 @@ void UnstuckPlayer(int roleid)
 
 	A3DVECTOR pos;
 	int tag = 0;
-	const char *how = "cidade mais proxima";
+	const char *how = actlog_tr("cidade mais proxima");
 	if(!world_manager::GetInstance()->GetTownPosition(pImp, pPlayer->pos, pos, tag) || tag <= 0)
 	{
 		float fx, fy, fz;
 		const char *e = getenv("PW_FALLBACK_POS");
 		if(!e || sscanf(e, "%f %f %f", &fx, &fy, &fz) != 3)
 		{
-			printf("unstuck: roleid %d - sem cidade proxima e sem fallback-pos\n", roleid);
+			printf(actlog_tr("unstuck: roleid %d - sem cidade proxima e sem fallback-pos\n"), roleid);
 			fflush(stdout);
 			return;
 		}
@@ -123,9 +124,9 @@ void UnstuckPlayer(int roleid)
 		if(pos.y < h) pos.y = h;   // same world: no height fix on the way
 	}
 	if(pImp->LongJump(pos, tag))
-		printf("unstuck: roleid %d enviado para %s (mundo %d, %.0f %.0f %.0f)\n", roleid, how, tag, pos.x, pos.y, pos.z);
+		printf(actlog_tr("unstuck: roleid %d enviado para %s (mundo %d, %.0f %.0f %.0f)\n"), roleid, how, tag, pos.x, pos.y, pos.z);
 	else
-		printf("unstuck: roleid %d nao pode ser movido agora (morto, em combate ou ocupado?)\n", roleid);
+		printf(actlog_tr("unstuck: roleid %d nao pode ser movido agora (morto, em combate ou ocupado?)\n"), roleid);
 	fflush(stdout);
 	GLog::log(GLOG_INFO, "GM: unstuck roleid %d -> tag %d (%f,%f,%f)", roleid, tag, pos.x, pos.y, pos.z);
 }
@@ -148,7 +149,7 @@ void TeleportPlayer(int roleid, int tag, int x, int y, int z, int flags)
 	{
 		if(!pImp->_plane->PosInWorld(pos))
 		{
-			printf("tp: roleid %d - posicao fora do mapa %d\n", roleid, tag);
+			printf(actlog_tr("tp: roleid %d - posicao fora do mapa %d\n"), roleid, tag);
 			fflush(stdout);
 			return;
 		}
@@ -162,7 +163,7 @@ void TeleportPlayer(int roleid, int tag, int x, int y, int z, int flags)
 		// a GM gets a GM-only plane
 		if(!pImp->CheckGMPrivilege())
 		{
-			printf("tp: roleid %d nao e GM - o mapa %d so abre com batalha ativa\n", roleid, tag);
+			printf(actlog_tr("tp: roleid %d nao e GM - o mapa %d so abre com batalha ativa\n"), roleid, tag);
 			fflush(stdout);
 			return;
 		}
@@ -171,9 +172,9 @@ void TeleportPlayer(int roleid, int tag, int x, int y, int z, int flags)
 	else
 		sent = pImp->LongJump(pos, tag);
 	if(sent)
-		printf("tp: roleid %d enviado para o mundo %d (%d %d %d)\n", roleid, tag, x, y, z);
+		printf(actlog_tr("tp: roleid %d enviado para o mundo %d (%d %d %d)\n"), roleid, tag, x, y, z);
 	else
-		printf("tp: roleid %d nao pode ser movido (morto, em combate, ocupado, posicao fora do mapa ou, no Ceu/Inferno, cultivo abaixo de 20)\n", roleid);
+		printf(actlog_tr("tp: roleid %d nao pode ser movido (morto, em combate, ocupado, posicao fora do mapa ou, no Ceu/Inferno, cultivo abaixo de 20)\n"), roleid);
 	fflush(stdout);
 	GLog::log(GLOG_INFO, "GM: tp roleid %d -> tag %d (%d,%d,%d)", roleid, tag, x, y, z);
 }

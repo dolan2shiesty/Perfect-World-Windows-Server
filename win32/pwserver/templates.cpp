@@ -152,7 +152,7 @@ static const char *k_readme =
 static void templates_export(const std::string &tmp, const std::string &dir)
 {
 	make_dirs(dir);
-	write_file(dir + "\\LEIA-ME.txt", k_readme);
+	write_file(dir + "\\" + T("LEIA-ME.txt"), T(k_readme));
 	// files of a previous export (this one, or the old per-gender names)
 	for (const std::string &old : list_xml(dir)) {
 		int rid = 0;
@@ -167,10 +167,10 @@ static void templates_export(const std::string &tmp, const std::string &dir)
 		std::string xml;
 		run_gamedbd(tmp, "exportrole " + std::to_string(rid), xml, false);
 		if (xml.compare(0, 5, "<?xml") != 0) {
-			ERR("  modelo %d (%s): nao foi possivel exportar", rid, k_classes[c]);
+			ERR("  modelo %d (%s): nao foi possivel exportar", rid, T(k_classes[c]));
 			continue;
 		}
-		std::string name = std::to_string(rid) + "_" + k_classes[c] + ".xml";
+		std::string name = std::to_string(rid) + "_" + T(k_classes[c]) + ".xml";
 		if (!write_file(dir + "\\" + name, xml)) { ERR("  nao foi possivel gravar %s", name.c_str()); continue; }
 		INFO("  %s", name.c_str());
 		++ok;
@@ -257,6 +257,8 @@ static void templates_apply(const std::string &live, const std::string &tmp, con
 void templates_command(const std::vector<std::string> &a)
 {
 	std::string sub = a.size() >= 2 ? lower(a[1]) : std::string();
+	if (sub == "export") sub = "exportar";
+	if (sub == "apply") sub = "aplicar";
 	if (sub != "exportar" && sub != "aplicar") {
 		ERR("uso: modelos exportar | modelos aplicar   (veja o LEIA-ME da pasta modelos)");
 		return;

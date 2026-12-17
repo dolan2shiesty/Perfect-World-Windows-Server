@@ -64,9 +64,9 @@ static bool db_dirs(Service *s, DbDirs &d)
 static bool backup_db(Service *s, const std::string &dest, std::string &err)
 {
 	DbDirs d;
-	if (!db_dirs(s, d)) { err = "configuracao do banco nao encontrada"; return false; }
+	if (!db_dirs(s, d)) { err = T("configuracao do banco nao encontrada"); return false; }
 	if (!g_mgr.alive(s)) {
-		if (!dir_exists(d.data)) { err = "banco ainda nao criado"; return false; }
+		if (!dir_exists(d.data)) { err = T("banco ainda nao criado"); return false; }
 		copy_tree(d.data, dest + "\\" + last_part(d.data), true);
 		copy_tree(d.logs, dest + "\\" + last_part(d.logs), true);
 		return true;
@@ -78,7 +78,7 @@ static bool backup_db(Service *s, const std::string &dest, std::string &err)
 	// the checkpoint runs every 10 s; the copy of a few MB takes moments
 	for (int i = 0; i < 1200; ++i) {
 		Sleep(100);
-		if (!g_mgr.alive(s)) { err = "o servico parou durante o backup"; DeleteFileW(widen(trigger).c_str()); return false; }
+		if (!g_mgr.alive(s)) { err = T("o servico parou durante o backup"); DeleteFileW(widen(trigger).c_str()); return false; }
 		for (const std::string &n : sub_dirs(d.backupdir)) {
 			if (old.count(n) || !file_exists(d.backupdir + "\\" + n + "\\backup.ok")) continue;
 			std::string src = d.backupdir + "\\" + n;
@@ -91,7 +91,7 @@ static bool backup_db(Service *s, const std::string &dest, std::string &err)
 		}
 	}
 	DeleteFileW(widen(trigger).c_str());
-	err = "o servico nao fez a copia em 2 minutos (veja o log)";
+	err = T("o servico nao fez a copia em 2 minutos (veja o log)");
 	return false;
 }
 
@@ -99,21 +99,21 @@ static void write_restore_notes(const std::string &dir, const std::vector<std::p
                                 const std::string &clsconfig)
 {
 	std::string t;
-	t += "COMO RESTAURAR ESTE BACKUP\r\n";
+	t += T("COMO RESTAURAR ESTE BACKUP\r\n");
 	t += "==========================\r\n\r\n";
-	t += "1. Desligue o servidor (comando exit no pwserver).\r\n";
-	t += "2. Guarde uma copia do estado atual antes de substituir.\r\n";
-	t += "3. Copie, substituindo:\r\n";
+	t += T("1. Desligue o servidor (comando exit no pwserver).\r\n");
+	t += T("2. Guarde uma copia do estado atual antes de substituir.\r\n");
+	t += T("3. Copie, substituindo:\r\n");
 	t += "     accounts.db  ->  " + g_accounts.file() + "\r\n";
 	for (auto &p : dbs) {
 		t += "     " + p.first + "\\" + last_part(p.second.data) + "  ->  " + p.second.data + "\r\n";
 		t += "     " + p.first + "\\" + last_part(p.second.logs) + "  ->  " + p.second.logs + "\r\n";
 	}
 	if (!clsconfig.empty())
-		t += "     gamedbd\\clsconfig  ->  " + clsconfig + "   (modelos dos personagens iniciais)\r\n";
-	t += "   (apague antes o conteudo das pastas de destino, para nao misturar arquivos)\r\n";
-	t += "4. Ligue o servidor.\r\n";
-	write_file(dir + "\\RESTAURAR.txt", t);
+		t += "     gamedbd\\clsconfig  ->  " + clsconfig + T("   (modelos dos personagens iniciais)\r\n");
+	t += T("   (apague antes o conteudo das pastas de destino, para nao misturar arquivos)\r\n");
+	t += T("4. Ligue o servidor.\r\n");
+	write_file(dir + "\\" + T("RESTAURAR.txt"), t);
 }
 
 // automatic backups beyond backup-keep, oldest first

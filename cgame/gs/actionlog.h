@@ -14,6 +14,7 @@
 #include "player_imp.h"
 #include "worldmanager.h"
 #include "config.h"
+#include "actionlang.h"
 
 namespace actlog
 {
@@ -82,7 +83,7 @@ inline std::string money(long long m)
 		if (i && (s.size() - i) % 3 == 0) out += '.';
 		out += s[i];
 	}
-	return (m < 0 ? "-" : "") + out + (m == 1 ? " moeda" : " moedas");
+	return (m < 0 ? "-" : "") + out + actlog_tr(m == 1 ? " moeda" : " moedas");
 }
 
 // "Fulano (1024)"
@@ -122,7 +123,7 @@ inline std::string npc(world *plane, const XID &id)
 	if (tid <= 0) return std::string();
 	DATA_TYPE dt = DT_INVALID;
 	world_manager::GetDataMan().get_data_ptr((unsigned)tid, ID_SPACE_ESSENCE, dt);
-	return std::string(dt == DT_MONSTER_ESSENCE ? "monstro " : "NPC ") + name(tid);
+	return std::string(dt == DT_MONSTER_ESSENCE ? actlog_tr("monstro ") : "NPC ") + name(tid);
 }
 
 // the NPC the player is talking to (shops, crafting): with_npc(imp, " do") ->
@@ -130,19 +131,19 @@ inline std::string npc(world *plane, const XID &id)
 inline std::string with_npc(gplayer_imp *imp, const char *prep)
 {
 	std::string n = npc(imp->_plane, imp->GetProviderID());
-	return n.empty() ? std::string() : prep + (" " + n);
+	return n.empty() ? std::string() : actlog_tr(prep) + (" " + n);
 }
 
 // storage of PlayerInvItemToTrash and friends
 inline const char *box(int where)
 {
 	switch (where) {
-	case gplayer_imp::IL_TRASH_BOX:      return "armaz\xc3\xa9m";
-	case gplayer_imp::IL_TRASH_BOX2:     return "armaz\xc3\xa9m de materiais";
-	case gplayer_imp::IL_TRASH_BOX3:     return "armaz\xc3\xa9m de trajes";
-	case gplayer_imp::IL_USER_TRASH_BOX: return "ba\xc3\xba da conta";
-	case gplayer_imp::IL_TRASH_BOX4:     return "armaz\xc3\xa9m de cartas";
-	default:                             return "armaz\xc3\xa9m";
+	case gplayer_imp::IL_TRASH_BOX:      return actlog_tr("armaz\xc3\xa9m");
+	case gplayer_imp::IL_TRASH_BOX2:     return actlog_tr("armaz\xc3\xa9m de materiais");
+	case gplayer_imp::IL_TRASH_BOX3:     return actlog_tr("armaz\xc3\xa9m de trajes");
+	case gplayer_imp::IL_USER_TRASH_BOX: return actlog_tr("ba\xc3\xba da conta");
+	case gplayer_imp::IL_TRASH_BOX4:     return actlog_tr("armaz\xc3\xa9m de cartas");
+	default:                             return actlog_tr("armaz\xc3\xa9m");
 	}
 }
 
@@ -159,7 +160,7 @@ inline void player(gplayer_imp *imp, const char *fmt, ...)
 	char text[1024];
 	va_list ap;
 	va_start(ap, fmt);
-	vsnprintf(text, sizeof(text), fmt, ap);
+	vsnprintf(text, sizeof(text), actlog_tr(fmt), ap);
 	va_end(ap);
 	std::string line = "@@act " + who(imp) + " " + text + "\n";
 	fwrite(line.data(), 1, line.size(), stdout);

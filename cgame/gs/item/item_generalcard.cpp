@@ -78,6 +78,7 @@ void generalcard_item::OnRefreshItem()
 
 bool generalcard_item::VerifyRequirement(item_list & list, gactive_imp* imp)
 {
+	if(remote_off_mask() & REMOTE_OFF_CARDS) return false;	// pwserver: cards = false
 	if(list.GetLocation() == item::BODY)
 	{
 		return imp->GetHistoricalMaxLevel() >= _ess.require_level

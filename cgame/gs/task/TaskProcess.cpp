@@ -1193,6 +1193,7 @@ long _ConvertPeriod(long lPeriod, TaskInterface* pTask)
 // pwserver: completed tasks and their rewards in logs\jogadores (see
 // ../actionlog.h). "{p:id}", "{i:id}" and "{m:n}" are written out by pwserver
 // (character name, item name, "1.234 moedas"). PW_LOG_ACTIONS=0 turns it off.
+#include "../actionlang.h"
 static bool pw_actlog_on()
 {
 	static int on = -1;
@@ -1221,7 +1222,7 @@ static std::string pw_task_name(const ATaskTempl *t, unsigned long id)
 	}
 	char b[32];
 	snprintf(b, sizeof(b), " [%lu]", id);
-	return (out.empty() ? std::string("miss\xc3\xa3" "o") : out) + b;
+	return (out.empty() ? std::string(actlog_tr("miss\xc3\xa3" "o")) : out) + b;
 }
 
 inline void _DeliverItem(
@@ -1237,7 +1238,7 @@ inline void _DeliverItem(
 	TaskInterface::WriteLog(pTask->GetPlayerId(), ulTask, 1, log);
 	if (pw_actlog_on())
 	{
-		printf("@@act {p:%d} recebeu %lux {i:%lu} da miss\xc3\xa3" "o %s\n", pTask->GetPlayerId(), ulCount,
+		printf(actlog_tr("@@act {p:%d} recebeu %lux {i:%lu} da miss\xc3\xa3" "o %s\n"), pTask->GetPlayerId(), ulCount,
 		       (unsigned long)wi.m_ulItemTemplId, pw_task_name(GetTaskTemplMan()->GetTaskTemplByID(ulTask), ulTask).c_str());
 		fflush(stdout);
 	}
@@ -1384,12 +1385,12 @@ unsigned long ATaskTempl::DeliverByAwardData(
 		std::string rw;
 		char nb[64];
 		if (ulGold) { snprintf(nb, sizeof(nb), "{m:%lu}", ulGold); rw += nb; }
-		if (ulExp) { snprintf(nb, sizeof(nb), "%lu de experi\xc3\xaa" "ncia", ulExp); rw += (rw.empty() ? "" : ", ") + std::string(nb); }
-		if (ulSP) { snprintf(nb, sizeof(nb), "%lu de SP", ulSP); rw += (rw.empty() ? "" : ", ") + std::string(nb); }
-		if (lRepu) { snprintf(nb, sizeof(nb), "%ld de reputa\xc3\xa7\xc3\xa3" "o", lRepu); rw += (rw.empty() ? "" : ", ") + std::string(nb); }
+		if (ulExp) { snprintf(nb, sizeof(nb), actlog_tr("%lu de experi\xc3\xaa" "ncia"), ulExp); rw += (rw.empty() ? "" : ", ") + std::string(nb); }
+		if (ulSP) { snprintf(nb, sizeof(nb), actlog_tr("%lu de SP"), ulSP); rw += (rw.empty() ? "" : ", ") + std::string(nb); }
+		if (lRepu) { snprintf(nb, sizeof(nb), actlog_tr("%ld de reputa\xc3\xa7\xc3\xa3" "o"), lRepu); rw += (rw.empty() ? "" : ", ") + std::string(nb); }
 		printf("@@act {p:%d} %s %s%s%s\n", pTask->GetPlayerId(),
-		       pEntry->IsSuccess() ? "concluiu a miss\xc3\xa3" "o" : "falhou na miss\xc3\xa3" "o",
-		       pw_task_name(this, m_ID).c_str(), rw.empty() ? "" : " e recebeu ", rw.c_str());
+		       actlog_tr(pEntry->IsSuccess() ? "concluiu a miss\xc3\xa3" "o" : "falhou na miss\xc3\xa3" "o"),
+		       pw_task_name(this, m_ID).c_str(), rw.empty() ? "" : actlog_tr(" e recebeu "), rw.c_str());
 		fflush(stdout);
 	}
 

@@ -87,14 +87,14 @@ bool sign(const std::string &text, std::string &signed_text, std::string &err)
 {
 	std::string pem;
 	if (!read_file(dir() + "\\chave-privada.pem", pem)) {
-		err = "falta a chave atualizador\\chave-privada.pem";
+		err = T("falta a chave atualizador\\chave-privada.pem");
 		return false;
 	}
 	BIO *b = BIO_new_mem_buf(pem.data(), (int)pem.size());
 	EVP_PKEY *key = PEM_read_bio_PrivateKey(b, nullptr, nullptr, nullptr);
 	BIO_free(b);
 	if (!key) {
-		err = "a chave atualizador\\chave-privada.pem nao e uma chave RSA valida";
+		err = T("a chave atualizador\\chave-privada.pem nao e uma chave RSA valida");
 		return false;
 	}
 	EVP_MD_CTX *ctx = EVP_MD_CTX_new();
@@ -110,7 +110,7 @@ bool sign(const std::string &text, std::string &signed_text, std::string &err)
 	EVP_MD_CTX_free(ctx);
 	EVP_PKEY_free(key);
 	if (!ok || sig.size() > 256) {
-		err = "nao foi possivel assinar (chave maior que 2048 bits?)";
+		err = T("nao foi possivel assinar (chave maior que 2048 bits?)");
 		return false;
 	}
 	std::string b64(4 * ((sig.size() + 2) / 3) + 1, '\0');
@@ -160,19 +160,19 @@ bool ensure_keys(std::string &err)
 		BIO *b = BIO_new_mem_buf(pem.data(), (int)pem.size());
 		key = PEM_read_bio_PrivateKey(b, nullptr, nullptr, nullptr);
 		BIO_free(b);
-		if (!key) { err = "a chave atualizador\\chave-privada.pem nao e uma chave RSA valida"; return false; }
+		if (!key) { err = T("a chave atualizador\\chave-privada.pem nao e uma chave RSA valida"); return false; }
 	} else {
 		key = EVP_RSA_gen(2048);
 		BIO *b = BIO_new(BIO_s_mem());
 		if (!key || !PEM_write_bio_PrivateKey(b, key, nullptr, nullptr, 0, nullptr, nullptr)) {
 			BIO_free(b); EVP_PKEY_free(key);
-			err = "nao foi possivel criar a chave do atualizador";
+			err = T("nao foi possivel criar a chave do atualizador");
 			return false;
 		}
 		char *d; long n = BIO_get_mem_data(b, &d);
 		bool ok = write_file(priv, std::string(d, n));
 		BIO_free(b);
-		if (!ok) { EVP_PKEY_free(key); err = "nao foi possivel gravar " + priv; return false; }
+		if (!ok) { EVP_PKEY_free(key); err = T("nao foi possivel gravar ") + priv; return false; }
 		logf("atualizacao", C_WHITE, "chave nova criada: atualizador\\chave-privada.pem - guarde uma copia e nunca a distribua");
 	}
 	BIO *b = BIO_new(BIO_s_mem());
@@ -181,9 +181,9 @@ bool ensure_keys(std::string &err)
 	std::string public_pem(d, ok ? n : 0), old;
 	BIO_free(b);
 	EVP_PKEY_free(key);
-	if (!ok) { err = "nao foi possivel ler a chave publica"; return false; }
+	if (!ok) { err = T("nao foi possivel ler a chave publica"); return false; }
 	if (!(read_file(pub, old) && old == public_pem) && !write_file(pub, public_pem)) {
-		err = "nao foi possivel gravar " + pub;
+		err = T("nao foi possivel gravar ") + pub;
 		return false;
 	}
 	return true;
@@ -203,20 +203,20 @@ std::string write_client_files(std::string &err)
 	std::string out = dir() + "\\client", srv = out + "\\patcher\\server";
 	std::string name = g_props.get("server-name"), pub;
 	name.erase(std::remove(name.begin(), name.end(), '"'), name.end());
-	if (trim(name).empty()) name = "Servidor";
+	if (trim(name).empty()) name = T("Servidor");
 	std::string url = "http://" + public_address() + ":" + std::to_string(g_props.geti("update-port")) + "/";
 	make_dirs(srv);
 	if (!read_file(dir() + "\\chave-publica.pem", pub) || !write_file(srv + "\\chave-publica.pem", pub) ||
 	    !write_file(srv + "\\updateserver.txt", utf16le("\"" + name + "\"\t\t\"" + url + "\"\r\n")) ||
-	    !write_file(out + "\\COMO-USAR.txt",
-	        "Copie a pasta patcher daqui para dentro da pasta do jogo (a que tem element\\ e patcher\\),\r\n"
+	    !write_file(out + "\\" + T("COMO-USAR.txt"),
+	        T("Copie a pasta patcher daqui para dentro da pasta do jogo (a que tem element\\ e patcher\\),\r\n"
 	        "substituindo os arquivos. Depois abra o jogo pelo patcher\\patcher.exe.\r\n\r\n"
-	        "  patcher\\server\\updateserver.txt   o endereco deste servidor: " + url + "\r\n"
+	        "  patcher\\server\\updateserver.txt   o endereco deste servidor: ") + url + T("\r\n"
 	        "  patcher\\server\\chave-publica.pem  a chave que confirma que as atualizacoes vem deste servidor\r\n\r\n"
 	        "O endereco e o do PC do servidor na rede local. Para jogadores pela internet, ponha o IP\r\n"
 	        "publico em update-address no server.properties e reinicie o pwserver: esta pasta e\r\n"
-	        "recriada a cada inicio.\r\n")) {
-		err = "nao foi possivel gravar " + out;
+	        "recriada a cada inicio.\r\n"))) {
+		err = T("nao foi possivel gravar ") + out;
 		return "";
 	}
 	return url;
@@ -270,7 +270,7 @@ bool write_site(const std::vector<Entry> &h, std::string &err)
 	int now = current_version(h), base = base_version();
 	make_dirs(site() + "\\info");
 	if (!write_file(site() + "\\info\\pid", std::to_string(std::max(1, g_props.geti("update-pid"))))) {
-		err = "nao foi possivel gravar " + site() + "\\info";
+		err = T("nao foi possivel gravar ") + site() + "\\info";
 		return false;
 	}
 	std::string el = site() + "\\element";
@@ -283,13 +283,13 @@ bool write_site(const std::vector<Entry> &h, std::string &err)
 		std::string head = "# " + std::to_string(from < base ? 0 : from) + " " + std::to_string(now) + "\n";
 		if (!sign(head + list_lines(changes_since(h, from < base ? 0 : from)), text, err) ||
 		    !write_file(el + "\\v-" + std::to_string(k) + ".inc", text)) {
-			if (err.empty()) err = "nao foi possivel gravar " + el;
+			if (err.empty()) err = T("nao foi possivel gravar ") + el;
 			return false;
 		}
 	}
 	if (!sign("# " + std::to_string(now) + "\n" + list_lines(changes_since(h, 0)), text, err) ||
 	    !write_file(el + "\\files.md5", text) || !write_file(el + "\\version", std::to_string(now) + " 0\n")) {
-		if (err.empty()) err = "nao foi possivel gravar " + el;
+		if (err.empty()) err = T("nao foi possivel gravar ") + el;
 		return false;
 	}
 	return true;
@@ -382,7 +382,7 @@ void publish()
 	remove_tree(novos);
 	make_dirs(novos);
 	logf("atualizacao", C_GREEN, "versao %d publicada: %d arquivo(s) novo(s)%s", next, (int)added.size(),
-	     same.empty() ? "" : (" (" + std::to_string(same.size()) + " iguais ao publicado, ignorados)").c_str());
+	     same.empty() ? "" : (" (" + std::to_string(same.size()) + T(" iguais ao publicado, ignorados)")).c_str());
 	for (const Entry &e : added) logf("atualizacao", C_WHITE, "  %s", e.path.c_str());
 	INFO("atualizacao: os jogadores recebem ao abrir o patcher (patcher\\patcher.exe)");
 }
@@ -527,7 +527,7 @@ void updater_stop()
 void updater_command(const std::string &arg)
 {
 	if (!g_props.getb("update-server")) { INFO("atualizador desligado (update-server=false no server.properties)"); return; }
-	if (arg == "publicar") { publish(); return; }
+	if (arg == "publicar" || arg == "publish") { publish(); return; }
 	if (!arg.empty()) { ERR("uso: atualizacao [publicar]"); return; }
 	std::vector<Entry> h = load_history();
 	std::vector<std::string> novos;

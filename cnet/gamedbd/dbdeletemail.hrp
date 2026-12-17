@@ -71,6 +71,11 @@ class DBDeleteMail : public Rpc
 								((attr&(1<<_MA_ATTACH_MONEY)) ? "item e moedas" : "item") :
 								((attr&(1<<_MA_ATTACH_MONEY)) ? "moedas" : "conteudo reservado");
 							int left = MAIL_DELETE_PROTECT_SECONDS-age;
+							const char *lang = getenv("PW_LANG");   // pwserver: server.properties language
+							if (lang && strncmp(lang, "pt", 2))
+								Log::log(LOG_WARNING,"Mail: roleid=%d tried to delete letter %d with an attachment, "
+									"protected for %d min %02d s more\n", arg->roleid, arg->mailid[i], left/60, left%60);
+							else
 							Log::log(LOG_WARNING,"Correio: roleid=%d tentou apagar a carta %d com anexo (%s), "
 								"protegida por mais %d min %02d s (cartas com anexo so podem ser apagadas "
 								"1 minuto apos o envio)\n", arg->roleid, arg->mailid[i], what, left/60, left%60);

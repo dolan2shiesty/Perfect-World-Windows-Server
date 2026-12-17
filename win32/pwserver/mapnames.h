@@ -103,6 +103,6 @@ inline std::string known_map_name(const std::string &inst)
 		{ "arena05", "Nirvana (old)" },
 	};
 	for (const auto &n : names)
-		if (inst == n[0]) return n[1];
+		if (inst == n[0]) return T(n[1]);
 	return std::string();
 }

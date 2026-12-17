@@ -1,16 +1,36 @@
 # Histórico de versões
 
+**Português** | [English](CHANGELOG.en.md) | [中文](CHANGELOG.zh.md)
+
 Para atualizar um servidor instalado, com ele desligado: copie
 `pwserver.exe` e `bin\*.exe` por cima dos antigos. Não substitua
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
-## Próxima versão
+## 2.5
 
+- Idiomas: o console, os avisos aos jogadores, os logs e o
+  `server.properties` saem em português, inglês ou chinês (opção nova
+  `language`: `pt-br`, `en` ou `zh`). Um servidor já instalado continua em
+  português. A documentação também está nos três idiomas.
+- Os comandos em português aceitam o nome em inglês: `announce`, `reboot`,
+  `cancel`, `templates export`/`apply` e `update publish`.
+- Opções novas `astrolabe`, `meridian` e `cards` (padrão `true`): com
+  `false`, o sistema fica bloqueado e o bônus de quem já o tem é suspenso.
+  Nada é apagado: tudo volta ao religar.
+- Opções novas `auto-pot` (padrão `true`) e `auto-pot-items`: desligam o
+  uso automático de poções, ou escolhem quais itens no inventário o ativam
+  (vazio = livre para todos). Valem no client deste projeto; um client de
+  outra origem pode ignorá-las.
 - Licença: as partes criadas por este projeto (pwserver, compatibilidade
   com o Windows, build e documentação) passam a ser GPL-3.0 (arquivo
   `LICENSE`, que agora vai junto na pasta do servidor). O código original
   do servidor Perfect World não é coberto por ela.
+- Raça bloqueada (`race-*`): ao recusar a criação, o servidor responde com
+  o erro padrão do jogo ("Falha ao criar personagem"), que não depende de
+  um client modificado para aparecer. Antes usava uma mensagem própria.
+- Documentação: links diretos para baixar o client e a pasta `gamed`, e a
+  recomendação do MyAceEditor para editar os dados.
 
 ## 2.4
 

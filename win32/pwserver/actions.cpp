@@ -56,7 +56,7 @@ std::string act_role(int id)
 	std::lock_guard<std::mutex> l(g_names_m);
 	load_names();
 	auto it = g_names.find(id);
-	return it != g_names.end() ? it->second + " (" + std::to_string(id) + ")" : "personagem " + std::to_string(id);
+	return it != g_names.end() ? it->second + " (" + std::to_string(id) + ")" : T("personagem ") + std::to_string(id);
 }
 
 std::string act_resolve(std::string t)
@@ -94,9 +94,9 @@ std::string act_strip_colors(std::string t)
 // "3 dias", "2 h", "15 min"
 static std::string format_duration(long long s)
 {
-	if (s >= 86400 && s % 86400 == 0) return std::to_string(s / 86400) + (s == 86400 ? " dia" : " dias");
-	if (s >= 3600) return std::to_string(s / 3600) + " h" + (s % 3600 >= 60 ? " " + std::to_string(s % 3600 / 60) + " min" : std::string());
-	if (s >= 60) return std::to_string(s / 60) + " min";
+	if (s >= 86400 && s % 86400 == 0) return std::to_string(s / 86400) + (s == 86400 ? T(" dia") : T(" dias"));
+	if (s >= 3600) return std::to_string(s / 3600) + " h" + (s % 3600 >= 60 ? " " + std::to_string(s % 3600 / 60) + T(" min") : std::string());
+	if (s >= 60) return std::to_string(s / 60) + T(" min");
 	return std::to_string(s) + " s";
 }
 
@@ -111,7 +111,7 @@ static std::string join_e(const std::vector<std::string> &v)
 {
 	std::string s;
 	for (size_t i = 0; i < v.size(); ++i)
-		s += (i == 0 ? "" : (i + 1 == v.size() ? " e " : ", ")) + v[i];
+		s += (i == 0 ? "" : (i + 1 == v.size() ? T(" e ") : ", ")) + v[i];
 	return s;
 }
 
@@ -145,7 +145,7 @@ static std::string trade_side(const std::string &objects, long long money)
 		if (f.size() >= 3 && atoi(f[0].c_str()) > 0) parts.push_back(items_label(atoi(f[0].c_str()), atoi(f[2].c_str())));
 	}
 	if (money > 0) parts.push_back(money_label(money));
-	return parts.empty() ? std::string("nada") : join_e(parts);
+	return parts.empty() ? std::string(T("nada")) : join_e(parts);
 }
 
 // ------------------------------------------------------------ mail
@@ -161,12 +161,12 @@ std::string act_mail(const std::string &line)
 	std::string what = join_e(parts);
 	std::string k = kind;
 	if (k == "send")
-		return act_role(src) + " enviou pelo correio para " + act_role(dst) + (what.empty() ? " uma mensagem sem anexo" : ": " + what);
+		return act_role(src) + T(" enviou pelo correio para ") + act_role(dst) + (what.empty() ? T(" uma mensagem sem anexo") : ": " + what);
 	if (k == "get")
 		// senders below 1024 are the game itself (system mail, auction, battle...)
-		return act_role(dst) + " retirou do correio " + (what.empty() ? std::string("um anexo") : what) +
-		       (src < 1024 ? std::string(" (enviado pelo sistema)") : " (enviado por " + act_role(src) + ")");
-	return act_role(dst) + " recebeu correio do sistema" + (what.empty() ? std::string() : ": " + what);
+		return act_role(dst) + T(" retirou do correio ") + (what.empty() ? std::string(T("um anexo")) : what) +
+		       (src < 1024 ? std::string(T(" (enviado pelo sistema)")) : T(" (enviado por ") + act_role(src) + ")");
+	return act_role(dst) + T(" recebeu correio do sistema") + (what.empty() ? std::string() : ": " + what);
 }
 
 // ------------------------------------------------------------ formatted records
@@ -178,7 +178,7 @@ static std::string auction_label(int aid)
 {
 	std::lock_guard<std::mutex> l(g_auction_m);
 	auto it = g_auction_items.find(aid);
-	return "leil\xc3\xa3o n\xc2\xba " + std::to_string(aid) + (it == g_auction_items.end() ? std::string() : " (" + it->second + ")");
+	return T("leil\xc3\xa3o n\xc2\xba ") + std::to_string(aid) + (it == g_auction_items.end() ? std::string() : " (" + it->second + ")");
 }
 
 bool act_formatlog(const std::string &rec, std::string &folder, std::string &text)
@@ -192,8 +192,8 @@ bool act_formatlog(const std::string &rec, std::string &folder, std::string &tex
 
 	if (title == "trade") {
 		int a = f.i("roleidA"), b = f.i("roleidB");
-		text = "[com\xc3\xa9rcio] " + act_role(a) + " negociou com " + act_role(b) + ": " + act_role(a) + " deu " +
-		       trade_side(f.s("objectsA"), f.n("moneyA")) + "; " + act_role(b) + " deu " + trade_side(f.s("objectsB"), f.n("moneyB"));
+		text = T("[com\xc3\xa9rcio] ") + act_role(a) + T(" negociou com ") + act_role(b) + ": " + act_role(a) + T(" deu ") +
+		       trade_side(f.s("objectsA"), f.n("moneyA")) + "; " + act_role(b) + T(" deu ") + trade_side(f.s("objectsB"), f.n("moneyB"));
 		return true;
 	}
 	if (title == "auctionopen") {
@@ -203,13 +203,13 @@ bool act_formatlog(const std::string &rec, std::string &folder, std::string &tex
 			std::lock_guard<std::mutex> l(g_auction_m);
 			g_auction_items[aid] = what;
 		}
-		text = "[leil\xc3\xa3o] " + act_role(f.i("roleid")) + " colocou em leil\xc3\xa3o " + what + " (n\xc2\xba " + std::to_string(aid) +
-		       "), lance inicial " + money_label(f.n("price")) + (f.n("bin") > 0 ? ", compra imediata " + money_label(f.n("bin")) : std::string());
+		text = T("[leil\xc3\xa3o] ") + act_role(f.i("roleid")) + T(" colocou em leil\xc3\xa3o ") + what + " (n\xc2\xba " + std::to_string(aid) +
+		       T("), lance inicial ") + money_label(f.n("price")) + (f.n("bin") > 0 ? T(", compra imediata ") + money_label(f.n("bin")) : std::string());
 		return true;
 	}
 	if (title == "auctionbid") {
-		text = "[leil\xc3\xa3o] " + act_role(f.i("roleid")) + " deu um lance de " + money_label(f.n("price")) + " no " +
-		       auction_label(f.i("aid")) + " de " + act_role(f.i("seller"));
+		text = T("[leil\xc3\xa3o] ") + act_role(f.i("roleid")) + T(" deu um lance de ") + money_label(f.n("price")) + T(" no ") +
+		       auction_label(f.i("aid")) + T(" de ") + act_role(f.i("seller"));
 		return true;
 	}
 	if (title == "auction") {
@@ -218,11 +218,11 @@ bool act_formatlog(const std::string &rec, std::string &folder, std::string &tex
 		int aid = f.i("aid");
 		std::string what = items_label(f.i("item"), f.i("count"));
 		int seller = f.i("seller"), bidder = f.i("bidder");
-		std::string head = "[leil\xc3\xa3o] leil\xc3\xa3o n\xc2\xba " + std::to_string(aid) + " de " + act_role(seller);
+		std::string head = T("[leil\xc3\xa3o] leil\xc3\xa3o n\xc2\xba ") + std::to_string(aid) + T(" de ") + act_role(seller);
 		if (bidder > 0)
-			text = head + " terminou: " + act_role(bidder) + " comprou " + what + " por " + money_label(f.n("bidprice"));
+			text = head + T(" terminou: ") + act_role(bidder) + T(" comprou ") + what + T(" por ") + money_label(f.n("bidprice"));
 		else
-			text = head + (type == "close" ? " foi cancelado" : " terminou sem lances") + ": " + what + " volta para o vendedor";
+			text = head + (type == "close" ? T(" foi cancelado") : T(" terminou sem lances")) + ": " + what + T(" volta para o vendedor");
 		{
 			std::lock_guard<std::mutex> l(g_auction_m);
 			g_auction_items.erase(aid);
@@ -231,28 +231,28 @@ bool act_formatlog(const std::string &rec, std::string &folder, std::string &tex
 	}
 	if (title == "gshop_trade") {
 		// gs: userid is the character (gplayer_imp::_parent->ID.id)
-		text = "[loja de cash] " + act_role(f.i("userid")) + " comprou " + items_label(f.i("item_id"), f.i("item_count")) +
-		       " por " + gold_label(f.n("cash_need")) + (f.v.count("cash_left") ? " (restam " + gold_label(f.n("cash_left")) + ")" : std::string());
+		text = T("[loja de cash] ") + act_role(f.i("userid")) + T(" comprou ") + items_label(f.i("item_id"), f.i("item_count")) +
+		       T(" por ") + gold_label(f.n("cash_need")) + (f.v.count("cash_left") ? T(" (restam ") + gold_label(f.n("cash_left")) + ")" : std::string());
 		return true;
 	}
 
 	folder = "gm";
 	if (title == "gamemaster") {
 		if (!f.kinds.empty() && f.kinds[0] == "login") {
-			text = "GM " + act_role(f.i("roleid")) + " entrou no jogo (conta " + f.s("userid") + ")";
+			text = "GM " + act_role(f.i("roleid")) + T(" entrou no jogo (conta ") + f.s("userid") + ")";
 			return true;
 		}
 		if (!f.kinds.empty() && f.kinds[0] == "GMKickoutUser") {
 			long long t = f.n("forbid_time");
-			text = "GM (conta " + f.s("GM") + ") expulsou a conta " + f.s("userid") +
-			       (t > 0 ? " e bloqueou o login por " + format_duration((int)t) : std::string());
+			text = T("GM (conta ") + f.s("GM") + T(") expulsou a conta ") + f.s("userid") +
+			       (t > 0 ? T(" e bloqueou o login por ") + format_duration((int)t) : std::string());
 			return true;
 		}
 		return false;
 	}
 	if (title == "gmoperate") {
 		size_t p = body.find("content=");
-		text = "GM " + act_role(f.i("userid")) + " opera\xc3\xa7\xc3\xa3o " + f.s("type") +
+		text = "GM " + act_role(f.i("userid")) + T(" opera\xc3\xa7\xc3\xa3o ") + f.s("type") +
 		       (p == std::string::npos ? std::string() : ": " + body.substr(p + 8));
 		return true;
 	}
@@ -262,9 +262,9 @@ bool act_formatlog(const std::string &rec, std::string &folder, std::string &tex
 		if (p != std::string::npos) reason = body.substr(p + 7, q == std::string::npos ? std::string::npos : q - p - 7);
 		long long t = f.n("forbid_time");
 		text = title == "unforbiduser"
-		       ? "conta " + f.s("userid") + " desbloqueada (GM conta " + f.s("gmuserid") + ")"
-		       : "conta " + f.s("userid") + " bloqueada" + (t > 0 ? " por " + format_duration((int)t) : std::string()) +
-		         " (GM conta " + f.s("gmuserid") + ")" + (reason.empty() ? std::string() : ": " + to_utf8_display(reason));
+		       ? T("conta ") + f.s("userid") + T(" desbloqueada (GM conta ") + f.s("gmuserid") + ")"
+		       : T("conta ") + f.s("userid") + T(" bloqueada") + (t > 0 ? T(" por ") + format_duration((int)t) : std::string()) +
+		         T(" (GM conta ") + f.s("gmuserid") + ")" + (reason.empty() ? std::string() : ": " + to_utf8_display(reason));
 		return true;
 	}
 	return false;
@@ -330,10 +330,10 @@ static const GmFmt g_gm[] = {
 
 static std::string gm_word(const std::string &w)
 {
-	if (w == "现形") return "vis\xc3\xadvel";
-	if (w == "隐身") return "invis\xc3\xadvel";
-	if (w == "无敌") return "invenc\xc3\xadvel";
-	if (w == "正常") return "normal";
+	if (w == "现形") return T("vis\xc3\xadvel");
+	if (w == "隐身") return T("invis\xc3\xadvel");
+	if (w == "无敌") return T("invenc\xc3\xadvel");
+	if (w == "正常") return T("normal");
 	return w;
 }
 
@@ -344,7 +344,7 @@ std::string act_gm(const std::string &raw)
 	std::vector<std::string> caps;
 	for (const GmFmt &g : g_gm) {
 		if (!match_fmt(g.fmt, text, caps)) continue;
-		std::string out, o = g.out;
+		std::string out, o = T(g.out);
 		for (size_t i = 0; i < o.size(); ++i) {
 			if (o[i] != '{') { out += o[i]; continue; }
 			size_t e = o.find('}', i);
@@ -408,17 +408,17 @@ static std::string chat_text(const std::string &b64)
 static const char *channel_name(int ch)
 {
 	switch (ch) {
-	case 0:  return "comum";
-	case 1:  return "mundo";
-	case 2:  return "grupo";
-	case 3:  return "cl\xc3\xa3";
-	case 7:  return "com\xc3\xa9rcio";
-	case 11: return "inst\xc3\xa2ncia";
-	case 12: return "super mundo";
-	case 13: return "batalha";
-	case 14: return "pa\xc3\xads";
-	case 15: return "global";
-	default: return "canal";
+	case 0:  return T("comum");
+	case 1:  return T("mundo");
+	case 2:  return T("grupo");
+	case 3:  return T("cl\xc3\xa3");
+	case 7:  return T("com\xc3\xa9rcio");
+	case 11: return T("inst\xc3\xa2ncia");
+	case 12: return T("super mundo");
+	case 13: return T("batalha");
+	case 14: return T("pa\xc3\xads");
+	case 15: return T("global");
+	default: return T("canal");
 	}
 }
 
@@ -432,11 +432,11 @@ bool act_chat(const std::string &line, std::string &text)
 	if (sscanf(rest.c_str(), "Chat: src=%d chl=%d", &src, &n) == 2)
 		text = "[" + std::string(channel_name(n)) + "] " + act_role(src) + ": " + msg;
 	else if (sscanf(rest.c_str(), "Whisper: src=%d dst=%d", &src, &n) == 2)
-		text = "[sussurro] " + (src > 0 ? act_role(src) : std::string("?")) + " -> " + act_role(n) + ": " + msg;
+		text = T("[sussurro] ") + (src > 0 ? act_role(src) : std::string("?")) + " -> " + act_role(n) + ": " + msg;
 	else if (sscanf(rest.c_str(), "Group: room=%d src=%d", &n, &src) == 2)
-		text = "[sala " + std::to_string(n) + "] " + act_role(src) + ": " + msg;
+		text = T("[sala ") + std::to_string(n) + "] " + act_role(src) + ": " + msg;
 	else if (sscanf(rest.c_str(), "Guild: src=%d fid=%d", &src, &n) == 2)
-		text = "[cl\xc3\xa3 " + std::to_string(n) + "] " + act_role(src) + ": " + msg;
+		text = T("[cl\xc3\xa3 ") + std::to_string(n) + "] " + act_role(src) + ": " + msg;
 	else
 		text = rest;
 	return true;

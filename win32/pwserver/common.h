@@ -40,7 +40,9 @@
 #include <thread>
 #include <vector>
 
-inline const char *PWSERVER_VERSION = "2.4";
+#include "lang.h"
+
+inline const char *PWSERVER_VERSION = "2.5";
 
 // ===================================================================== utils
 
@@ -413,9 +415,9 @@ inline void logf(const char *src, int color, const char *fmt, ...)
 	char buf[4096];
 	va_list ap;
 	va_start(ap, fmt);
-	vsnprintf(buf, sizeof(buf), fmt, ap);
+	vsnprintf(buf, sizeof(buf), T(fmt), ap);   // lang.cpp: in the server's language
 	va_end(ap);
-	g_log.line(src, buf, color);
+	g_log.line(T(src), buf, color);
 }
 
 #define INFO(...)  logf("pwserver", C_WHITE, __VA_ARGS__)

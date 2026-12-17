@@ -498,16 +498,16 @@ public:
 	// "conta bloqueada (#3)": for the log
 	static std::string ban_what(const Ban &b)
 	{
-		std::string w = b.kind == "hwid" ? "computador bloqueado" : b.kind == "ip" ? "IP bloqueado" : "conta bloqueada";
-		return w + " (ban #" + std::to_string(b.id) + ")";
+		std::string w = b.kind == "hwid" ? T("computador bloqueado") : b.kind == "ip" ? T("IP bloqueado") : T("conta bloqueada");
+		return w + T(" (ban #") + std::to_string(b.id) + ")";
 	}
 
 	// what the player reads under "Razao do impedimento" in the game
 	static std::string ban_message(const Ban &b)
 	{
-		std::string m = b.kind == "hwid" ? "Este computador foi bloqueado. " : b.kind == "ip" ? "Esta conex\xc3\xa3o foi bloqueada. " : "";
-		m += b.reason.empty() ? std::string("Sem motivo informado.") : b.reason;
-		if (!b.until) m += " (permanente)";
+		std::string m = b.kind == "hwid" ? T("Este computador foi bloqueado. ") : b.kind == "ip" ? T("Esta conex\xc3\xa3o foi bloqueada. ") : "";
+		m += b.reason.empty() ? std::string(T("Sem motivo informado.")) : b.reason;
+		if (!b.until) m += T(" (permanente)");
 		return m;
 	}
 

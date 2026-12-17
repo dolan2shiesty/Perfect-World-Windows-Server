@@ -16,7 +16,7 @@ inline std::string money_label(long long m)
 		if (i && (s.size() - i) % 3 == 0) out += '.';
 		out += s[i];
 	}
-	return (m < 0 ? "-" : "") + out + (m == 1 ? " moeda" : " moedas");
+	return (m < 0 ? "-" : "") + out + (m == 1 ? T(" moeda") : T(" moedas"));
 }
 
 // gold of the cash shop (100 = 1 gold): "2.500.000 gold", "12,50 gold"
@@ -29,7 +29,7 @@ inline std::string gold_label(long long cash)
 		snprintf(c, sizeof(c), ",%02d", (int)(cash < 0 ? -cash : cash) % 100);
 		s += c;
 	}
-	return s + " gold";
+	return s + T(" gold");
 }
 
 inline bool port_open(int port)
@@ -131,7 +131,7 @@ public:
 			size_t eq = l.find('=');
 			if (eq == std::string::npos) continue;
 			std::string v = trim(l.substr(eq + 1));
-			names[lower(trim(l.substr(0, eq)))] = valid_utf8(v) ? v : to_utf8_display(v);
+			names[lower(trim(l.substr(0, eq)))] = T((valid_utf8(v) ? v : to_utf8_display(v)).c_str());   // a known name: in the current language
 		}
 		return names;
 	}
@@ -151,8 +151,8 @@ public:
 	// no gamed\maps.txt: write one from the maps in gs.conf, named from mapnames.h
 	void write_map_names()
 	{
-		std::string text = "# Nomes dos mapas mostrados pelo pwserver (comandos maps, list, start/stop).\n"
-		                   "# Formato: instancia=nome. Pode traduzir/editar a vontade.\n";
+		std::string text = T("# Nomes dos mapas mostrados pelo pwserver (comandos maps, list, start/stop).\n"
+		                   "# Formato: instancia=nome. Pode traduzir/editar a vontade.\n");
 		int n = 0, named = 0;
 		for (const std::string &sec : conf_sections(gsconf)) {
 			std::string inst;
@@ -554,7 +554,7 @@ public:
 		}
 		else if (line.compare(0, 7, "@@mail ") == 0) {      // gamedbd: mail
 			if (g_props.getb("log-player-actions"))
-				g_log.service_line(s->name, "jogadores", "[correio] " + act_strip_colors(act_mail(line)), s->color, false);
+				g_log.service_line(s->name, "jogadores", T("[correio] ") + act_strip_colors(act_mail(line)), s->color, false);
 		}
 		else if (line.compare(0, 5, "@@gm ") == 0) {        // gs: GM action
 			text = act_gm(line.substr(5));
@@ -600,21 +600,27 @@ public:
 					route_marked(s, is_gs, line);
 					continue;
 				}
-				std::string l = lower(line);
+				std::string l = lower(line), shown = line;
 				int col = s->color;
 				if (l.compare(0, 3, "err") == 0 || l.find("error") != std::string::npos || l.find("fail") != std::string::npos) col = C_RED;
 				else if (l.compare(0, 4, "warn") == 0) col = C_YELLOW;
 				bool main_world = s->name == "gdeliveryd" && line.find("mundo principal ") != std::string::npos;
 				// the main log keeps errors, warnings and status; the rest stays in
 				// logs\mapas\... / logs\servicos\... (pwserver "debug": everything)
+				if (main_world) {   // gdeliveryd writes them in Portuguese
+					for (const char *m : { "mundo principal pronto: login liberado", "mundo principal desconectado: login bloqueado ate ele voltar" }) {
+						size_t at = line.find(m);
+						if (at != std::string::npos) shown.replace(at, strlen(m), T(m));
+					}
+				}
 				bool to_main = col != s->color || main_world || (g_log.debug && !noisy(line));
-				g_log.service_line(s->name, folder, line, col, to_main);
+				g_log.service_line(s->name, folder, shown, col, to_main);
 				if (!loaded) {
 					++load_lines;
 					// the gs has loaded the map once it reaches gdeliveryd
 					if (line.find("announceproviderid") != std::string::npos || line.find("Add dispatcher") != std::string::npos) {
 						loaded = true;
-						g_log.line(s->name, "mapa carregado (" + std::to_string(load_lines) + " mensagens em logs\\" + folder + ")", s->color);
+						g_log.line(s->name, T("mapa carregado (") + std::to_string(load_lines) + T(" mensagens em logs\\") + folder + ")", s->color);
 					}
 				}
 				if (main_world) {
@@ -645,17 +651,26 @@ public:
 	// (cgame/gs/config.h REMOTE_OFF_*), which tells the client and refuses them
 	static void set_remote_env()
 	{
+		SetEnvironmentVariableW(L"PW_LANG", widen(language_code()).c_str());   // the gs writes the player actions
 		static const char *keys[] = { "remote-bank", "remote-mail", "remote-add-socket", "remote-refine",
 			"remote-remove-stone", "remote-add-stone", "remote-repair", "equip-macro",
-			"remote-pet-hatch", "remote-pet-restore" };
+			"remote-pet-hatch", "remote-pet-restore",
+			"auto-pot", "astrolabe", "meridian", "cards" };
 		int mask = 0;
 		for (int i = 0; i < (int)(sizeof(keys) / sizeof(keys[0])); i++)
 			if (!g_props.getb(keys[i])) mask |= 1 << i;
 		SetEnvironmentVariableW(L"PW_REMOTE_OFF", widen(std::to_string(mask)).c_str());
+
+		// auto-pot-items -> PW_AUTO_POT_ITEMS ("0" = no item needed: an empty
+		// environment variable would count as unset)
+		std::string items;
+		for (char c : g_props.get("auto-pot-items"))
+			if (isdigit((unsigned char)c) || c == ',') items += c;
+		SetEnvironmentVariableW(L"PW_AUTO_POT_ITEMS", widen(items.empty() ? "0" : items).c_str());
 	}
 
 	// race-* = false -> bit mask by occupation (PW_BLOCKED_CLASSES) for the
-	// gdeliveryd, which refuses creating those characters (ERR_RACE_BLOCKED)
+	// gdeliveryd, which refuses creating those characters (ERR_CREATEROLE)
 	static void set_race_env()
 	{
 		static const struct { const char *key; int classes; } races[] = {
@@ -708,8 +723,8 @@ public:
 		}
 		SetEnvironmentVariableW(L"PW_PK_MIN_LEVEL", widen(std::to_string(lv)).c_str());
 		static std::string last;   // once per start, and again only if it changes
-		std::string now = std::string(g_props.getb("pk-mandatory") ? "PK obrigatorio" : "PK opcional (cada jogador liga o seu)") +
-		                  " a partir do nivel " + std::to_string(lv);
+		std::string now = std::string(g_props.getb("pk-mandatory") ? T("PK obrigatorio") : T("PK opcional (cada jogador liga o seu)")) +
+		                  T(" a partir do nivel ") + std::to_string(lv);
 		if (now != last) INFO("%s", now.c_str());
 		last = now;
 	}
@@ -941,10 +956,10 @@ public:
 		std::lock_guard<std::recursive_mutex> l(m);
 		for (auto &s : services) {
 			bool a = alive(s.get());
-			logf("status", a ? C_GREEN : C_RED, "%-12s %-8s pid %-6lu %s", s->name.c_str(), a ? "rodando" : "parado",
-			     a ? s->pid : 0, s->ready_port ? ("porta " + std::to_string(s->ready_port)).c_str() : "");
+			logf("status", a ? C_GREEN : C_RED, "%-12s %-8s pid %-6lu %s", s->name.c_str(), a ? T("rodando") : T("parado"),
+			     a ? s->pid : 0, s->ready_port ? (T("porta ") + std::to_string(s->ready_port)).c_str() : "");
 		}
-		logf("status", g_auth.delivery_connected() ? C_GREEN : C_RED, "%-12s %-8s", "auth", g_auth.delivery_connected() ? "conectado" : "aguardando");
+		logf("status", g_auth.delivery_connected() ? C_GREEN : C_RED, "%-12s %-8s", "auth", g_auth.delivery_connected() ? T("conectado") : T("aguardando"));
 	}
 };
 

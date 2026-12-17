@@ -1,5 +1,7 @@
 # Tutorial: do código ao servidor rodando
 
+**Português** | [English](TUTORIAL.en.md) | [中文](TUTORIAL.zh.md)
+
 Passo a passo para compilar o servidor no Windows, montar a pasta do
 servidor, entrar no jogo e manter o servidor no dia a dia.
 
@@ -32,9 +34,16 @@ servidor, entrar no jogo e manter o servidor no dia a dia.
 - O **client** do jogo, com os mesmos `elements.data` e `tasks.data` do
   servidor (ver [passo 5](#5-montar-a-pasta-do-servidor)).
 
-> O client e a pasta `gamed` já preparados para este servidor podem ser
-> pedidos pelo Discord **@dolan2shiesty**, até haver um link de download
-> direto no [README](../README.md#client-e-dados-do-mundo-gamed).
+> O client e a pasta `gamed` já preparados para este servidor estão no
+> MediaFire: [Perfect World - 2.5.zip](https://www.mediafire.com/file/xh9v3dftlqtqaen/Perfect_World_-_2.5.zip/file)
+> (13,39 GB; mais uns 14 GB depois de extraído) e
+> [gamed.zip](https://www.mediafire.com/file/pw0tnmilm8itiql/gamed.zip/file)
+> (1 GB; mais uns 2,3 GB depois de extraído). Detalhes no
+> [README](../README.md#client-e-dados-do-mundo-gamed).
+>
+> Para editar esses dados, recomendamos o
+> [MyAceEditor](https://github.com/ipasetto/MyAceEditor). Leia antes o
+> [aviso sobre os pacotes](../README.md#editar-o-client-e-o-servidor).
 
 ## 2. Baixar o código
 
@@ -78,7 +87,8 @@ build-win32\dist\
   pwserver.exe     o gerenciador do servidor
   bin\             os serviços (gs, glinkd, gdeliveryd, gamedbd...)
   templates\       configurações de cada serviço
-  LEIA-ME.txt      guia de comandos e arquivos
+  LEIA-ME.txt      guia de comandos e arquivos (README-en.txt: inglês,
+                   README-zh.txt: chinês)
   LICENSE          licença (GPL-3.0)
 ```
 
@@ -133,6 +143,10 @@ C:\PW\Servidor\
 4. Para escolher quais mapas ligam junto com o servidor, edite
    `gs-instances` no `server.properties` (ex: `gs01,is61,is05`) e reinicie o
    pwserver. Para ver todos os mapas disponíveis, use o comando `maps`.
+
+**Idioma:** na primeira vez o pwserver usa o idioma do Windows (português,
+chinês ou, nos demais, inglês). Para mudar, edite `language` no
+`server.properties` (`pt-br`, `en` ou `zh`) e reinicie o pwserver.
 
 Para desligar, digite `exit` (ou feche a janela). Os bancos são salvos antes
 de fechar.
@@ -200,6 +214,10 @@ o servidor reinicia sozinho todo dia nesse horário, avisando os jogadores
 **Backups:** o pwserver faz backup automático das contas, dos personagens e
 dos nomes a cada 6 horas (`backup-interval`), em `backups\`. O comando
 `backup` faz um na hora. Guarde cópias da pasta `backups\` em outro lugar.
+
+**Astrolábio, meridianos, cartas e auto pot:** podem ser desligados na seção
+"SISTEMAS DO PERSONAGEM" do `server.properties`. O `auto-pot-items` define
+quais itens no inventário ativam o auto pot (vazio = livre para todos).
 
 **Configurações dos serviços:** edite em `templates\<serviço>\`, nunca em
 `run\`. O pwserver recria os arquivos de `run\` a partir de `templates\` a

@@ -269,6 +269,7 @@ meridian_manager::AddFreeRefineTime(int num)
 void 
 meridian_manager::Deactivate(gplayer_imp *pImp)
 {
+	if(remote_off_mask() & REMOTE_OFF_MERIDIAN) return;	// pwserver: meridian = false
 	int level = _meridian_level;
 	if(level < 1) return;
 	int hp_enh = 0;
@@ -305,6 +306,7 @@ meridian_manager::Deactivate(gplayer_imp *pImp)
 void
 meridian_manager::Activate(gplayer_imp *pImp)
 {
+	if(remote_off_mask() & REMOTE_OFF_MERIDIAN) return;	// pwserver: meridian = false
 	int level = _meridian_level;
 	if(level < 1) return;
 	int hp_enh = 0;

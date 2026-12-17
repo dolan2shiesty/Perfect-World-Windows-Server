@@ -47,7 +47,7 @@ static int event_wanted(RateEvent &e)
 		g_props.set(e.prop_rate, "1");
 		g_props.set(e.prop_until, "0");
 		g_props.save();
-		logf(e.cmd, C_YELLOW, "o evento de %s terminou - de volta ao normal (1x)", e.what);
+		logf(e.cmd, C_YELLOW, "o evento de %s terminou - de volta ao normal (1x)", T(e.what));
 		factor = 10;
 	}
 	return factor;
@@ -78,7 +78,7 @@ static void event_tick(RateEvent &e)
 	if (factor == e.applied) return;
 	if (event_apply(e, factor)) {
 		e.applied = factor;
-		logf(e.cmd, C_GREEN, "%s do servidor agora: %gx", e.what, factor / 10.0);
+		logf(e.cmd, C_GREEN, "%s do servidor agora: %gx", T(e.what), factor / 10.0);
 	}
 }
 
@@ -96,11 +96,11 @@ void event_command(RateEvent &e, const std::vector<std::string> &a)
 	if (a.size() == 1) {
 		int factor = event_wanted(e);
 		time_t until = parse_when(g_props.get(e.prop_until));
-		if (factor == 10) INFO("%s do servidor: 1x (normal) - para um evento: %s %s [duracao], ex: %s %s 3h", e.what, e.cmd,
-		                       e.switch_only ? "on" : "<multiplicador>", e.cmd, e.switch_only ? "on" : "2");
-		else if (until) INFO("%s do servidor: %gx ate %s (faltam %s)", e.what, factor / 10.0, format_when(until).c_str(),
+		if (factor == 10) INFO("%s do servidor: 1x (normal) - para um evento: %s %s [duracao], ex: %s %s 3h", T(e.what), e.cmd,
+		                       e.switch_only ? "on" : T("<multiplicador>"), e.cmd, e.switch_only ? "on" : "2");
+		else if (until) INFO("%s do servidor: %gx ate %s (faltam %s)", T(e.what), factor / 10.0, format_when(until).c_str(),
 		                     format_duration(until - time(NULL)).c_str());
-		else INFO("%s do servidor: %gx (sem prazo; termine com: %s off)", e.what, factor / 10.0, e.cmd);
+		else INFO("%s do servidor: %gx (sem prazo; termine com: %s off)", T(e.what), factor / 10.0, e.cmd);
 		if (g_auth.generation() && e.applied != factor) WARN("ainda nao aplicado no gdeliveryd");
 		return;
 	}
@@ -128,10 +128,10 @@ void event_command(RateEvent &e, const std::vector<std::string> &a)
 	g_props.set(e.prop_rate, rs);
 	g_props.set(e.prop_until, factor != 10 && secs ? format_when(time(NULL) + (time_t)secs) : "0");
 	g_props.save();
-	if (factor == 10) INFO("evento de %s encerrado - normal (1x)", e.what);
-	else if (secs) INFO("evento de %s: %gx por %s (ate %s)", e.what, factor / 10.0, format_duration(secs).c_str(),
+	if (factor == 10) INFO("evento de %s encerrado - normal (1x)", T(e.what));
+	else if (secs) INFO("evento de %s: %gx por %s (ate %s)", T(e.what), factor / 10.0, format_duration(secs).c_str(),
 	                    g_props.get(e.prop_until).c_str());
-	else INFO("evento de %s: %gx sem prazo (termine com: %s off)", e.what, factor / 10.0, e.cmd);
+	else INFO("evento de %s: %gx sem prazo (termine com: %s off)", T(e.what), factor / 10.0, e.cmd);
 	if (!g_auth.generation()) WARN("gdeliveryd nao esta conectado - sera aplicado quando o servidor subir");
 	event_tick(e);
 }

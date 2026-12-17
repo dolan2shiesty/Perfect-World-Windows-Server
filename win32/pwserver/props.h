@@ -7,6 +7,7 @@ struct PropDef { const char *key, *def, *comment; };
 
 inline const PropDef PROP_DEFS[] = {
 	{ nullptr, nullptr, "SERVIDOR - rede e identificacao" },
+	{ "language",          "pt-br",          "Idioma do pwserver (console, avisos aos jogadores, logs e este arquivo): pt-br, en ou zh. Vale ao reiniciar o pwserver" },
 	{ "server-name",       "Perfect World",  "Nome mostrado no console" },
 	{ "zone-id",           "1",              "ID da zona (numero do servidor) - preferencialmente deixe 1" },
 	{ "aid",               "1",              "ID da area (grupo de servidores) - preferencialmente deixe 1" },
@@ -68,6 +69,12 @@ inline const PropDef PROP_DEFS[] = {
 	{ "equip-macro",       "true",           "Botao do inventario/pets: macro de equipamento (armadura). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-pet-hatch",  "true",           "Botao do inventario/pets: incubar pet (janela de pets). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-pet-restore", "true",           "Botao do inventario/pets: desincubar pet (janela de pets). false = a janela nao abre. Vale ao reiniciar os mapas" },
+	{ nullptr, nullptr, "SISTEMAS DO PERSONAGEM" },
+	{ "astrolabe",         "true",           "Astrolabio. false = a janela nao abre, nao da para equipar nem evoluir, e o bonus de quem ja tem fica suspenso (nada e apagado: volta ao religar). Vale ao reiniciar os mapas" },
+	{ "meridian",          "true",           "Meridianos. false = a janela nao abre, nao da para evoluir, e o bonus de quem ja tem fica suspenso (volta ao religar). Vale ao reiniciar os mapas" },
+	{ "cards",             "true",           "Cartas (generais). false = a janela nao abre, nao da para equipar nem evoluir, e o bonus de quem ja tem fica suspenso (volta ao religar). Vale ao reiniciar os mapas" },
+	{ "auto-pot",          "true",           "Uso automatico de pocoes (auto pot) do client. false = desligado. Quem obedece e o client: um client de outra origem pode ignorar. Vale ao reiniciar os mapas" },
+	{ "auto-pot-items",    "36764,36765,36766,36767", "Itens que ativam o auto pot: basta ter um deles no inventario (IDs separados por virgula, ate 16). Vazio = livre para todos. Vale ao reiniciar os mapas" },
 	{ nullptr, nullptr, "LOGS - pasta logs: latest.log (principal), mapas\\<mapa>, servicos\\<servico>, jogadores, gm, chat" },
 	{ "log-player-actions", "true",          "Registrar em logs\\jogadores o que os jogadores fazem (entrar/sair, coletar, itens, lojas, fabricar, nivel, morte, armazens, correio, missoes, comercio, leilao, loja de cash). Vale ao reiniciar os mapas" },
 	{ "log-chat",          "false",          "Registrar em logs\\chat as conversas dos jogadores (todos os canais, sussurros e cla). Desligado por padrao: sao mensagens privadas dos jogadores" },
@@ -100,15 +107,23 @@ public:
 			if (eq == std::string::npos) continue;
 			v[trim(l.substr(0, eq))] = trim(l.substr(eq + 1));
 		}
+		if (!existed) {   // first start: the language of Windows
+			int l = PRIMARYLANGID(GetUserDefaultUILanguage());
+			v["language"] = l == LANG_PORTUGUESE ? "pt-br" : l == LANG_CHINESE ? "zh" : "en";
+		}
+		auto lang = v.find("language");
+		if (lang != v.end() && !set_language(lang->second))
+			WARN("language=%s desconhecido (use pt-br, en ou zh): vale pt-br", lang->second.c_str());
+
 		bool missing = false;
 		for (const PropDef &d : PROP_DEFS) {
 			if (!d.key) {   // a new or renamed section: rewrite
-				if (data.find(section_line(d.comment)) == std::string::npos) missing = true;
+				if (data.find(section_line(T(d.comment))) == std::string::npos) missing = true;
 				continue;
 			}
 			if (!v.count(d.key)) { v[d.key] = d.def; missing = true; }
 			// a description changed in a new pwserver: rewrite (values are kept)
-			if (data.find(std::string("# ") + d.comment + "\r\n") == std::string::npos) missing = true;
+			if (data.find(std::string("# ") + T(d.comment) + "\r\n") == std::string::npos) missing = true;
 		}
 		if (!existed || missing) save();
 		return existed;
@@ -124,17 +139,17 @@ public:
 	{
 		std::lock_guard<std::recursive_mutex> l(mu);
 		std::ostringstream o;
-		o << "# Configuracao do servidor - edite e reinicie o pwserver\r\n";
-		o << "# Gerado em " << now_str("%Y-%m-%d %H:%M:%S") << "\r\n";
+		o << T("# Configuracao do servidor - edite e reinicie o pwserver\r\n");
+		o << T("# Gerado em ") << now_str("%Y-%m-%d %H:%M:%S") << "\r\n";
 		std::set<std::string> known;
 		for (const PropDef &d : PROP_DEFS) {
 			if (!d.key) {
 				o << "\r\n\r\n# ============================================================\r\n"
-				  << section_line(d.comment)
+				  << section_line(T(d.comment))
 				  << "# ============================================================\r\n";
 				continue;
 			}
-			o << "\r\n# " << d.comment << "\r\n" << d.key << "=" << v[d.key] << "\r\n";
+			o << "\r\n# " << T(d.comment) << "\r\n" << d.key << "=" << v[d.key] << "\r\n";
 			known.insert(d.key);
 		}
 		for (auto &kv : v)

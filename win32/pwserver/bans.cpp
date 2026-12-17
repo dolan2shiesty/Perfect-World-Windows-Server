@@ -24,7 +24,7 @@ std::string format_left(long long s)
 	if (h) r += std::to_string(h) + "h ";
 	if (m) r += std::to_string(m) + "min";
 	r = trim(r);
-	return r.empty() ? "menos de 1min" : r;
+	return r.empty() ? T("menos de 1min") : r;
 }
 
 // the text of the line after its first n words (keeps the spaces and accents of a reason)
@@ -48,7 +48,7 @@ bool is_ip(const std::string &s)
 
 std::string kind_name(const std::string &k)
 {
-	return k == "hwid" ? "computador" : k == "ip" ? "IP" : "conta";
+	return k == "hwid" ? T("computador") : k == "ip" ? "IP" : T("conta");
 }
 
 void list_bans()
@@ -59,9 +59,9 @@ void list_bans()
 	INFO("%u banimento(s) ativo(s):", (unsigned)v.size());
 	for (const Ban &b : v) {
 		std::string what = kind_name(b.kind) + " " + b.value;
-		if (b.kind != "conta" && !b.account.empty()) what += " (da conta " + b.account + ")";
-		std::string when = b.until ? "ate " + format_date(b.until) + " (falta " + format_left(b.until - now) + ")" : "permanente";
-		INFO("  #%d  %s - %s%s%s", b.id, what.c_str(), when.c_str(), b.reason.empty() ? "" : " - motivo: ", b.reason.c_str());
+		if (b.kind != "conta" && !b.account.empty()) what += T(" (da conta ") + b.account + ")";
+		std::string when = b.until ? T("ate ") + format_date(b.until) + T(" (falta ") + format_left(b.until - now) + ")" : T("permanente");
+		INFO("  #%d  %s - %s%s%s", b.id, what.c_str(), when.c_str(), b.reason.empty() ? "" : T(" - motivo: "), b.reason.c_str());
 	}
 	INFO("para tirar: unban <conta> (tira todos os daquela conta) ou unban <numero>");
 }
@@ -71,7 +71,7 @@ void unban(const std::string &arg)
 	bool by_id = !arg.empty() && arg.find_first_not_of("#0123456789") == std::string::npos && arg != "#";
 	std::vector<Ban> v = by_id ? g_accounts.remove_bans(atoi(arg.c_str() + (arg[0] == '#')), "")
 	                           : g_accounts.remove_bans(0, arg);
-	if (v.empty()) { ERR("nenhum banimento ativo %s '%s' (veja em: bans)", by_id ? "com o numero" : "da conta", arg.c_str()); return; }
+	if (v.empty()) { ERR("nenhum banimento ativo %s '%s' (veja em: bans)", by_id ? T("com o numero") : T("da conta"), arg.c_str()); return; }
 	for (const Ban &b : v) INFO("banimento #%d tirado: %s %s", b.id, kind_name(b.kind).c_str(), b.value.c_str());
 }
 
@@ -88,7 +88,7 @@ void ban_command(const std::vector<std::string> &a, const std::string &line)
 	}
 	if (a.size() < 2) {
 		ERR("uso: %s <conta%s> [tempo] [motivo]  (ex: %s fulano 7d Uso de programa ilegal; sem tempo = permanente)",
-		    c.c_str(), c == "ban-ip" ? " ou IP" : "", c.c_str());
+		    c.c_str(), c == "ban-ip" ? T(" ou IP") : "", c.c_str());
 		return;
 	}
 
@@ -137,14 +137,14 @@ void ban_command(const std::vector<std::string> &a, const std::string &line)
 	Ban old;
 	if (g_accounts.find_ban(b.kind, b.value, old) && (!old.until || (b.until && old.until >= b.until))) {
 		ERR("ja existe um banimento para %s %s (#%d, %s). Para mudar: unban %d e banir de novo", kind_name(b.kind).c_str(), b.value.c_str(),
-		    old.id, old.until ? ("ate " + format_date(old.until)).c_str() : "permanente", old.id);
+		    old.id, old.until ? (T("ate ") + format_date(old.until)).c_str() : T("permanente"), old.id);
 		return;
 	}
 	b.id = g_accounts.add_ban(b);
 	if (!b.id) { ERR("nao foi possivel gravar o banimento no banco de contas"); return; }
-	std::string who = kind_name(b.kind) + " " + b.value + (b.kind != "conta" && !b.account.empty() ? " (da conta " + b.account + ")" : "");
-	INFO("banido #%d: %s - %s%s%s", b.id, who.c_str(), b.until ? ("ate " + format_date(b.until)).c_str() : "permanente",
-	     b.reason.empty() ? "" : " - motivo: ", b.reason.c_str());
+	std::string who = kind_name(b.kind) + " " + b.value + (b.kind != "conta" && !b.account.empty() ? T(" (da conta ") + b.account + ")" : "");
+	INFO("banido #%d: %s - %s%s%s", b.id, who.c_str(), b.until ? (T("ate ") + format_date(b.until)).c_str() : T("permanente"),
+	     b.reason.empty() ? "" : T(" - motivo: "), b.reason.c_str());
 	int kicked = g_auth.kick_banned(b);
 	if (kicked) INFO("%d jogador(es) online derrubado(s)", kicked);
 	if (b.kind != "conta") INFO("contas que entram desse %s tambem ficam bloqueadas; para tirar: unban %d", kind_name(b.kind).c_str(), b.id);

@@ -67,10 +67,10 @@ std::string when_text(long long secs)
 {
 	if (secs >= 120 || secs == 60) {
 		long long m = (secs + 30) / 60;
-		if (m >= 60 && m % 60 == 0) return std::to_string(m / 60) + (m == 60 ? " hora" : " horas");
-		return std::to_string(m) + (m == 1 ? " minuto" : " minutos");
+		if (m >= 60 && m % 60 == 0) return std::to_string(m / 60) + (m == 60 ? T(" hora") : T(" horas"));
+		return std::to_string(m) + (m == 1 ? T(" minuto") : T(" minutos"));
 	}
-	return std::to_string(secs) + (secs == 1 ? " segundo" : " segundos");
+	return std::to_string(secs) + (secs == 1 ? T(" segundo") : T(" segundos"));
 }
 
 void say(const std::string &text)
@@ -82,8 +82,12 @@ void say(const std::string &text)
 void run(int gen, bool exit, time_t target, std::string reason)
 {
 	static const long long marks[] = { 3600, 1800, 900, 600, 300, 180, 120, 60, 30, 10 };
-	const std::string what = exit ? "desligar" : "reiniciar";
-	const std::string tail = reason.empty() ? "" : " Motivo: " + reason;
+	auto when = [exit](const std::string &time) {
+		char b[300];
+		snprintf(b, sizeof(b), T(exit ? "O servidor vai desligar em %s." : "O servidor vai reiniciar em %s."), time.c_str());
+		return std::string(b);
+	};
+	const std::string tail = reason.empty() ? "" : T(" Motivo: ") + reason;
 	long long next_mark = -1;   // the next remaining time to announce
 	bool first = true;
 	for (;;) {
@@ -94,16 +98,16 @@ void run(int gen, bool exit, time_t target, std::string reason)
 		long long left = (long long)(target - time(NULL));
 		if (left <= 60 && !g_auth.login_block) {
 			g_auth.login_block = true;
-			INFO("logins bloqueados ate o %s", exit ? "desligamento" : "reinicio");
+			INFO("logins bloqueados ate o %s", exit ? T("desligamento") : T("reinicio"));
 		}
 		if (left <= 0) break;
 		if (first) {
-			say("O servidor vai " + what + " em " + when_text(left) + "." + tail);
+			say(when(when_text(left)) + tail);
 			first = false;
 			next_mark = -1;   // the next mark that does not say the same as this one
 			for (long long mk : marks) if (mk < left && when_text(mk) != when_text(left)) { next_mark = mk; break; }
 		} else if (next_mark > 0 && left <= next_mark) {
-			say("O servidor vai " + what + " em " + when_text(next_mark) + "." + tail);
+			say(when(when_text(next_mark)) + tail);
 			long long cur = next_mark;
 			next_mark = -1;
 			for (long long mk : marks) if (mk < cur) { next_mark = mk; break; }
@@ -116,11 +120,11 @@ void run(int gen, bool exit, time_t target, std::string reason)
 		g_active = false;
 	}
 	if (exit) {
-		say("O servidor está desligando agora.");
+		say(T("O servidor está desligando agora."));
 		shutdown_all();
 		ExitProcess(0);
 	}
-	say("O servidor está reiniciando agora. Volte em alguns minutos.");
+	say(T("O servidor está reiniciando agora. Volte em alguns minutos."));
 	WARN("reiniciando todos os servicos...");
 	g_mgr.stop_all();
 	g_auth.login_block = false;
@@ -139,8 +143,8 @@ void start(bool exit, long long secs, const std::string &reason, bool scheduled)
 		g_target = target;
 	}
 	if (secs > 0)
-		INFO("%s%s em %s (as %s) - para cancelar: cancelar", scheduled ? "reinicio diario: " : "",
-		     exit ? "desligando" : "reiniciando", when_text(secs).c_str(), format_clock(target).c_str());
+		INFO("%s%s em %s (as %s) - para cancelar: cancelar", scheduled ? T("reinicio diario: ") : "",
+		     exit ? T("desligando") : T("reiniciando"), when_text(secs).c_str(), format_clock(target).c_str());
 	std::thread(run, gen, exit, target, reason).detach();
 }
 
@@ -196,7 +200,7 @@ void countdown_command(bool exit, const std::vector<std::string> &a)
 	{
 		std::lock_guard<std::mutex> l(g_m);
 		if (g_active) {
-			ERR("ja ha um %s marcado para as %s - use cancelar antes", g_exit ? "desligamento" : "reinicio",
+			ERR("ja ha um %s marcado para as %s - use cancelar antes", g_exit ? T("desligamento") : T("reinicio"),
 			    format_clock(g_target).c_str());
 			return;
 		}
@@ -215,7 +219,7 @@ void cancel_command()
 		g_active = false;
 	}
 	g_auth.login_block = false;
-	say(std::string(was_exit ? "O desligamento" : "O reinício") + " do servidor foi cancelado.");
+	say(T(was_exit ? "O desligamento do servidor foi cancelado." : "O reinício do servidor foi cancelado."));
 }
 
 void schedule_loop()

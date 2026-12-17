@@ -191,13 +191,13 @@ public:
 	bool create(const std::string &name, const std::string &pass, bool gm, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
-		if (!db) { err = "banco de contas indisponivel"; return false; }
-		if (!valid_name(name)) { err = "nome invalido (3-32 caracteres: letras, numeros, _ - .)"; return false; }
-		if (pass.size() < 3) { err = "senha muito curta"; return false; }
+		if (!db) { err = T("banco de contas indisponivel"); return false; }
+		if (!valid_name(name)) { err = T("nome invalido (3-32 caracteres: letras, numeros, _ - .)"); return false; }
+		if (pass.size() < 3) { err = T("senha muito curta"); return false; }
 		{
 			Stmt q(db, "SELECT name FROM accounts WHERE name = ? COLLATE NOCASE");
 			q.bind(1, name);
-			if (q.step()) { err = q.s(0) == name ? "a conta ja existe" : "ja existe a conta '" + q.s(0) + "' (so muda maiuscula/minuscula)"; return false; }
+			if (q.step()) { err = q.s(0) == name ? T("a conta ja existe") : T("ja existe a conta '") + q.s(0) + T("' (so muda maiuscula/minuscula)"); return false; }
 		}
 		exec("BEGIN IMMEDIATE");
 		int userid = 0;
@@ -217,7 +217,7 @@ public:
 		Stmt ins(db, "INSERT INTO accounts(userid, name, passkey, gm, created) VALUES(?, ?, ?, ?, ?)");
 		ins.bind(1, userid).bind(2, name).bind(3, hex((const unsigned char *)key.data(), key.size()))
 		   .bind(4, gm ? 1 : 0).bind(5, (long long)time(NULL));
-		if (!ins.exec()) { err = std::string("erro no banco: ") + sqlite3_errmsg(db); exec("ROLLBACK"); return false; }
+		if (!ins.exec()) { err = std::string(T("erro no banco: ")) + sqlite3_errmsg(db); exec("ROLLBACK"); return false; }
 		exec("COMMIT");
 		flush();
 		return true;
@@ -226,12 +226,12 @@ public:
 	bool set_password(const std::string &name, const std::string &pass, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
-		if (!db) { err = "banco de contas indisponivel"; return false; }
-		if (pass.size() < 3) { err = "senha muito curta"; return false; }
+		if (!db) { err = T("banco de contas indisponivel"); return false; }
+		if (pass.size() < 3) { err = T("senha muito curta"); return false; }
 		std::string key = md5_raw(name + pass);
 		Stmt(db, "UPDATE accounts SET passkey = ? WHERE name = ?")
 			.bind(1, hex((const unsigned char *)key.data(), key.size())).bind(2, name).exec();
-		if (sqlite3_changes(db) == 0) { err = "conta nao encontrada"; return false; }
+		if (sqlite3_changes(db) == 0) { err = T("conta nao encontrada"); return false; }
 		flush();
 		return true;
 	}
@@ -239,9 +239,9 @@ public:
 	bool set_gm(const std::string &name, bool gm, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
-		if (!db) { err = "banco de contas indisponivel"; return false; }
+		if (!db) { err = T("banco de contas indisponivel"); return false; }
 		Stmt(db, "UPDATE accounts SET gm = ? WHERE name = ?").bind(1, gm ? 1 : 0).bind(2, name).exec();
-		if (sqlite3_changes(db) == 0) { err = "conta nao encontrada"; return false; }
+		if (sqlite3_changes(db) == 0) { err = T("conta nao encontrada"); return false; }
 		flush();
 		return true;
 	}
@@ -260,9 +260,9 @@ public:
 	bool remove(const std::string &name, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
-		if (!db) { err = "banco de contas indisponivel"; return false; }
+		if (!db) { err = T("banco de contas indisponivel"); return false; }
 		Stmt(db, "DELETE FROM accounts WHERE name = ?").bind(1, name).exec();
-		if (sqlite3_changes(db) == 0) { err = "conta nao encontrada"; return false; }
+		if (sqlite3_changes(db) == 0) { err = T("conta nao encontrada"); return false; }
 		flush();
 		return true;
 	}
@@ -379,7 +379,7 @@ public:
 	bool backup(const std::string &to, std::string &err)
 	{
 		std::lock_guard<std::mutex> l(m);
-		if (!db) { err = "banco de contas indisponivel"; return false; }
+		if (!db) { err = T("banco de contas indisponivel"); return false; }
 		Stmt q(db, "VACUUM INTO ?");
 		q.bind(1, to);
 		if (!q.exec()) { err = sqlite3_errmsg(db); return false; }

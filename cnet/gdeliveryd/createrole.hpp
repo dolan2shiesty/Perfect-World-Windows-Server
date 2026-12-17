@@ -114,7 +114,7 @@ namespace GNET
 			}
 			if (blocked_classes & (1 << roleinfo.occupation))
 			{
-				dsm->Send(sid,CreateRole_Re(ERR_RACE_BLOCKED,_ROLE_INVALID,localsid));
+				dsm->Send(sid,CreateRole_Re(ERR_CREATEROLE,_ROLE_INVALID,localsid));
 				return;
 			}
 			UserInfo* userinfo = UserContainer::GetInstance().FindUser(userid);

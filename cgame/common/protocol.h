@@ -675,6 +675,7 @@ namespace S2C
 		ARENA_END_RESULT,
 
 		REMOTE_SERVICE_FLAGS, // pwserver: remote buttons switched off (REMOTE_OFF_* mask)
+		AUTO_POT_ITEMS,		  // pwserver: items that enable the auto potion window
 	};
 
 	enum
@@ -4463,6 +4464,13 @@ namespace S2C
 		{
 			single_data_header header;
 			int off_mask;
+		};
+
+		struct auto_pot_items
+		{
+			single_data_header header;
+			int count; // 0: no item needed
+			int items[];
 		};
 
 		struct arena_queue_notification

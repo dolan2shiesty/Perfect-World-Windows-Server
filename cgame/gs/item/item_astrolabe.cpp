@@ -215,6 +215,7 @@ astrolabe_item::OnDeactivate(item::LOCATION l,size_t pos,size_t count, gactive_i
 
 bool astrolabe_item::VerifyRequirement(item_list & list, gactive_imp* imp)
 {
+	if(remote_off_mask() & REMOTE_OFF_ASTROLABE) return false;	// pwserver: astrolabe = false
 	if(list.GetLocation() == item::BODY)
 	{
 		return imp->GetHistoricalMaxLevel() >= _extend.level_limit &&

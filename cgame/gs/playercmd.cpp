@@ -4340,6 +4340,11 @@ int gplayer_controller::CommandHandler(int cmd_type, const void *buf, size_t siz
 		C2S::CMD::astrolabe_operate_request &cmd = *(C2S::CMD::astrolabe_operate_request *)buf;
 		if (size <= sizeof(C2S::CMD::astrolabe_operate_request))
 			break;
+		if (remote_off_mask() & REMOTE_OFF_ASTROLABE)
+		{
+			error_cmd(S2C::ERR_SERVICE_UNAVILABLE);
+			break;
+		}
 
 		int retcode = S2C::ERR_ASTROLABE_OPT_FAIL;
 		int args[3] = {0};

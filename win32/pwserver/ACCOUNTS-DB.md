@@ -1,5 +1,7 @@
 # Banco de contas do pwserver (accounts.db)
 
+**Português** | [English](ACCOUNTS-DB.en.md) | [中文](ACCOUNTS-DB.zh.md)
+
 O pwserver guarda as contas num banco SQLite: `accounts.db`, na pasta do
 `pwserver.exe` (ou o caminho em `accounts-db` no `server.properties`).
 O pwserver consulta o banco a cada login e comando, sem cache: o que um site

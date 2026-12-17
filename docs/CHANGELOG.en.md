@@ -1,0 +1,258 @@
+# Version history
+
+[Português](CHANGELOG.md) | **English** | [中文](CHANGELOG.zh.md)
+
+To update an installed server, with it off: copy `pwserver.exe` and
+`bin\*.exe` over the old ones. Do not replace `accounts.db`, `run\`,
+`gamed\` or `server.properties`: the new options are added to
+`server.properties` by themselves at the first start.
+
+Up to version 2.4 the commands had only their Portuguese names; below, the
+English name comes in parentheses.
+
+## 2.5
+
+- Languages: the console, the notices to the players, the logs and
+  `server.properties` come in Portuguese, English or Chinese (new option
+  `language`: `pt-br`, `en` or `zh`). A server already installed stays in
+  Portuguese. The documentation is also in the three languages.
+- The Portuguese commands accept their English name: `announce`, `reboot`,
+  `cancel`, `templates export`/`apply` and `update publish`.
+- New options `astrolabe`, `meridian` and `cards` (default `true`): with
+  `false`, the system is blocked and the bonus of those who already have it
+  is suspended. Nothing is deleted: everything comes back when turned on
+  again.
+- New options `auto-pot` (default `true`) and `auto-pot-items`: they turn
+  off the automatic use of potions, or choose which items in the inventory
+  activate it (empty = free for everyone). They hold in this project's
+  client; a client from elsewhere may ignore them.
+- License: the parts created by this project (pwserver, Windows
+  compatibility, build and documentation) are now GPL-3.0 (`LICENSE` file,
+  which now ships in the server folder). The original code of the Perfect
+  World server is not covered by it.
+- Blocked race (`race-*`): when refusing the creation, the server answers
+  with the game's standard error ("Failed to create character"), which does
+  not need a modified client to appear. Before, it used a message of its
+  own.
+- Documentation: direct links to download the client and the `gamed` folder,
+  and the recommendation of MyAceEditor to edit the data.
+
+## 2.4
+
+**Game rules**
+
+- New option `skill-learn-anywhere` (default `true`, as before): with
+  `false`, skills are only bought by talking to the class master, as in
+  version 1.2.6; the skill window (R) no longer buys at a distance.
+
+**Security**
+
+- The default `ptemplate.conf` (used when `gamed` does not bring one) comes
+  with `debug_command_mode = inactive`: the map's test commands are off. An
+  existing `gamed\ptemplate.conf` is not changed.
+
+**Map names**
+
+- `is40` is now called "Palácio Subterrâneo de Morai/Base Clã" (Morai
+  underground palace/faction base; the map also has parts of the faction
+  base).
+- `arena01` to `arena04` are the arenas of the cities: City of Swords (where
+  the Theatre of Blood takes place), City of the Lost, City of the Plume and
+  Archosaur.
+
+## 2.3
+
+**Security**
+
+- The test commands of the map server (turned on by
+  `debug_command_mode = active` in `gamed\ptemplate.conf`) now work only for
+  GM accounts. Before, with that option on, any player with a modified
+  client could create money, level up and get items. Recommended: leave
+  `debug_command_mode = inactive`.
+- The 3x3/6x6 arena is off: no map of the server hosts it, and the ticket
+  request gave a free item to any player. The requests to queue, to accept
+  the fight and for the ticket are now refused.
+
+**Map names**
+
+- If `gamed\maps.txt` does not exist, pwserver creates one with the maps of
+  `gs.conf`, already with the Portuguese names of the maps it knows. An
+  existing `maps.txt` is never changed. The old list in English, with maps
+  that most packages do not have, is gone.
+- The default `gs.conf` (used when `gamed` does not bring one) no longer has
+  `gs02__` (a disabled copy of the main world) or `a106` (a map the 1.5.3
+  client does not have).
+
+## 2.2
+
+**Notices and restart with a countdown**
+
+- New command `anunciar <text>` (`announce`): notice to every online player,
+  in a banner at the top of the screen and in the chat.
+- New commands `reiniciar [time] [reason]` (`reboot`) and
+  `exit <time> [reason]`: they restart or shut down the server, warning the
+  players first (for example, 10, 5, 2 and 1 minute before). In the last
+  minute, new logins are refused. `cancelar` (`cancel`) undoes whatever is
+  scheduled.
+- Automatic daily restart: `restart-schedule` (e.g. `05:00`) and
+  `restart-warning` (how early the warnings begin, default `10m`), in the
+  "PROCESSES AND MAPS" section of `server.properties`.
+
+**Game rules**
+
+- `max-level`: maximum level of the characters (1 to 150). Empty = that of
+  the world data (normally 105).
+- `pk-mandatory`: PK mandatory for everyone (`true`, as before) or optional,
+  turned on and off by each player (`false`).
+- `pk-min-level`: minimum level for PK (default 30). With mandatory PK,
+  those below it are now out of PK on the whole map (before, only in the
+  beginner areas).
+- With optional PK, the forced PK from level 90 on no longer exists.
+
+**Bans**
+
+- New commands `ban`, `ban-hwid` and `ban-ip`
+  (`<account> [time] [reason]`): they ban the account, the computer of its
+  last login or the IP. Without a time, the ban is permanent. Whoever is
+  online is disconnected, and whoever tries to enter sees the reason and the
+  time left. `unban` lifts the ban and `bans` lists the active ones.
+- `accounts.db` gets the `bans` table and the `last_hwid` column in
+  `accounts`, created by themselves at the first start.
+
+**Security**
+
+- The port through which the maps (gs) connect to glinkd (29301) now accepts
+  connections only from the computer itself. Before, it was open to the
+  network, protected only by the firewall.
+
+## 2.1
+
+**Client updater**
+
+- pwserver distributes client updates to the game's patcher
+  (`patcher\patcher.exe`), which downloads and installs the files by itself,
+  inside or outside the `.pck` packages.
+- New command `atualizacao` (`update`): shows the current version;
+  `atualizacao publicar` (`update publish`) publishes what is in
+  `atualizador\novos\` as a new version.
+- The updates are signed with `atualizador\chave-privada.pem` (private key),
+  created by pwserver at the first start, and the patcher only accepts those
+  signed by the matching key.
+- At each start, pwserver assembles `atualizador\client\` with the server's
+  address and the public key: just copy the `patcher` folder from there to
+  the game folder.
+- New section in `server.properties`, "CLIENT UPDATER": `update-server`
+  (default `false`), `update-port` (default `29080`), `update-address`
+  (default empty = the PC's IP on the local network), `update-pid` (default
+  `101`) and `update-base-version` (default `2`).
+- The step by step is in the section "Client updater" of `README-en.txt`.
+
+**Others**
+
+- The executables no longer keep the path of the folder where they were
+  built.
+
+## 2.0
+
+**Separate and detailed logs**
+
+- The console and `logs\latest.log` show only the essentials: start and stop
+  of the services, errors, warnings, the state of the main world and one
+  summary line per map. Before, each map dumped thousands of lines when
+  starting.
+- New folders in `logs\`, with one file per day:
+  - `mapas\<map>\`: everything each map writes;
+  - `servicos\<service>\`: everything each service writes;
+  - `jogadores\` (players): what the players do, with map, name, position
+    and item names: entering and leaving, gathering (mine and items),
+    picking up and dropping items and coins (and who dropped them), buying
+    and selling at an NPC (which NPC) and in the personal shop, crafting (at
+    which NPC), leveling up, dying (to which monster or player), warehouses
+    and account chest, mail, completed quests (name and rewards), direct
+    trade between players, auction and cash shop;
+  - `gm\`: in-game GM commands (with the destination of the teleports), GM
+    logins, kicks, account blocks and changes of settings;
+  - `chat\`: channels, whispers and faction, only with `log-chat=true`.
+- New options in `server.properties`: `log-player-actions` (default `true`),
+  `log-chat` (default `false`), `log-keep-days` (deletes old logs; default
+  `0` = keep all), `log-load-warnings` and `log-performance` (map
+  diagnostics, default `false`).
+- The character names in the logs are kept in `run\nomes-personagens.txt`.
+
+**server.properties organized in sections**: server, processes and maps,
+accounts and backup, events, game rules, character creation, Pan Gu regions,
+client, logs and diagnostics. An old `server.properties` is reorganized by
+itself at the first start, keeping the values.
+
+**New rules**
+
+- `race-human`, `race-untamed`, `race-winged-elf`, `race-tideborn`,
+  `race-earthguard`, `race-nightshade`: they block the creation of
+  characters of a race ("This race is blocked on this server"). Those who
+  already exist keep playing.
+- `combat-swap-weapon` and `combat-swap-armor`: they forbid changing the
+  weapon or the set in combat mode, also with the equipment macro.
+- `region-nightshade`, `region-tideborn`, `region-earthguard`: they close
+  the regions of the races in Pan Gu, walking or by teleport (GMs can
+  enter).
+
+**Fixes**
+
+- The `gold` command shows the amount with a thousands separator, without
+  scientific notation.
+
+**Documentation:** README with the settings by section and a section of
+common problems (for example the auction refusing items with "the auction
+house is not open" when the server's `auctionid.txt` does not match the
+client's); version history in this file.
+
+**For those who build:** the services pass the marked log records (`@@act`,
+`@@gm`, `@@fl`, `@@mail`) on to pwserver; see "Logs" in the README.
+
+## 1.9
+
+- Configurable remote service buttons: `remote-bank`, `remote-mail`,
+  `remote-add-socket`, `remote-refine`, `remote-remove-stone`,
+  `remote-add-stone`, `remote-repair`, `equip-macro`, `remote-pet-hatch` and
+  `remote-pet-restore`. With `false` the window does not open and the server
+  refuses the service at a distance; the NPCs keep working.
+- The remote repair charges by the player's VIP level (from ×3 without VIP
+  to ×2.0 at VIP 6), the same amount the client shows.
+
+## 1.8
+
+- Command `tp <roleid> <map>`: takes an online player to a safe point of
+  another map.
+- GMs enter battlefields (is44 to is47, is71) even without an active battle.
+- A character saved in a map that is off no longer breaks the character
+  list: it appears at `fallback-pos`.
+- A lost connection takes the character out of the game; only the personal
+  shop's "stay online" exit keeps it in the world, until the shop is empty.
+
+## 1.5
+
+- The height of `fallback-pos` is read in the same scale the game shows.
+- Tutorial with the shortcut of downloading the ready zip.
+
+## 1.4
+
+- Automatic backup every `backup-interval` (default 6h), keeping the
+  `backup-keep` most recent ones, with instructions to restore.
+- The `backup` command makes the complete backup right away.
+- `max-conn-per-ip` in `server.properties`.
+- Fix of a memory error in the access to the database files.
+
+## 1.2
+
+- Editable starting characters: `modelos exportar` (`templates export`) and
+  `modelos aplicar` (`templates apply`).
+- Login blocked ("server under maintenance") until the main world has
+  loaded.
+- Connection limit per IP in glinkd.
+- Genie: the unlock for trading takes 30 minutes.
+- Help requests and reports reach the online GMs (Ctrl+G).
+
+## 1.0
+
+- First version of the server for Windows: `pwserver.exe` (manager), `bin\`
+  (services), `templates\` (settings) and `LEIA-ME.txt`.

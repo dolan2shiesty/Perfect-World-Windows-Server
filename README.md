@@ -1,10 +1,13 @@
 # PW Server — Windows
 
+**Português** | [English](README.en.md) | [中文](README.zh.md)
+
 Código-fonte do servidor Perfect World 1.5.3, portado para rodar
 nativamente no Windows (32 bits, MinGW). Um gerenciador próprio, o
 `pwserver.exe`, sobe todos os serviços numa única janela de console, no
 estilo de um servidor de Minecraft: um `server.properties` e comandos no
-console.
+console. O console, os avisos, os logs e o `server.properties` saem em
+português, inglês ou chinês (opção `language`).
 
 > [!WARNING]
 > **Não recomendado para produção.** Este servidor foi testado apenas por
@@ -25,9 +28,39 @@ O que mudou em cada versão: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 ## Client e dados do mundo (gamed)
 
 O client do jogo e a pasta `gamed` (dados do mundo) não fazem parte deste
-repositório. Quem quiser os dois, já preparados para este servidor, pode
-pedir pelo Discord: **@dolan2shiesty**. Um link de download direto será
-colocado aqui no futuro.
+repositório. Os dois, já preparados para este servidor, estão no MediaFire:
+
+| Download | Tamanho | O que é |
+|---|---|---|
+| [Perfect World - 2.5.zip](https://www.mediafire.com/file/xh9v3dftlqtqaen/Perfect_World_-_2.5.zip/file) | 13,39 GB | o client do jogo |
+| [gamed.zip](https://www.mediafire.com/file/pw0tnmilm8itiql/gamed.zip/file) | 1 GB | os dados do mundo, para extrair ao lado do `pwserver.exe` |
+
+Para conferir se o download veio completo, compare o SHA-256 (no
+PowerShell: `Get-FileHash "Perfect World - 2.5.zip"`):
+
+```
+490e098dca13748c3135586c41cafdc4c82d3c57b6605c6edc00c6881571f2ff  Perfect World - 2.5.zip
+e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
+```
+
+Como instalar: [passo 5 do tutorial](docs/TUTORIAL.md#5-montar-a-pasta-do-servidor)
+(servidor) e [passo 7](docs/TUTORIAL.md#7-configurar-o-client) (client).
+
+### Editar o client e o servidor
+
+Para editar os dados (`elements.data`, `tasks.data`, loja, pacotes `.pck` e
+outros), recomendamos o
+[MyAceEditor](https://github.com/ipasetto/MyAceEditor), um editor gratuito
+e de código aberto (GPL-3.0). Ele é de outro autor e não faz parte deste
+projeto.
+
+> [!IMPORTANT]
+> **Antes de editar um pacote do client (`.pck` ou `.pkx`), faça uma cópia
+> dele.** Para ocupar menos espaço, arquivos idênticos dentro de um
+> mesmo pacote compartilham os mesmos dados. O MyAceEditor e o atualizador
+> do client lidam bem com isso, e extrair e remontar o pacote também é
+> seguro. Já um editor que grave por cima do arquivo original pode alterar
+> também os arquivos idênticos a ele.
 
 ## Compilar no Windows
 
@@ -42,7 +75,7 @@ O resultado fica em `build-win32\`:
 | Pasta | Conteúdo |
 |---|---|
 | `build-win32\bin\` | os executáveis compilados |
-| `build-win32\dist\` | o servidor pronto para copiar: `pwserver.exe`, `bin\`, `templates\`, `LEIA-ME.txt`, `LICENSE` |
+| `build-win32\dist\` | o servidor pronto para copiar: `pwserver.exe`, `bin\`, `templates\`, `LEIA-ME.txt` (e `README-en.txt`, `README-zh.txt`), `LICENSE` |
 
 Para recompilar só uma parte, use o Ninja direto no shell MINGW32, por
 exemplo `ninja -C build-win32 -j 6 gs glinkd dist`. Limite os jobs (`-j`):
@@ -85,6 +118,7 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 | `mapnames.h` | nomes em português dos mapas, usados para criar o `gamed\maps.txt` quando ele não existe |
 | `auth.h` | auth embutido (substitui o `gauthd`): login (com os banimentos), lista de online, correio, gold |
 | `accounts.h` | banco de contas `accounts.db` (SQLite); o formato está em [ACCOUNTS-DB.md](win32/pwserver/ACCOUNTS-DB.md) |
+| `lang.h`, `lang.cpp` | traduções: o texto em português do código é a chave, e `T()` devolve o inglês ou o chinês |
 | `gnet.h` | formato de rede GNET e RPCs avulsas aos serviços |
 | `props.h` | `server.properties` (opções, seções e descrições) e edição de arquivos INI |
 | `common.h` | includes, utilitários e o log (console, `logs\latest.log` e os arquivos diários de `logs\`) |
@@ -108,9 +142,12 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 - **Opções do `server.properties` nos serviços:** o pwserver passa as opções
   que os serviços precisam por variáveis de ambiente (`PW_LOG_ACTIONS`,
   `PW_BLOCKED_REGIONS`, `PW_COMBAT_SWAP_OFF`, `PW_BLOCKED_CLASSES`,
-  `PW_MAX_LEVEL`, `PW_PK_MIN_LEVEL`...), lidas em `cgame/gs/config.h`,
+  `PW_MAX_LEVEL`, `PW_PK_MIN_LEVEL`, `PW_AUTO_POT_ITEMS`, `PW_LANG`...), lidas em `cgame/gs/config.h`,
   `cgame/gs/playertemplate.cpp` e no gdeliveryd. O `pk-mandatory` vira o
   `pvp` do `gamesys.conf` do gdeliveryd.
+- **Idiomas:** um texto novo do pwserver precisa de uma linha em
+  `lang.cpp`; os textos das ações dos jogadores ficam em
+  `cgame/gs/actionlang.h`. Um texto sem tradução sai em português.
 - **Logs:** o pwserver lê a saída de cada serviço e separa em `logs\`. As
   ações viram linhas marcadas na saída dos serviços: `@@act` (gs, texto
   pronto em `cgame/gs/actionlog.h`), `@@gm` e `@@fl` (registros de GM e
@@ -144,7 +181,8 @@ As partes criadas por este projeto são software livre, sob a
   `win32/include/`);
 - as ferramentas e scripts do build (`win32/tools/`, `win32/dist.cmake`,
   `win32/setup-msys2.bat`, `build.bat`, `CMakeLists.txt`);
-- a documentação (`README.md`, `docs/`, `win32/LEIA-ME.txt`);
+- a documentação (`README*.md`, `docs/`, `win32/LEIA-ME.txt`,
+  `win32/README-*.txt`);
 - as alterações feitas por este projeto no código original.
 
 Copyright (C) 2026 dolan2shiesty e colaboradores.

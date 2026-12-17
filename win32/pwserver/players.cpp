@@ -43,11 +43,11 @@ static bool load_items(std::string &err)
 	std::lock_guard<std::mutex> l(g_items_m);
 	std::string elements = g_mgr.gamed + "\\config\\elements.data";
 	WIN32_FILE_ATTRIBUTE_DATA fa;
-	if (!GetFileAttributesExW(widen(elements).c_str(), GetFileExInfoStandard, &fa)) { err = "nao encontrei " + elements; return false; }
+	if (!GetFileAttributesExW(widen(elements).c_str(), GetFileExInfoStandard, &fa)) { err = T("nao encontrei ") + elements; return false; }
 	long long stamp = ((long long)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
 	if (stamp == g_items_stamp && !g_items.empty()) return true;
 	std::string out;
-	if (!run_capture("\"" + g_mgr.bin + "\\itemdb.exe\" \"" + elements + "\"", out)) { err = "falha ao ler a lista de itens (bin\\itemdb.exe)"; return false; }
+	if (!run_capture("\"" + g_mgr.bin + "\\itemdb.exe\" \"" + elements + "\"", out)) { err = T("falha ao ler a lista de itens (bin\\itemdb.exe)"); return false; }
 	g_items.clear();
 	for (const std::string &line : split(out, '\n')) {
 		std::vector<std::string> f = split(line, '\t');
@@ -58,7 +58,7 @@ static bool load_items(std::string &err)
 		g_items[(uint32_t)strtoul(f[0].c_str(), NULL, 10)] = ii;
 	}
 	g_items_stamp = stamp;
-	return !g_items.empty() || (err = "lista de itens vazia", false);
+	return !g_items.empty() || (err = T("lista de itens vazia"), false);
 }
 
 // "Nome [id]" for the logs (logs\jogadores); "item [id]" when unknown
@@ -133,7 +133,7 @@ void give_item(const std::string &role_arg, const std::string &item_arg, const s
 		if (it == g_items.end()) { ERR("o item %u nao existe no elements.data do servidor", itemid); return; }
 		item = it->second;
 	}
-	std::string iname = item.name.empty() ? "item " + std::to_string(itemid) : item.name + " (" + std::to_string(itemid) + ")";
+	std::string iname = item.name.empty() ? T("item ") + std::to_string(itemid) : item.name + " (" + std::to_string(itemid) + ")";
 	std::string role = AuthServer::query_role_name(roleid);
 	if (role.empty()) { ERR("personagem %d nao encontrado (veja o roleid com: list)", roleid); return; }
 
@@ -151,7 +151,7 @@ void give_item(const std::string &role_arg, const std::string &item_arg, const s
 	long long sent = 0;
 	for (long long i = 0; i < mails; ++i) {
 		int n = (int)std::min<long long>(pile, qty - sent);
-		int r = g_auth.send_item_mail(roleid, "Entrega da administracao", "Itens enviados pela administracao do servidor.", itemid, n, pile,
+		int r = g_auth.send_item_mail(roleid, T("Entrega da administracao"), T("Itens enviados pela administracao do servidor."), itemid, n, pile,
 		                              body.data, body.proctype, body.expire, body.mask);
 		if (r != 0) {
 			if (r == -1) ERR("gdeliveryd desconectou");
@@ -203,7 +203,7 @@ void unstuck_command(const std::string &arg)
 	int roleid = atoi(arg.c_str());
 	std::string who;
 	for (auto &o : g_auth.list_online())
-		if (o.roleid == roleid) who = o.role.empty() ? o.account : o.role + " (conta " + o.account + ")";
+		if (o.roleid == roleid) who = o.role.empty() ? o.account : o.role + T(" (conta ") + o.account + ")";
 	if (who.empty()) { ERR("o personagem %d nao esta no jogo - o unstuck so funciona com o jogador online (veja: list)", roleid); return; }
 	OStream val;
 	val.i32(roleid);
@@ -278,7 +278,7 @@ void tp_command(const std::string &who_arg, const std::string &map_arg)
 		if (!o.roleid) continue;
 		if ((is_number(who_arg) && o.roleid == atoi(who_arg.c_str())) || lower(o.role) == lower(who_arg) || lower(o.account) == lower(who_arg)) {
 			roleid = o.roleid;
-			who = o.role.empty() ? o.account : o.role + " (conta " + o.account + ")";
+			who = o.role.empty() ? o.account : o.role + T(" (conta ") + o.account + ")";
 			break;
 		}
 	}

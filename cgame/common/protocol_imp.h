@@ -5544,6 +5544,20 @@ namespace S2C
 				return wrapper;
 			}
 		};
+
+		template <>
+		struct Make<CMD::auto_pot_items>
+		{
+			template <typename WRAPPER>
+			inline static WRAPPER &From(WRAPPER &wrapper, int count, const int *items)
+			{
+				Make<single_data_header>::From(wrapper, AUTO_POT_ITEMS);
+				wrapper << count;
+				for (int i = 0; i < count; ++i)
+					wrapper << items[i];
+				return wrapper;
+			}
+		};
 	};
 }
 

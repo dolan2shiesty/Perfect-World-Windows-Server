@@ -7113,6 +7113,15 @@ void gplayer_dispatcher::remote_service_flags(int off_mask)
 	send_ls_msg(pPlayer, _tbuf);
 }
 
+void gplayer_dispatcher::auto_pot_items(int count, const int *items)
+{
+	_tbuf.clear();
+	using namespace S2C;
+	CMD::Make<CMD::auto_pot_items>::From(_tbuf, count, items);
+	gplayer *pPlayer = (gplayer *)_imp->_parent;
+	send_ls_msg(pPlayer, _tbuf);
+}
+
 void gplayer_dispatcher::body_scale_notify(float scale)
 {
 	_tbuf.clear();
@@ -7301,8 +7310,8 @@ void gplayer_imp::OnDeath(const XID &lastattack, bool is_pariah, char attacker_m
 	GLog::log(GLOG_INFO, "用户%d被%d杀死，类别(%d)", _parent->ID.id, lastattack.id, death_type);
 	if (actlog::enabled())
 	{
-		std::string killer = lastattack.IsPlayer() ? "por " + actlog::role(lastattack.id) : actlog::npc(_plane, lastattack);
-		if (!lastattack.IsPlayer() && !killer.empty()) killer = "pelo " + killer;
+		std::string killer = lastattack.IsPlayer() ? actlog_tr("por ") + actlog::role(lastattack.id) : actlog::npc(_plane, lastattack);
+		if (!lastattack.IsPlayer() && !killer.empty()) killer = actlog_tr("pelo ") + killer;
 		if (killer.empty()) actlog::player(this, "morreu em %s", actlog::where(_parent->pos).c_str());
 		else actlog::player(this, "morreu em %s, morto %s", actlog::where(_parent->pos).c_str(), killer.c_str());
 	}
@@ -7800,7 +7809,7 @@ void gplayer_imp::PlayerExchangeTrashMoney(char is_usertrashbox, size_t inv_mone
 		box->GetMoney() += delta;
 		SpendMoney(delta);
 		GLog::log(GLOG_INFO, "用户%d%s仓库放入金钱%d", _parent->ID.id, is_usertrashbox ? "帐号" : "", delta);
-		actlog::player(this, "guardou %s no %s", actlog::money(delta).c_str(), is_usertrashbox ? "ba\xc3\xba" " da conta" : "armaz\xc3\xa9" "m");
+		actlog::player(this, "guardou %s no %s", actlog::money(delta).c_str(), actlog_tr(is_usertrashbox ? "ba\xc3\xba" " da conta" : "armaz\xc3\xa9" "m"));
 		_runner->exchange_trash_money(is_usertrashbox, -(int)delta, delta);
 	}
 	else
@@ -7820,7 +7829,7 @@ void gplayer_imp::PlayerExchangeTrashMoney(char is_usertrashbox, size_t inv_mone
 		delta = _player_money - delta;
 		box->GetMoney() -= delta;
 		GLog::log(GLOG_INFO, "用户%d%s仓库移出金钱%d", _parent->ID.id, is_usertrashbox ? "帐号" : "", delta);
-		actlog::player(this, "retirou %s do %s", actlog::money(delta).c_str(), is_usertrashbox ? "ba\xc3\xba" " da conta" : "armaz\xc3\xa9" "m");
+		actlog::player(this, "retirou %s do %s", actlog::money(delta).c_str(), actlog_tr(is_usertrashbox ? "ba\xc3\xba" " da conta" : "armaz\xc3\xa9" "m"));
 		_runner->exchange_trash_money(is_usertrashbox, delta, -(int)delta);
 	}
 }
@@ -13909,6 +13918,10 @@ void gplayer_imp::SendAllData(bool detail_inv, bool detail_equip, bool detail_ta
 	_runner->fix_position_all_info(_fix_position_transmit_infos);
 	_runner->purchase_limit_all_info_notify();
 	_runner->remote_service_flags(remote_off_mask());
+	const int *pot_items;
+	int pot_count = auto_pot_items(pot_items);
+	if (pot_count >= 0)
+		_runner->auto_pot_items(pot_count, pot_items);
 }
 
 size_t
@@ -24102,6 +24115,8 @@ bool gplayer_imp::ReplaceEquipAddon(unsigned char equip_idx, unsigned char equip
 
 int gplayer_imp::PlayerTryRefineMeridian(int index)
 {
+	if (remote_off_mask() & REMOTE_OFF_MERIDIAN)
+		return S2C::ERR_SERVICE_UNAVILABLE;
 	//检查冲的门的index是否合法 0-47
 	if (index < 0 || index >= MERIDIAN_TRIGRAMS_SIZE)
 		return S2C::ERR_TRY_REFINE_MERIDIAN_FAIL;
@@ -24801,6 +24816,8 @@ int gplayer_imp::GetObtainedGeneralCardCountByRank(int rank)
 
 int gplayer_imp::PlayerGeneralCardRebirth(size_t major_inv_idx, size_t minor_inv_idx)
 {
+	if (remote_off_mask() & REMOTE_OFF_CARDS)
+		return S2C::ERR_SERVICE_UNAVILABLE;
 	if (major_inv_idx >= _inventory.Size() || minor_inv_idx >= _inventory.Size())
 		return S2C::ERR_ITEM_NOT_IN_INVENTORY;
 
@@ -24829,6 +24846,8 @@ int gplayer_imp::PlayerGeneralCardRebirth(size_t major_inv_idx, size_t minor_inv
 
 int gplayer_imp::PlayerSwallowGeneralCard(size_t equip_idx, bool is_inv, size_t inv_idx, size_t count)
 {
+	if (remote_off_mask() & REMOTE_OFF_CARDS)
+		return S2C::ERR_SERVICE_UNAVILABLE;
 	item_list *pInv = NULL;
 	if (is_inv)
 		pInv = &GetInventory();

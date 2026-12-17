@@ -44,7 +44,7 @@ void help()
 		"  exit [tempo] [motivo]          parar tudo e sair; com tempo, avisa os jogadores antes (ex: exit 5m)",
 		"  cancelar                       cancelar o reinicio ou desligamento marcado",
 	};
-	for (const char *l : lines) logf("help", C_WHITE, "%s", l);
+	for (const char *l : lines) logf("help", C_WHITE, "%s", T(l));
 }
 
 // account delete: block new logins, kick the player, then delete every
@@ -111,7 +111,7 @@ static void delete_account(const std::string &name)
 			fa.i32(r.first).u8((uint8_t)zone).u32(faction);
 			if (!gnet_rpc(29500, 4811, fa.b, ignored)) WARN("  %s: gfactiond nao respondeu (a faccao atualiza ao reiniciar)", r.second.c_str());
 		}
-		INFO("  personagem %s (roleid %d) apagado%s", r.second.c_str(), r.first, faction ? " e removido da faccao" : "");
+		INFO("  personagem %s (roleid %d) apagado%s", r.second.c_str(), r.first, faction ? T(" e removido da faccao") : "");
 		++ok;
 	}
 	if (roles.empty()) INFO("a conta nao tinha personagens");
@@ -149,8 +149,8 @@ void command(const std::string &line)
 				role = (p.role.empty() ? std::string("?") : p.role) + " (roleid " + std::to_string(p.roleid) + ")";
 				std::string map = g_mgr.map_of_line(p.line);
 				if (!map.empty()) map = g_mgr.map_label(map);
-				if (!map.empty()) role += " entrou por " + map;
-			} else role = "selecionando personagem";
+				if (!map.empty()) role += T(" entrou por ") + map;
+			} else role = T("selecionando personagem");
 			INFO("  %-16s userid %-6d %-15s %3dh%02d  %s", p.account.c_str(), p.userid, p.ip.c_str(), mins / 60, mins % 60, role.c_str());
 		}
 	}
@@ -171,8 +171,15 @@ void command(const std::string &line)
 			char head[32];
 			snprintf(head, sizeof(head), "%-7s %4d  ", mi.inst.c_str(), mi.tag);
 			std::wstring w = widen(head + (mi.name.empty() ? std::string("-") : mi.name));
-			if (w.size() > width) w = w.substr(0, width - 1) + L"~";
-			w.resize(width, L' ');
+			auto columns = [](wchar_t ch) -> size_t { return ch >= 0x2E80 ? 2 : 1; };   // Chinese: two cells
+			size_t cols = 0, n = 0;
+			while (n < w.size() && cols + columns(w[n]) <= width) cols += columns(w[n++]);
+			if (n < w.size()) {
+				while (cols >= width) cols -= columns(w[--n]);
+				w = w.substr(0, n) + L"~";
+				++cols;
+			}
+			w.append(width - cols, L' ');
 			return narrow(w);
 		};
 		std::vector<std::string> stopped, nodata;
@@ -196,8 +203,8 @@ void command(const std::string &line)
 			for (size_t i = 0; i < v.size(); i += 2)
 				logf("maps", color, "  %s%s", v[i].c_str(), i + 1 < v.size() ? v[i + 1].c_str() : "");
 		};
-		rows("parados", C_GRAY, stopped);
-		if (!filter.empty()) rows("sem dados em gamed\\config (nao iniciam)", C_RED, nodata);
+		rows(T("parados"), C_GRAY, stopped);
+		if (!filter.empty()) rows(T("sem dados em gamed\\config (nao iniciam)"), C_RED, nodata);
 		INFO("%d rodando, %d parado(s) - use: start <mapa> / stop <mapa> / maps <filtro> (nomes em gamed\\maps.txt)",
 		     running, (int)stopped.size());
 	}
@@ -206,9 +213,9 @@ void command(const std::string &line)
 		INFO("%d conta(s)", (int)v.size());
 		for (auto &acc : v)
 			INFO("  %-20s userid %-6d %-5s ultimo login: %s", acc.name.c_str(), acc.userid, acc.gm ? "[GM]" : "",
-			     acc.last_login ? (format_when((time_t)acc.last_login) + " (" + acc.last_ip + ")").c_str() : "nunca");
+			     acc.last_login ? (format_when((time_t)acc.last_login) + " (" + acc.last_ip + ")").c_str() : T("nunca"));
 	}
-	else if (c == "atualizacao") updater_command(a.size() > 1 ? lower(a[1]) : "");
+	else if (c == "atualizacao" || c == "update") updater_command(a.size() > 1 ? lower(a[1]) : "");
 	else if (c == "backup") {
 		// the storage copy can take a few seconds: do not block the console
 		std::thread([] { run_backup(false); }).detach();
@@ -230,7 +237,7 @@ void command(const std::string &line)
 	}
 	else if ((c == "op" || c == "deop") && a.size() == 2) {
 		if (g_accounts.set_gm(a[1], c == "op", err))
-			INFO("'%s' %s GM (vale no proximo login)", a[1].c_str(), c == "op" ? "agora e" : "nao e mais");
+			INFO("'%s' %s GM (vale no proximo login)", a[1].c_str(), c == "op" ? T("agora e") : T("nao e mais"));
 		else ERR("%s", err.c_str());
 	}
 	else if (c == "give" && (a.size() == 3 || a.size() == 4)) give_item(a[1], a[2], a.size() == 4 ? a[3] : std::string());
@@ -241,7 +248,7 @@ void command(const std::string &line)
 	else if (c == "tp") ERR("uso: tp <id do jogador> <id do mapa>  (ex: tp 1024 is22 ou tp 1024 122; ids em: list, maps)");
 	else if (c == "gold" && a.size() == 3) give_gold(a[1], a[2]);
 	else if (c == "gold") ERR("uso: gold <conta ou userid> <quantidade> (ex: gold minhaconta 1000)");
-	else if (c == "modelos" || c == "modelo") templates_command(a);
+	else if (c == "modelos" || c == "modelo" || c == "templates") templates_command(a);
 	else if (c == "exp") event_command(g_exp_event, a);
 	else if (c == "drop") event_command(g_drop_event, a);
 	else if (c == "ban" || c == "ban-hwid" || c == "ban-ip" || c == "unban" || c == "bans") ban_command(a, line);
@@ -278,8 +285,8 @@ void command(const std::string &line)
 	else if (c == "exit" || c == "quit" || c == "end") {
 		g_mgr.quit = true;
 	}
-	else if (c == "reiniciar") countdown_command(false, a);
-	else if (c == "cancelar") cancel_command();
-	else if (c == "anunciar" || c == "anuncio") anunciar_command(line);
+	else if (c == "reiniciar" || c == "reboot") countdown_command(false, a);
+	else if (c == "cancelar" || c == "cancel") cancel_command();
+	else if (c == "anunciar" || c == "anuncio" || c == "announce") anunciar_command(line);
 	else ERR("comando desconhecido: %s (digite help)", a[0].c_str());
 }

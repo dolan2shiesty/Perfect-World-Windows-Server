@@ -298,6 +298,12 @@ enum
 	REMOTE_OFF_EQUIP_MACRO = 128,
 	REMOTE_OFF_PET_HATCH = 256,
 	REMOTE_OFF_PET_RESTORE = 512,
+	// whole systems (server.properties auto-pot / astrolabe / meridian / cards):
+	// besides the window, the gs refuses using them and suspends their bonuses
+	REMOTE_OFF_AUTO_POT = 1024,
+	REMOTE_OFF_ASTROLABE = 2048,
+	REMOTE_OFF_MERIDIAN = 4096,
+	REMOTE_OFF_CARDS = 8192,
 };
 
 inline int remote_off_mask()
@@ -310,6 +316,30 @@ inline int remote_off_mask()
 		mask = m > 0 ? m : 0;
 	}
 	return mask;
+}
+
+// pwserver (server.properties auto-pot-items): items that enable the client's
+// auto potion window, as "id,id,..." in PW_AUTO_POT_ITEMS ("0" = no item needed).
+// Returns the count, or -1 when not set: the client then keeps its own list
+enum { AUTO_POT_ITEMS_MAX = 16 };
+inline int auto_pot_items(const int *&ids)
+{
+	static int list[AUTO_POT_ITEMS_MAX];
+	static int count = -2;
+	if (count == -2)
+	{
+		const char *e = getenv("PW_AUTO_POT_ITEMS");
+		count = (e && *e) ? 0 : -1;
+		while (e && *e && count < AUTO_POT_ITEMS_MAX)
+		{
+			int id = atoi(e);
+			if (id > 0) list[count++] = id;
+			e = strchr(e, ',');
+			if (e) ++e;
+		}
+	}
+	ids = list;
+	return count;
 }
 
 // pwserver (server.properties log-load-warnings / log-performance): "1" or "0"
