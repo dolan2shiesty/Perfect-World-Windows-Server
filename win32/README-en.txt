@@ -112,11 +112,16 @@ Events
   The event goes on if the server is restarted.
 
 Starting characters
-  templates export                 generates modelos\<roleid>_<Class>.xml, one per
-                                   class (starting level, items, attributes and
-                                   position)
-  templates apply                  applies the edited .xml files; holds for characters
-                                   created after the next start of the server
+  templates export                 generates modelos\<Class>.txt, one simple file per
+                                   class: level, attributes, coins, birthplace,
+                                   items (ID and quantity) and skills. ALL.txt holds
+                                   for every class
+  templates apply                  checks and applies the edited .txt files; if there
+                                   is a mistake, it shows the file and the line and
+                                   changes nothing. Holds for characters created
+                                   after restart gamedbd
+  templates export xml / apply xml
+                                   the complete data, in modelos\xml (advanced)
   Both can run with the server on (they work on a copy of the database).
 
 Services and maps
@@ -194,10 +199,11 @@ EVENTS - EXP and drop
                     events in progress (use the exp and drop commands)
 
 GAME RULES
-  combat-swap-weapon / combat-swap-armor
-                    changing the weapon / the set (helmet, cape, chest, belt,
-                    leggings, boots, bracers, necklace and rings) in combat
-                    mode, also with the equipment macro. false = the server
+  combat-swap-weapon, combat-swap-armor, combat-swap-accessories
+                    changing in combat mode the weapon / the armor (helmet,
+                    cape, chest, leggings, boots and bracers) / the
+                    accessories (necklace, belt and rings), also with the
+                    equipment macro. false = the server
                     refuses ("invalid operation in combat"). Arrows, charms,
                     tome, cards, flight and fashion remain free. Takes effect
                     when the maps restart
@@ -258,14 +264,12 @@ PAN GU REGIONS
 
 CLIENT - buttons of the inventory and of the pet window
   remote-bank, remote-mail, remote-add-socket, remote-refine,
-  remote-remove-stone, remote-add-stone, remote-repair, equip-macro,
+  remote-remove-stone, remote-add-stone, remote-repair,
   remote-pet-hatch, remote-pet-restore
                     buttons that open services from anywhere. false = the
                     window does not open (the client shows "This
                     service is not available here") and the server refuses the service at a
-                    distance; the NPCs keep working. equip-macro is only in
-                    the client: a modified client can ignore it
-                    (combat-swap-* still applies). Takes effect when the
+                    distance; the NPCs keep working. Takes effect when the
                     maps restart
 
 CLIENT UPDATER (see "Client updater" below)

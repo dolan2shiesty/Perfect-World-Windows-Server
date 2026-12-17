@@ -295,7 +295,7 @@ enum
 	REMOTE_OFF_REMOVE_STONE = 16,
 	REMOTE_OFF_ADD_STONE = 32,
 	REMOTE_OFF_REPAIR = 64,
-	REMOTE_OFF_EQUIP_MACRO = 128,
+	// 128 was equip-macro (removed in 2.6): the client still reads this bit, keep it unused
 	REMOTE_OFF_PET_HATCH = 256,
 	REMOTE_OFF_PET_RESTORE = 512,
 	// whole systems (server.properties auto-pot / astrolabe / meridian / cards):
@@ -352,9 +352,9 @@ inline int log_env(const char *name)
 	return atoi(e) != 0 ? 1 : 0;
 }
 
-// pwserver (server.properties combat-swap-weapon / combat-swap-armor = false):
+// pwserver (server.properties combat-swap-weapon / -armor / -accessories = false):
 // equipment slots that cannot be changed while in combat, as a bit mask in
-// PW_COMBAT_SWAP_OFF (1 = weapon, 2 = armor and accessories), read once
+// PW_COMBAT_SWAP_OFF (1 = weapon, 2 = armor, 4 = accessories), read once
 inline bool combat_swap_blocked(size_t equip_index)
 {
 	static int mask = -1;
@@ -364,8 +364,12 @@ inline bool combat_swap_blocked(size_t equip_index)
 		int m = e ? atoi(e) : 0;
 		mask = m > 0 ? m : 0;
 	}
-	if (equip_index == 0) return (mask & 1) != 0;                  // weapon
-	if (equip_index >= 1 && equip_index <= 10) return (mask & 2) != 0; // head .. rings
+	switch (equip_index)
+	{
+	case 0: return (mask & 1) != 0;                                          // weapon
+	case 1: case 3: case 4: case 6: case 7: case 8: return (mask & 2) != 0;  // head, cape, body, leg, foot, wrist
+	case 2: case 5: case 9: case 10: return (mask & 4) != 0;                 // necklace, belt, rings
+	}
 	return false;
 }
 

@@ -8,6 +8,24 @@
 
 2.4 及之前的版本，命令只有葡萄牙语名称；下文在括号中给出英文名称。
 
+## 2.6
+
+只更新了服务器，客户端不变。
+
+- `combat-swap-accessories`（新选项）：战斗中更换项链、腰带和戒指从 `combat-swap-armor`
+  中分离，后者现在只包括头盔、披风、上衣、护腿、鞋子和护腕。更新时，新选项的初始值与
+  您的 `combat-swap-armor` 相同。
+- 移除 `equip-macro`：装备宏始终可用，战斗中能否更换仍由 `combat-swap-*` 决定。使用
+  `equip-macro=false` 的服务器会重新显示该按钮；该行会自动从 `server.properties` 中删除。
+- `templates export` / `templates apply`（初始角色）现在为每个职业使用一个简单的文本文件，
+  代替 `.xml`：等级、属性、金币、出生地、按 ID 填写的物品和技能。
+  - 更改等级时，生命、法力和属性点会随之变化。
+  - `全部职业.txt` 给所有职业相同的物品。
+  - 文件会先经过检查：如有错误，会显示文件和行号，且不做任何更改。
+  - 完整的 `.xml` 仍可通过 `templates export xml` / `templates apply xml` 使用，
+    位于 `modelos\xml` 文件夹。
+- 修复：在服务仍在启动时使用 `templates` 或 `give`，控制台可能会卡住。
+
 ## 2.5.1
 
 只更新了服务器，客户端不变。

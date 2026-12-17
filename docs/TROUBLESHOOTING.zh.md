@@ -77,7 +77,7 @@
 | “服务不可用”或“此服务在这里不可用” | 在 `server.properties` 中关闭了服务（`remote-*`、`astrolabe`、`meridian`、`cards`），或离 NPC 太远 | 检查选项。`remote-*=false` 时，请与城里的 NPC 对话。 |
 | 选项为 `true`，仓库、邮件、精炼、镶嵌或宠物按钮仍无法打开 | 玩家所在地图中没有 60066 号 NPC | 使用在该地图中包含此 NPC 的 `gamed`。 |
 | 在盘古大陆行走时被拉回，或位移技能无效 | 区域已关闭（`region-*=false`） | 属于正常情况。GM 可以进入。 |
-| 战斗中无法更换装备 | `combat-swap-weapon` 或 `combat-swap-armor` 为 `false` | 属于正常情况；请脱离战斗或修改选项。 |
+| 战斗中无法更换装备 | `combat-swap-weapon`、`combat-swap-armor` 或 `combat-swap-accessories` 为 `false` | 属于正常情况；请脱离战斗或修改选项。 |
 | 开启自动喝药时提示“背包中没有该物品” | 缺少 `auto-pot-items` 中的物品 | 发放该物品，或将选项留空以对所有人开放。 |
 | 星盘、经脉或卡牌的加成消失 | 系统已关闭 | 改回 `true` 并重启 pwserver。不会删除任何内容。 |
 | 拍卖：“拍卖行未开放” | `auctionid.txt` 与客户端不同 | 见 README-zh.txt 的“常见问题”。 |
@@ -90,7 +90,7 @@
 | 修改了 `server.properties` 却没有变化 | pwserver 打开时才读取该文件 | 用 `exit` 关闭，编辑后再打开。 |
 | 修改的 `gamesys.conf` 又变回原样 | 修改的是 `run\` 中的文件 | 在 `templates\` 中修改并重启 pwserver。 |
 | `restart <服务>` 没有使用新配置 | `restart` 不会重新创建配置 | 重启整个 pwserver。 |
-| 修改过的客户端忽略 `auto-pot` 或 `equip-macro` | 这两个选项只由客户端执行 | 服务器无法通过选项强制执行。 |
+| 修改过的客户端忽略 `auto-pot` | 此选项只由客户端执行 | 服务器无法通过选项强制执行。 |
 | `restart-schedule：时间 ... 无效` | 格式错误 | 使用 `HH:MM`，例如 `05:00`。 |
 | `max-level=... 无效` 或 `pk-min-level=... 无效` | 数值不在 1 到 150 之间 | 改正数字；在此之前使用默认值。 |
 
@@ -104,6 +104,8 @@
 | `邮件被拒绝` | 邮箱已满 | 请玩家清空邮箱后再次 `give`。 |
 | `unstuck 仅对在线玩家有效` | 玩家已下线 | 等玩家上线后重试。 |
 | `... 中的备份不完整` | 磁盘已满或文件被占用 | 查看上方消息和剩余空间。不要依赖此备份。 |
+| `第 ... 行：...` 和 `个错误：请修正后再次使用 'templates apply'` | `modelos\<职业>.txt` 中有错误的数值或 ID | 修正所示的行后重试。未做任何更改。 |
+| 已应用模板，但新角色没有变化 | gamedbd 仍在使用旧模板 | 执行 `restart gamedbd`，再创建新角色。已有角色不会改变。 |
 | 需要恢复备份 | - | 按照备份文件夹中的 `RESTAURAR.txt` 操作。 |
 
 ## 8. 客户端更新器
@@ -127,7 +129,7 @@
 
 提交 [issue](https://github.com/dolan2shiesty/Perfect-World-Windows-Server/issues)，并提供：
 
-- 版本（控制台第一行，例如 `pwserver 2.5.1`）和 Windows 版本；
+- 版本（控制台第一行，例如 `pwserver 2.6`）和 Windows 版本；
 - 您做了什么、期望的结果和实际结果；
 - 第一条错误消息及其前面的几行；
 - 使用的是本项目的客户端和 `gamed`，还是其他版本。

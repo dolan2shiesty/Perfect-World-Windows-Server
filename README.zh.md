@@ -41,6 +41,8 @@ Minecraft 服务器：一个 `server.properties` 文件加控制台命令。控�
 e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
 ```
 
+客户端版本号与服务器版本号不同步：客户端 2.5 是当前版本，适用于服务器 2.6。
+
 安装方法：[教程第 5 步](docs/TUTORIAL.zh.md#5-组装服务器文件夹)（服务器）和
 [第 7 步](docs/TUTORIAL.zh.md#7-配置客户端)（客户端）。
 
@@ -127,6 +129,8 @@ e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
   （`unstuck`）和 231（`tp`）为 pwserver 专用：只转发给 gs，不保存。
 - **`give` 的物品：** 物品内容由 gs 自身生成
   （`gs.exe --itembody <elements.data> <id>`），因此在邮件中就能看到属性。
+- **`templates`：** 各职业每级的属性和技能列表也由 gs 提供
+  （`gs.exe --modelinfo <elements.data>`）。
 - **服务中的 `server.properties` 选项：** pwserver 通过环境变量传递服务所需的选项
   （`PW_LOG_ACTIONS`、`PW_BLOCKED_REGIONS`、`PW_COMBAT_SWAP_OFF`、
   `PW_BLOCKED_CLASSES`、`PW_MAX_LEVEL`、`PW_PK_MIN_LEVEL`、`PW_AUTO_POT_ITEMS`、

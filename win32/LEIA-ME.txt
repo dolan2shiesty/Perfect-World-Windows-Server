@@ -105,10 +105,15 @@ Eventos
   O evento continua valendo se o servidor for reiniciado.
 
 Personagens iniciais
-  modelos exportar                 gera modelos\<roleid>_<Classe>.xml, um por classe
-                                   (nível, itens, atributos e posição iniciais)
-  modelos aplicar                  aplica os .xml editados; vale para personagens
-                                   criados depois do próximo início do servidor
+  modelos exportar                 gera modelos\<Classe>.txt, um arquivo simples por
+                                   classe: nível, atributos, moedas, local de
+                                   nascimento, itens (ID e quantidade) e habilidades.
+                                   O TODOS.txt vale para todas as classes
+  modelos aplicar                  confere e aplica os .txt editados; com erro, mostra
+                                   o arquivo e a linha e não muda nada. Vale para
+                                   personagens criados depois de restart gamedbd
+  modelos exportar xml / aplicar xml
+                                   os dados completos, em modelos\xml (avançado)
   Os dois podem rodar com o servidor ligado (trabalham numa cópia do banco).
 
 Serviços e mapas
@@ -184,12 +189,13 @@ EVENTOS - EXP e drop
                     eventos em andamento (use os comandos exp e drop)
 
 REGRAS DE JOGO
-  combat-swap-weapon / combat-swap-armor
-                    trocar a arma / o set (elmo, capa, peito, cinto, calça,
-                    bota, braçadeira, colar e anéis) em modo de combate,
-                    também pelo macro de equipamento. false = o servidor
-                    recusa ("operação inválida em combate"). Flechas,
-                    amuletos, tomo, cartas, voo e roupas continuam livres.
+  combat-swap-weapon, combat-swap-armor, combat-swap-accessories
+                    trocar em modo de combate a arma / a armadura (elmo,
+                    capa, peito, calça, bota e braçadeira) / os acessórios
+                    (colar, cinto e anéis), também pelo macro de
+                    equipamento. false = o servidor recusa ("operação
+                    inválida em combate"). Flechas, amuletos, tomo, cartas,
+                    voo e roupas continuam livres.
                     Vale ao reiniciar os mapas
   pk-mandatory      PK obrigatório (padrão true): todos a partir do
                     pk-min-level ficam sempre com o PK ligado. false = cada
@@ -245,15 +251,13 @@ REGIÕES DE PAN GU
 
 CLIENT - botões do inventário e da janela de pets
   remote-bank, remote-mail, remote-add-socket, remote-refine,
-  remote-remove-stone, remote-add-stone, remote-repair, equip-macro,
+  remote-remove-stone, remote-add-stone, remote-repair,
   remote-pet-hatch, remote-pet-restore
                     botões que abrem serviços de qualquer lugar. false = a
                     janela não abre (o client mostra "Esse
                     serviço não está disponível aqui") e
                     o servidor recusa o serviço à distância; os NPCs
-                    continuam atendendo. O equip-macro é só do client: um
-                    client modificado pode ignorar (combat-swap-* continua
-                    valendo). Vale ao reiniciar os mapas
+                    continuam atendendo. Vale ao reiniciar os mapas
 
 ATUALIZADOR DO CLIENT (veja "Atualizador do client" abaixo)
   update-server     liga o servidor de atualizações (padrão false)
@@ -524,6 +528,7 @@ Arquivos
                         chat\ (veja "Logs")
   backups\              backups (automáticos e do comando backup) e
                         cópias do comando modelos
+  modelos\              personagens iniciais (comando modelos)
   atualizador\          atualizações do client (veja "Atualizador do
                         client")
 

@@ -8,10 +8,11 @@ static long long g_items_stamp = -1;       // elements.data write time the list 
 static std::mutex g_items_m;
 
 // run a console program without a window and collect its stdout
-static bool run_capture(const std::string &cmd, std::string &out)
+bool run_capture(const std::string &cmd, std::string &out)
 {
 	SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
 	HANDLE rd, wr;
+	std::unique_lock<std::mutex> spawn(g_spawn_m);
 	if (!CreatePipe(&rd, &wr, &sa, 0)) return false;
 	SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
 	STARTUPINFOW si = {};
@@ -24,6 +25,7 @@ static bool run_capture(const std::string &cmd, std::string &out)
 	std::wstring w = widen(cmd);
 	BOOL ok = CreateProcessW(NULL, &w[0], NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
 	CloseHandle(wr);
+	spawn.unlock();
 	if (!ok) { CloseHandle(rd); return false; }
 	char buf[65536];
 	DWORD n;
@@ -61,6 +63,17 @@ static bool load_items(std::string &err)
 	return !g_items.empty() || (err = T("lista de itens vazia"), false);
 }
 
+// 1 = the item exists (pile = largest stack), 0 = it does not, -1 = no item list (err)
+int item_pile(uint32_t id, int &pile, std::string &err)
+{
+	if (!load_items(err)) return -1;
+	std::lock_guard<std::mutex> l(g_items_m);
+	auto it = g_items.find(id);
+	if (it == g_items.end()) return 0;
+	pile = std::max(1, it->second.pile);
+	return 1;
+}
+
 // "Nome [id]" for the logs (logs\jogadores); "item [id]" when unknown
 std::string item_label(unsigned id)
 {
@@ -76,11 +89,10 @@ std::string item_label(unsigned id)
 // itself: "gs.exe --itembody <elements.data> <id>". Cached per item while
 // elements.data does not change. false = not available (the gs then fills in
 // the body when the player takes the item, as before)
-struct ItemBody { std::string data; int proctype = 0, mask = 0, expire = 0; };
 static std::map<uint32_t, ItemBody> g_bodies;
 static long long g_bodies_stamp = 0;
 
-static bool item_body(uint32_t itemid, ItemBody &out)
+bool item_body(uint32_t itemid, ItemBody &out)
 {
 	std::string elements = g_mgr.gamed + "\\config\\elements.data";
 	WIN32_FILE_ATTRIBUTE_DATA fa;

@@ -647,18 +647,18 @@ public:
 		SetEnvironmentVariableW(L"PW_FALLBACK_POS", widen(buf).c_str());
 	}
 
-	// remote-* / equip-macro = false -> bit mask PW_REMOTE_OFF for the gs
+	// remote-* = false -> bit mask PW_REMOTE_OFF for the gs
 	// (cgame/gs/config.h REMOTE_OFF_*), which tells the client and refuses them
 	static void set_remote_env()
 	{
 		SetEnvironmentVariableW(L"PW_LANG", widen(language_code()).c_str());   // the gs writes the player actions
 		static const char *keys[] = { "remote-bank", "remote-mail", "remote-add-socket", "remote-refine",
-			"remote-remove-stone", "remote-add-stone", "remote-repair", "equip-macro",
+			"remote-remove-stone", "remote-add-stone", "remote-repair", nullptr,   // bit 128: was equip-macro
 			"remote-pet-hatch", "remote-pet-restore",
 			"auto-pot", "astrolabe", "meridian", "cards" };
 		int mask = 0;
 		for (int i = 0; i < (int)(sizeof(keys) / sizeof(keys[0])); i++)
-			if (!g_props.getb(keys[i])) mask |= 1 << i;
+			if (keys[i] && !g_props.getb(keys[i])) mask |= 1 << i;
 		SetEnvironmentVariableW(L"PW_REMOTE_OFF", widen(std::to_string(mask)).c_str());
 
 		// auto-pot-items -> PW_AUTO_POT_ITEMS ("0" = no item needed: an empty
@@ -687,11 +687,12 @@ public:
 		SetEnvironmentVariableW(L"PW_BLOCKED_CLASSES", widen(std::to_string(mask)).c_str());
 	}
 
-	// combat-swap-weapon / combat-swap-armor = false -> PW_COMBAT_SWAP_OFF for
-	// the gs (1 = weapon, 2 = armor and accessories; cgame/gs/config.h)
+	// combat-swap-* = false -> PW_COMBAT_SWAP_OFF for the gs (1 = weapon,
+	// 2 = armor, 4 = accessories; cgame/gs/config.h)
 	static void set_combat_swap_env()
 	{
-		int mask = (g_props.getb("combat-swap-weapon") ? 0 : 1) | (g_props.getb("combat-swap-armor") ? 0 : 2);
+		int mask = (g_props.getb("combat-swap-weapon") ? 0 : 1) | (g_props.getb("combat-swap-armor") ? 0 : 2)
+			| (g_props.getb("combat-swap-accessories") ? 0 : 4);
 		SetEnvironmentVariableW(L"PW_COMBAT_SWAP_OFF", widen(std::to_string(mask)).c_str());
 	}
 
@@ -778,6 +779,7 @@ public:
 
 		SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
 		HANDLE rd, wr;
+		std::unique_lock<std::mutex> spawn(g_spawn_m);
 		if (!CreatePipe(&rd, &wr, &sa, 0)) return false;
 		SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
 		HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
@@ -795,6 +797,7 @@ public:
 		                         NULL, wdir.c_str(), &si, &pi);
 		CloseHandle(wr);
 		CloseHandle(nul);
+		spawn.unlock();
 		if (!ok) {
 			CloseHandle(rd);
 			ERR("falha ao iniciar %s (erro %lu)", s->name.c_str(), GetLastError());

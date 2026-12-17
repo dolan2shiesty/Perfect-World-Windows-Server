@@ -82,7 +82,7 @@ Portuguese; another client may show other words.
 | "Service not available" or "This service is not available here" | Service turned off in `server.properties` (`remote-*`, `astrolabe`, `meridian`, `cards`) or NPC too far away | Check the option. With `remote-*=false`, talk to the NPC in town. |
 | The bank, mail, refine, stone or pet buttons do not open even with `true` | NPC 60066 does not exist in the map the player is in | Use a `gamed` that has this NPC in the map. |
 | In Pan Gu, the character is pulled back when walking, or a leap does not work | Closed region (`region-*=false`) | This is expected. GMs can enter. |
-| Cannot change equipment in combat | `combat-swap-weapon` or `combat-swap-armor` set to `false` | This is expected; leave combat or change the option. |
+| Cannot change equipment in combat | `combat-swap-weapon`, `combat-swap-armor` or `combat-swap-accessories` set to `false` | This is expected; leave combat or change the option. |
 | "There is no such item in the bag" when turning on the auto pot | One of the items of `auto-pot-items` is missing | Give the item, or leave the option empty to allow everyone. |
 | The bonus of the astrolabe, meridians or cards is gone | The system is turned off | Set it back to `true` and restart pwserver. Nothing is erased. |
 | Auction: "the auction house is not open" | `auctionid.txt` differs from the client's | See "Common problems" in README-en.txt. |
@@ -95,7 +95,7 @@ Portuguese; another client may show other words.
 | I changed `server.properties` and nothing happened | The file is read when pwserver opens | Shut down with `exit`, edit and open it again. |
 | I changed a `gamesys.conf` and it went back | The edit was made in `run\` | Edit it in `templates\` and restart pwserver. |
 | `restart <service>` did not pick up the change | `restart` does not recreate the settings | Restart the whole pwserver. |
-| A modified client ignores `auto-pot` or `equip-macro` | These two options are obeyed only by the client | The server cannot enforce them through the option. |
+| A modified client ignores `auto-pot` | This option is obeyed only by the client | The server cannot enforce it through the option. |
 | `restart-schedule: invalid time` | Wrong format | Use `HH:MM`, for example `05:00`. |
 | `max-level=... is invalid` or `pk-min-level=... is invalid` | Value outside 1 to 150 | Fix the number; until then the default applies. |
 
@@ -109,6 +109,8 @@ Portuguese; another client may show other words.
 | `the mail refused the letter` | Mailbox full | Ask the player to empty it and repeat `give`. |
 | `unstuck only works with the player online` | The player left | Repeat it when they enter. |
 | `the backup in ... is incomplete` | Disk full or file in use | See the messages above and the free space. Do not rely on this backup. |
+| `... line ...` and `mistake(s): fix them and use 'templates apply' again` | A wrong value or ID in `modelos\<Class>.txt` | Fix the line shown and repeat. Nothing was changed. |
+| I applied the template and the new character is still the same | gamedbd still uses the old templates | Use `restart gamedbd` and create another character. Existing ones do not change. |
 | I need to restore a backup | - | Follow the `RESTAURAR.txt` that is inside the backup's folder. |
 
 ## 8. Client updater
@@ -132,7 +134,7 @@ Portuguese; another client may show other words.
 
 Open an [issue](https://github.com/dolan2shiesty/Perfect-World-Windows-Server/issues) with:
 
-- the version (first line of the console, for example `pwserver 2.5.1`) and
+- the version (first line of the console, for example `pwserver 2.6`) and
   the Windows version;
 - what you did, what you expected and what happened;
 - the first error message and a few lines before it;

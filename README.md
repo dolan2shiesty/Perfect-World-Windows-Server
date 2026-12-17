@@ -46,6 +46,9 @@ PowerShell: `Get-FileHash "Perfect World - 2.5.zip"`):
 e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
 ```
 
+O número do client não acompanha o do servidor: o client 2.5 é o atual e
+serve para o servidor 2.6.
+
 Como instalar: [passo 5 do tutorial](docs/TUTORIAL.md#5-montar-a-pasta-do-servidor)
 (servidor) e [passo 7](docs/TUTORIAL.md#7-configurar-o-client) (client).
 
@@ -142,6 +145,8 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 - **Itens do `give`:** o conteúdo do item é gerado pelo próprio gs
   (`gs.exe --itembody <elements.data> <id>`), para os atributos aparecerem
   já no correio.
+- **`modelos`:** os atributos por nível de cada classe e a lista de
+  habilidades também vêm do gs (`gs.exe --modelinfo <elements.data>`).
 - **Opções do `server.properties` nos serviços:** o pwserver passa as opções
   que os serviços precisam por variáveis de ambiente (`PW_LOG_ACTIONS`,
   `PW_BLOCKED_REGIONS`, `PW_COMBAT_SWAP_OFF`, `PW_BLOCKED_CLASSES`,

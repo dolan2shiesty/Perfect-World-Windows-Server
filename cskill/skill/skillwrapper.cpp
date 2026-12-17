@@ -2064,3 +2064,13 @@ void SkillWrapper::MnFactionAddFilter(object_interface player, float ratio)
 }
 
 }
+
+// for "gs.exe --modelinfo" (cgame/gs/start.cpp): "S<TAB>id<TAB>class<TAB>max level<TAB>cultivation<TAB>name"
+void PrintSkillList()
+{
+	for(unsigned int id = 1; id < 65536; ++id)
+	{
+		const GNET::SkillStub* s = GNET::SkillStub::GetStub(id);
+		if(s) printf("S\t%u\t%d\t%d\t%d\t%s\n", id, s->cls, s->max_level, s->rank, s->nativename.c_str());
+	}
+}

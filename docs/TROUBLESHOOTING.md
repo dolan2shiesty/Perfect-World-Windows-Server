@@ -81,7 +81,7 @@ mostrar outras palavras.
 | "Serviço não disponível" ou "Esse serviço não está disponível aqui" | Serviço desligado no `server.properties` (`remote-*`, `astrolabe`, `meridian`, `cards`) ou NPC longe demais | Veja a opção. Com `remote-*=false`, fale com o NPC na cidade. |
 | Botões do armazém, correio, refino, pedras ou pets não abrem mesmo com `true` | O NPC 60066 não existe no mapa em que o jogador está | Use um `gamed` que tenha esse NPC no mapa. |
 | Em Pan Gu, o personagem é puxado de volta ao andar, ou um salto não funciona | Região fechada (`region-*=false`) | É o esperado. GMs podem entrar. |
-| Não consegue trocar de equipamento em combate | `combat-swap-weapon` ou `combat-swap-armor` em `false` | É o esperado; saia do combate ou mude a opção. |
+| Não consegue trocar de equipamento em combate | `combat-swap-weapon`, `combat-swap-armor` ou `combat-swap-accessories` em `false` | É o esperado; saia do combate ou mude a opção. |
 | "Não há item assim na mochila" ao ligar o auto pot | Falta um dos itens de `auto-pot-items` | Entregue o item, ou deixe a opção vazia para liberar a todos. |
 | O bônus do astrolábio, dos meridianos ou das cartas sumiu | O sistema está desligado | Volte para `true` e reinicie o pwserver. Nada é apagado. |
 | Leilão: "o salão de vendas não está aberto" | `auctionid.txt` diferente do client | Veja "Problemas comuns" no LEIA-ME. |
@@ -94,7 +94,7 @@ mostrar outras palavras.
 | Mudei o `server.properties` e nada aconteceu | O arquivo é lido quando o pwserver abre | Desligue com `exit`, edite e abra de novo. |
 | Mudei um `gamesys.conf` e voltou ao que era | A edição foi feita em `run\` | Edite em `templates\` e reinicie o pwserver. |
 | `restart <serviço>` não pegou a mudança | O `restart` não recria a configuração | Reinicie o pwserver inteiro. |
-| Um client modificado ignora `auto-pot` ou `equip-macro` | Essas duas opções são obedecidas só pelo client | O servidor não tem como bloquear pela opção. |
+| Um client modificado ignora `auto-pot` | Essa opção é obedecida só pelo client | O servidor não tem como bloquear pela opção. |
 | `restart-schedule: horario invalido` | Formato errado | Use `HH:MM`, por exemplo `05:00`. |
 | `max-level=... invalido` ou `pk-min-level=... invalido` | Valor fora de 1 a 150 | Corrija o número; enquanto isso vale o padrão. |
 
@@ -108,6 +108,8 @@ mostrar outras palavras.
 | `o correio recusou a carta` | Caixa de correio cheia | Peça ao jogador para esvaziar e repita o `give`. |
 | `o unstuck so funciona com o jogador online` | O jogador saiu | Repita quando ele entrar. |
 | `backup em ... ficou incompleto` | Disco cheio ou arquivo em uso | Veja as mensagens acima e o espaço livre. Não conte com esse backup. |
+| `... linha ...` e `erro(s): corrija e use 'modelos aplicar' de novo` | Um valor ou ID errado em `modelos\<Classe>.txt` | Corrija a linha indicada e repita. Nada foi mudado. |
+| Apliquei o modelo e o personagem novo nasceu igual | O gamedbd ainda usa os modelos antigos | Use `restart gamedbd` e crie outro personagem. Os que já existem não mudam. |
 | Preciso voltar um backup | - | Siga o `RESTAURAR.txt` que fica dentro da pasta do backup. |
 
 ## 8. Atualizador do client
@@ -131,7 +133,7 @@ mostrar outras palavras.
 
 Abra uma [issue](https://github.com/dolan2shiesty/Perfect-World-Windows-Server/issues) com:
 
-- a versão (primeira linha do console, por exemplo `pwserver 2.5.1`) e a do
+- a versão (primeira linha do console, por exemplo `pwserver 2.6`) e a do
   Windows;
 - o que você fez, o que esperava e o que aconteceu;
 - a primeira mensagem de erro e algumas linhas antes dela;

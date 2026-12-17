@@ -42,7 +42,7 @@
 
 #include "lang.h"
 
-inline const char *PWSERVER_VERSION = "2.5.1";
+inline const char *PWSERVER_VERSION = "2.6";
 
 // ===================================================================== utils
 
@@ -264,6 +264,11 @@ inline std::string md5_raw(const std::string &data)
 	EVP_Digest(data.data(), data.size(), out, &n, EVP_md5(), NULL);
 	return std::string((char *)out, n);
 }
+
+// Held from CreatePipe until our copy of the write end is closed: a program
+// started meanwhile by another thread would inherit it, and whoever reads the
+// pipe would wait until that program (a service) ends
+inline std::mutex g_spawn_m;
 
 // ===================================================================== logging
 

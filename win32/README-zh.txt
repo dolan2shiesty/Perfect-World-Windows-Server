@@ -99,10 +99,14 @@ is05=地图名称）。如果不存在，pwserver 会根据 gs.conf 的地图创
   服务器重启后活动继续有效。
 
 初始角色
-  templates export                 生成 modelos\<roleid>_<职业>.xml，每个职业
-                                   一个（初始等级、物品、属性和位置）
-  templates apply                  应用编辑后的 .xml；对服务器下次启动后创建的
-                                   角色生效
+  templates export                 生成 modelos\<职业>.txt，每个职业一个简单文件：
+                                   等级、属性、金币、出生地、物品（ID 和数量）和技能。
+                                   全部职业.txt 对所有职业生效
+  templates apply                  检查并应用编辑后的 .txt；如有错误，会显示文件和
+                                   行号，且不做任何更改。对 restart gamedbd 之后
+                                   创建的角色生效
+  templates export xml / apply xml
+                                   完整数据，位于 modelos\xml（高级）
   两者都可在服务器运行时使用（使用数据库的副本）。
 
 服务和地图
@@ -171,9 +175,9 @@ reiniciar（reboot）、cancelar（cancel）、modelos exportar / aplicar
                     进行中的活动（请使用 exp 和 drop 命令）
 
 游戏规则
-  combat-swap-weapon / combat-swap-armor
-                    在战斗状态下更换武器 / 装备（头盔、披风、衣服、腰带、
-                    裤子、鞋子、护腕、项链和戒指），包括通过装备宏。
+  combat-swap-weapon、combat-swap-armor、combat-swap-accessories
+                    在战斗状态下更换武器 / 防具（头盔、披风、衣服、裤子、
+                    鞋子和护腕）/ 饰品（项链、腰带和戒指），包括通过装备宏。
                     false = 服务器拒绝（“战斗中操作无效”）。箭矢、护符、
                     天书、卡牌、飞行器和时装不受限制。重启地图后生效
   pk-mandatory      强制 PK（默认 true）：达到 pk-min-level 的所有人始终开启
@@ -220,12 +224,11 @@ reiniciar（reboot）、cancelar（cancel）、modelos exportar / aplicar
 
 客户端 - 背包和宠物窗口的按钮
   remote-bank, remote-mail, remote-add-socket, remote-refine,
-  remote-remove-stone, remote-add-stone, remote-repair, equip-macro,
+  remote-remove-stone, remote-add-stone, remote-repair,
   remote-pet-hatch, remote-pet-restore
                     可在任何地方打开服务的按钮。false = 窗口无法打开（客户端
                     显示“此服务在这里不可用”），服务器拒绝远程服务；NPC 仍可使用。
-                    equip-macro 只由客户端执行：修改过的客户端可以忽略它
-                    （combat-swap-* 仍然有效）。重启地图后生效
+                    重启地图后生效
 
 客户端更新器（见下文“客户端更新器”）
   update-server     开启更新服务器（默认 false）

@@ -163,8 +163,33 @@ static int print_item_body(const char *path, unsigned int id)
 	return 0;
 }
 
+// pwserver's modelos command: "gs.exe --modelinfo <elements.data>" prints what
+// it needs to change the level and the skills of a starting character:
+//   "C<TAB>class<TAB>hp, mp per level<TAB>hp per vitality, mp per energy<TAB>damage,
+//    magic, defense, resistance per level" and the lines of PrintSkillList
+void PrintSkillList();     // cskill/skill/skillwrapper.cpp
+static int print_model_info(const char *path)
+{
+	InitAllAddon();
+	itemdataman dm;
+	if (dm.load_data(path, false)) { fprintf(stderr, "falha ao ler %s\n", path); return 1; }
+	DATA_TYPE dt;
+	for (unsigned int id = dm.get_first_data_id(ID_SPACE_CONFIG, dt); id != 0; id = dm.get_next_data_id(ID_SPACE_CONFIG, dt))
+	{
+		if (dt != DT_CHARRACTER_CLASS_CONFIG) continue;
+		const CHARRACTER_CLASS_CONFIG &c = *(const CHARRACTER_CLASS_CONFIG *)dm.get_data_ptr(id, ID_SPACE_CONFIG, dt);
+		printf("C\t%d\t%d\t%d\t%d\t%d\t%.9g\t%.9g\t%.9g\t%.9g\n", (int)c.character_class_id, c.lvlup_hp, c.lvlup_mp,
+		       c.vit_hp, c.eng_mp, c.lvlup_dmg, c.lvlup_magic, c.lvlup_defense, c.lvlup_magicdefence);
+	}
+	PrintSkillList();
+	fflush(stdout);
+	return 0;
+}
+
 int main(int argn, char **argv)
 {
+	if (argn > 2 && strcmp(argv[1], "--modelinfo") == 0)
+		_exit(print_model_info(argv[2]));
 	if (argn > 3 && strcmp(argv[1], "--itembody") == 0)
 		_exit(print_item_body(argv[2], (unsigned int)strtoul(argv[3], NULL, 10)));
 	printf("Compiled By "__USER__

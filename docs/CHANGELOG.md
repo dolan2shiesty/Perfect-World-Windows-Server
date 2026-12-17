@@ -7,6 +7,30 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## 2.6
+
+Só o servidor mudou; o client continua o mesmo.
+
+- `combat-swap-accessories` (opção nova): a troca de colar, cinto e anéis em
+  combate saiu do `combat-swap-armor`, que agora vale só para elmo, capa,
+  peito, calça, bota e braçadeira. Ao atualizar, ela começa com o mesmo
+  valor do seu `combat-swap-armor`.
+- `equip-macro` removido: o macro de equipamento fica sempre disponível, e
+  `combat-swap-*` continua decidindo se a troca em combate vale. Quem usava
+  `equip-macro=false` volta a ver o botão; a linha sai sozinha do
+  `server.properties`.
+- `modelos exportar` / `modelos aplicar` (personagens iniciais) agora usam um
+  arquivo de texto simples por classe no lugar do `.xml`: nível, atributos,
+  moedas, local de nascimento, itens por ID e habilidades.
+  - Ao mudar o nível, a vida, a mana e os pontos de atributo acompanham.
+  - `TODOS.txt` dá os mesmos itens a todas as classes.
+  - Os arquivos são conferidos antes: um erro mostra o arquivo e a linha, e
+    nada é mudado.
+  - O `.xml` completo continua em `modelos exportar xml` / `modelos aplicar
+    xml`, na pasta `modelos\xml`.
+- Corrigido: o console podia travar ao usar `modelos` ou `give` enquanto os
+  serviços ainda estavam iniciando.
+
 ## 2.5.1
 
 Só o servidor mudou; o client continua o mesmo.

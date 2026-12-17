@@ -10,6 +10,30 @@ To update an installed server, with it off: copy `pwserver.exe` and
 Up to version 2.4 the commands had only their Portuguese names; below, the
 English name comes in parentheses.
 
+## 2.6
+
+Only the server changed; the client stays the same.
+
+- `combat-swap-accessories` (new option): changing the necklace, belt and
+  rings in combat left `combat-swap-armor`, which now covers only helmet,
+  cape, chest, leggings, boots and bracers. When updating, it starts with the
+  same value as your `combat-swap-armor`.
+- `equip-macro` removed: the equipment macro is always available, and
+  `combat-swap-*` still decides whether a change in combat is accepted. Those
+  who used `equip-macro=false` see the button again; the line leaves
+  `server.properties` by itself.
+- `templates export` / `templates apply` (starting characters) now use one
+  simple text file per class instead of the `.xml`: level, attributes, coins,
+  birthplace, items by ID and skills.
+  - When the level changes, HP, MP and attribute points follow.
+  - `ALL.txt` gives the same items to every class.
+  - The files are checked first: a mistake shows the file and the line, and
+    nothing is changed.
+  - The complete `.xml` is still there in `templates export xml` / `templates
+    apply xml`, in the folder `modelos\xml`.
+- Fixed: the console could hang when `templates` or `give` was used while the
+  services were still starting.
+
 ## 2.5.1
 
 Only the server changed; the client stays the same.

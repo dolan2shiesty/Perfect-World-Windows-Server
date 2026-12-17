@@ -42,7 +42,8 @@ inline const PropDef PROP_DEFS[] = {
 	{ "drop-rate-until",   "0",              "Fim do evento de drop (AAAA-MM-DD HH:MM); 0 = sem fim. Depois volta para 1" },
 	{ nullptr, nullptr, "REGRAS DE JOGO" },
 	{ "combat-swap-weapon", "true",           "Trocar a arma em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
-	{ "combat-swap-armor",  "true",           "Trocar elmo, capa, peito, cinto, calca, bota, bracadeira, colar e aneis em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
+	{ "combat-swap-armor",  "true",           "Trocar a armadura (elmo, capa, peito, calca, bota e bracadeira) em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
+	{ "combat-swap-accessories", "true",      "Trocar os acessorios (colar, cinto e aneis) em modo de combate. false = so fora de combate. Vale ao reiniciar os mapas" },
 	{ "pk-mandatory",       "true",           "PK obrigatorio: true = todos a partir do pk-min-level ficam sempre com o PK ligado; false = cada jogador liga e desliga o proprio PK. Vale ao reiniciar o servidor" },
 	{ "pk-min-level",       "30",             "Nivel minimo para o PK (1 a 150): abaixo dele o jogador nao ataca nem e atacado por jogadores. Vale ao reiniciar os mapas" },
 	{ "max-level",          "",               "Nivel maximo dos personagens (1 a 150). Vazio = o do gamed\\ptemplate.conf (logic_level_limit, normalmente 105). Vale ao reiniciar os mapas" },
@@ -66,7 +67,6 @@ inline const PropDef PROP_DEFS[] = {
 	{ "remote-remove-stone", "true",           "Botao do inventario/pets: remover pedras. false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-add-stone",  "true",           "Botao do inventario/pets: colocar pedras. false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-repair",     "true",           "Botao do inventario/pets: conserto a distancia (bigorna). false = a janela nao abre. Vale ao reiniciar os mapas" },
-	{ "equip-macro",       "true",           "Botao do inventario/pets: macro de equipamento (armadura). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-pet-hatch",  "true",           "Botao do inventario/pets: incubar pet (janela de pets). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ "remote-pet-restore", "true",           "Botao do inventario/pets: desincubar pet (janela de pets). false = a janela nao abre. Vale ao reiniciar os mapas" },
 	{ nullptr, nullptr, "SISTEMAS DO PERSONAGEM" },
@@ -115,7 +115,13 @@ public:
 		if (lang != v.end() && !set_language(lang->second))
 			WARN("language=%s desconhecido (use pt-br, en ou zh): vale pt-br", lang->second.c_str());
 
-		bool missing = false;
+		bool missing = v.erase("equip-macro") > 0;   // removed in 2.6
+		// 2.6 split the accessories from combat-swap-armor: keep the owner's choice
+		auto armor = v.find("combat-swap-armor");
+		if (armor != v.end() && !v.count("combat-swap-accessories")) {
+			v["combat-swap-accessories"] = armor->second;
+			missing = true;
+		}
 		for (const PropDef &d : PROP_DEFS) {
 			if (!d.key) {   // a new or renamed section: rewrite
 				if (data.find(section_line(T(d.comment))) == std::string::npos) missing = true;
