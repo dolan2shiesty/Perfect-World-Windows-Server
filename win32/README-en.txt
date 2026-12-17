@@ -95,6 +95,8 @@ Bans (see "Bans" below)
 
 Players
   give <roleid> <item> [qty]       sends items by mail (e.g. give 1024 19)
+  give all <item> [qty]            sends the item to every player who is in the
+                                   game at that moment (e.g. give all 19 5)
   gold <account> <amount>          sends shop gold to the account (e.g. gold myaccount 1000)
   unstuck <roleid>                 takes the (online) player to the nearest town
   tp <roleid> <map>                takes the (online) player to a safe point of the map
@@ -110,6 +112,11 @@ Events
   drop [on [duration] | off]       double item drop (e.g. drop on 3h, drop off)
   Duration: 30m, 3h, 1d... Without a duration, the event holds until turned off.
   The event goes on if the server is restarted.
+  events                           scheduled events, with number and next date
+  events add <days> <start>-<end> [exp <mult>] [drop]
+                                   schedules a weekly event
+                                   (e.g. events add sat 20:00-23:00 exp 2 drop)
+  events remove <number>           removes an event from the schedule
 
 Starting characters
   templates export                 generates modelos\<Class>.txt, one simple file per
@@ -134,6 +141,9 @@ Services and maps
 Notices and restart (see "Notices and restart" below)
   announce <text>                  notice to every online player
                                    (e.g. announce EXP event at 20:00!)
+  notices [<time> | off | now]     sends the texts of avisos.txt from time to time
+                                   (e.g. notices 30m). Alone, shows the current
+                                   state; now = sends the next one right away
   reboot [time] [reason]           restarts the whole server, warning the
                                    players first (e.g. reboot 10m Maintenance).
                                    Without a time, restarts right away
@@ -148,9 +158,9 @@ Client updater (see "Client updater" below)
                                    as a new version
 
 The Portuguese names of the commands also work in every language: anunciar
-(announce), reiniciar (reboot), cancelar (cancel), modelos exportar /
-aplicar (templates export / apply) and atualizacao publicar (update
-publish).
+(announce), eventos (events), avisos (notices), reiniciar (reboot), cancelar
+(cancel), modelos exportar / aplicar (templates export / apply) and
+atualizacao publicar (update publish).
 
 
 Settings (server.properties)
@@ -197,6 +207,14 @@ ACCOUNTS AND BACKUP
 EVENTS - EXP and drop
   exp-rate / drop-rate and *-until
                     events in progress (use the exp and drop commands)
+  event-schedule    weekly events, separated by semicolons (use the events
+                    command). Empty = none (default)
+  event-announce    tell the players when a scheduled event starts and ends
+                    (default true)
+
+AUTOMATIC NOTICES
+  notice-interval   how often to send the next text of avisos.txt (e.g. 30m;
+                    minimum 1m). 0 = off (default). Use the notices command
 
 GAME RULES
   combat-swap-weapon, combat-swap-armor, combat-swap-accessories
@@ -377,6 +395,42 @@ do not count. To change it, use max-conn-per-ip in server.properties (0 = no
 limit).
 
 
+Scheduled events
+----------------
+The schedule turns EXP and drop on and off by itself, every week:
+
+  events add sat 20:00-23:00 exp 2 drop      Saturday, EXP 2x and double drop
+  events add mon-fri 12:00-13:00 exp 1.5     Monday to Friday, EXP 1.5x
+  events add fri,sat 22:00-02:00 drop        goes past midnight
+  events add all 19:00-20:00 exp 2           every day
+
+Days: sun mon tue wed thu fri sat. The clock is that of the server's PC. Changes
+apply at once, with no restart. The players are told at the start and at the end
+(event-announce=false turns this off).
+
+  - An event turned on with the exp or drop command replaces the scheduled one.
+  - exp off (or drop off) during a scheduled event ends that one; the schedule
+    applies again after its time. If pwserver is closed and opened within that
+    time, the event comes back.
+  - With two events at the same time, the larger multiplier holds (they do not
+    add up).
+
+
+Automatic notices
+-----------------
+Write the texts in avisos.txt (created next to pwserver.exe), one per line, and
+turn them on with: notices 30m. Every 30 minutes one text is sent, in the order
+of the file, and then it goes back to the first. Changes to the file apply at
+once.
+
+  - Lines that start with # are ignored. Maximum of 300 characters per text
+    (accented letters count as two).
+  - {event} becomes the scheduled event in progress or the next one, e.g.
+    "EXP 2x + double drop - Saturday 20:00-23:00". With no event scheduled,
+    the line is skipped.
+  - With no players in the game, nothing is sent.
+
+
 Notices and restart
 -------------------
 The announce command shows a text to every online player: a banner that
@@ -532,6 +586,7 @@ Files
   bin\                  the server's services
   server.properties     settings - edit it and restart pwserver
   accounts.db           accounts (SQLite) - back it up! (backup command)
+  avisos.txt            texts of the automatic notices (notices command)
   templates\            settings of each service. To change a service
                         setting, edit it HERE
   run\<service>\        working copy; gamesys.conf is recreated from

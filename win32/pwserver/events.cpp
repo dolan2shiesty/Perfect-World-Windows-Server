@@ -1,6 +1,8 @@
 // server-wide rate events (exp, drop): kept in server.properties, applied
 // through gdeliveryd (GMSetGameAttri) to every gs
 #include "events.h"
+#include "schedule.h"
+#include "shutdown.h"
 #include "services.h"
 
 // "2026-12-05 21:00" <-> time_t (local time)
@@ -36,9 +38,11 @@ static std::string format_duration(long long secs)
 RateEvent g_exp_event  = { "exp",  "EXP",            "exp-rate",  "exp-rate-until",  204 /* PRV_DOUBLEEXP */,    false };
 RateEvent g_drop_event = { "drop", "drop de itens",  "drop-rate", "drop-rate-until", 212 /* PRV_DOUBLEOBJECT */, true };
 
-// factor x10 the server should have now; ends an expired event
-static int event_wanted(RateEvent &e)
+// factor x10 the server should have now; ends an expired event. The one set by
+// command wins over the scheduled one; scheduled = when that one ends (0 = not it)
+static int event_wanted(RateEvent &e, time_t &scheduled)
 {
+	scheduled = 0;
 	int factor = (int)(atof(g_props.get(e.prop_rate).c_str()) * 10 + 0.5);
 	if (factor < 10 || factor > 100 || factor % 5) factor = 10;
 	if (e.switch_only && factor != 10) factor = 20;
@@ -50,7 +54,20 @@ static int event_wanted(RateEvent &e)
 		logf(e.cmd, C_YELLOW, "o evento de %s terminou - de volta ao normal (1x)", T(e.what));
 		factor = 10;
 	}
+	if (factor == 10) {
+		time_t now = time(NULL), end;
+		int rate = scheduled_rate(e.switch_only, now, end);
+		if (rate != 10 && now >= e.skip_until) { scheduled = end; return rate; }
+	}
 	return factor;
+}
+
+static std::string players_text(const RateEvent &e, int factor)
+{
+	if (e.switch_only) return T("drop em dobro");
+	char b[32];
+	snprintf(b, sizeof(b), "EXP %gx", factor / 10.0);
+	return b;
 }
 
 // GMSetGameAttri (377) to gdeliveryd. pwserver announces itself as a web tool
@@ -71,15 +88,46 @@ static bool event_apply(RateEvent &e, int factor)
 static void event_tick(RateEvent &e)
 {
 	std::lock_guard<std::mutex> l(e.m);
-	int factor = event_wanted(e);
+	time_t scheduled;
+	int factor = event_wanted(e, scheduled);
 	int gen = g_auth.generation();
 	if (!gen) return;                                    // gdeliveryd not connected
 	if (gen != e.gen) { e.gen = gen; e.applied = 10; }   // a fresh gdeliveryd starts at 1x
-	if (factor == e.applied) return;
-	if (event_apply(e, factor)) {
+	if (factor != e.applied) {
+		if (!event_apply(e, factor)) return;
 		e.applied = factor;
 		logf(e.cmd, C_GREEN, "%s do servidor agora: %gx", T(e.what), factor / 10.0);
 	}
+	int told = scheduled ? factor : 10;
+	if (told == e.told) return;
+	if (told != 10) {
+		e.started = players_text(e, told);
+		e.until = T(" até ") + format_when(scheduled).substr(11);
+	}
+	else if (factor == 10) e.ended = players_text(e, e.told);
+	e.told = told;
+}
+
+// scheduled events that started or ended: one notice for both exp and drop
+static void tell_players()
+{
+	std::string started, until, ended;
+	for (RateEvent *e : { &g_exp_event, &g_drop_event }) {
+		std::lock_guard<std::mutex> l(e->m);
+		if (!e->started.empty()) {   // "EXP 2x + drop em dobro até 23:00", the time once when it is the same
+			if (!started.empty()) started = (until == e->until ? started : started + until) + " + ";
+			started += e->started;
+			until = e->until;
+		}
+		if (!e->ended.empty()) ended += (ended.empty() ? "" : " + ") + e->ended;
+		e->started.clear();
+		e->ended.clear();
+	}
+	if (!g_props.getb("event-announce")) return;
+	if (!ended.empty()) ended = T("Evento encerrado: ") + ended;
+	if (!started.empty()) started = T("Começou o evento: ") + started + until + "!";
+	for (const std::string &t : { ended, started })
+		if (!t.empty() && announce(t)) logf("anuncio", C_YELLOW, "%s", t.c_str());
 }
 
 void events_loop()
@@ -87,6 +135,7 @@ void events_loop()
 	while (!g_mgr.quit) {
 		event_tick(g_exp_event);
 		event_tick(g_drop_event);
+		tell_players();
 		for (int i = 0; i < 20 && !g_mgr.quit; ++i) Sleep(100);
 	}
 }
@@ -94,8 +143,10 @@ void events_loop()
 void event_command(RateEvent &e, const std::vector<std::string> &a)
 {
 	if (a.size() == 1) {
-		int factor = event_wanted(e);
-		time_t until = parse_when(g_props.get(e.prop_until));
+		std::lock_guard<std::mutex> l(e.m);
+		time_t scheduled;
+		int factor = event_wanted(e, scheduled);
+		time_t until = scheduled ? scheduled : parse_when(g_props.get(e.prop_until));
 		if (factor == 10) INFO("%s do servidor: 1x (normal) - para um evento: %s %s [duracao], ex: %s %s 3h", T(e.what), e.cmd,
 		                       e.switch_only ? "on" : T("<multiplicador>"), e.cmd, e.switch_only ? "on" : "2");
 		else if (until) INFO("%s do servidor: %gx ate %s (faltam %s)", T(e.what), factor / 10.0, format_when(until).c_str(),
@@ -125,6 +176,12 @@ void event_command(RateEvent &e, const std::vector<std::string> &a)
 	}
 	char rs[16];
 	snprintf(rs, sizeof(rs), "%g", factor / 10.0);
+	{
+		std::lock_guard<std::mutex> l(e.m);
+		time_t end;
+		e.skip_until = factor == 10 && scheduled_rate(e.switch_only, time(NULL), end) != 10 ? end : 0;
+		if (e.skip_until) INFO("o evento agendado de agora tambem para; a agenda volta a valer depois de %s", format_when(end).c_str());
+	}
 	g_props.set(e.prop_rate, rs);
 	g_props.set(e.prop_until, factor != 10 && secs ? format_when(time(NULL) + (time_t)secs) : "0");
 	g_props.save();

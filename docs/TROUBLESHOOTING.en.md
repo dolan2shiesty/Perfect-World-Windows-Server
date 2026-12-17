@@ -94,9 +94,13 @@ Portuguese; another client may show other words.
 |---|---|---|
 | I changed `server.properties` and nothing happened | The file is read when pwserver opens | Shut down with `exit`, edit and open it again. |
 | I changed a `gamesys.conf` and it went back | The edit was made in `run\` | Edit it in `templates\` and restart pwserver. |
+| The main map crashes (the gs stops unexpectedly) with many players | Defect of versions 2.0 to 2.6: the log of player actions fell behind and froze the map | Update to 2.7. |
 | `restart <service>` did not pick up the change | `restart` does not recreate the settings | Restart the whole pwserver. |
 | A modified client ignores `auto-pot` | This option is obeyed only by the client | The server cannot enforce it through the option. |
 | `restart-schedule: invalid time` | Wrong format | Use `HH:MM`, for example `05:00`. |
+| `event-schedule: invalid event` | Wrong day, time or multiplier | Write it like `sat 20:00-23:00 exp 2 drop`. The wrong event is ignored. |
+| The scheduled event did not start | Wrong PC clock, or a manual event in progress | Check the Windows time and the `events`, `exp` and `drop` commands. |
+| The automatic notices do not appear | `avisos.txt` only has lines with `#`, or nobody is in the game | See the `notices` command. |
 | `max-level=... is invalid` or `pk-min-level=... is invalid` | Value outside 1 to 150 | Fix the number; until then the default applies. |
 
 ## 7. Console commands
@@ -107,6 +111,7 @@ Portuguese; another client may show other words.
 | `character ... not found` | The number is not a character's | Use the roleid shown by `list`. |
 | `item ... does not exist in the server's elements.data` | Wrong ID, or one from another version | Check the ID in the server's `elements.data`. |
 | `the mail refused the letter` | Mailbox full | Ask the player to empty it and repeat `give`. |
+| `a delivery to everyone is still in progress` | The previous `give all` has not finished | Wait for the message with the total. |
 | `unstuck only works with the player online` | The player left | Repeat it when they enter. |
 | `the backup in ... is incomplete` | Disk full or file in use | See the messages above and the free space. Do not rely on this backup. |
 | `... line ...` and `mistake(s): fix them and use 'templates apply' again` | A wrong value or ID in `modelos\<Class>.txt` | Fix the line shown and repeat. Nothing was changed. |
@@ -134,7 +139,7 @@ Portuguese; another client may show other words.
 
 Open an [issue](https://github.com/dolan2shiesty/Perfect-World-Windows-Server/issues) with:
 
-- the version (first line of the console, for example `pwserver 2.6`) and
+- the version (first line of the console, for example `pwserver 2.7`) and
   the Windows version;
 - what you did, what you expected and what happened;
 - the first error message and a few lines before it;

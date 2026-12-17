@@ -88,6 +88,8 @@ Banimentos (veja "Banimentos" abaixo)
 
 Jogadores
   give <roleid> <item> [qtd]       envia itens pelo correio (ex: give 1024 19)
+  give todos <item> [qtd]          envia o item a cada jogador que está no jogo
+                                   naquele momento (ex: give todos 19 5)
   gold <conta> <quantidade>        envia gold da loja para a conta (ex: gold minhaconta 1000)
   unstuck <roleid>                 leva o jogador (online) para a cidade mais próxima
   tp <roleid> <mapa>               leva o jogador (online) para um ponto seguro do mapa
@@ -103,6 +105,11 @@ Eventos
   drop [on [duração] | off]        drop de itens em dobro (ex: drop on 3h, drop off)
   Duração: 30m, 3h, 1d... Sem duração, o evento vale até ser desligado.
   O evento continua valendo se o servidor for reiniciado.
+  eventos                          eventos agendados, com o número e a próxima data
+  eventos add <dias> <início>-<fim> [exp <mult>] [drop]
+                                   agenda um evento de toda semana
+                                   (ex: eventos add sab 20:00-23:00 exp 2 drop)
+  eventos remove <número>          tira um evento da agenda
 
 Personagens iniciais
   modelos exportar                 gera modelos\<Classe>.txt, um arquivo simples por
@@ -126,6 +133,9 @@ Serviços e mapas
 Avisos e reinício (veja "Avisos e reinício" abaixo)
   anunciar <texto>                 aviso para todos os jogadores online
                                    (ex: anunciar Evento de EXP às 20h!)
+  avisos [<tempo> | off | agora]   envia os textos de avisos.txt de tempos em
+                                   tempos (ex: avisos 30m). Sem nada, mostra como
+                                   está; agora = envia o próximo na hora
   reiniciar [tempo] [motivo]       reinicia o servidor inteiro, avisando os
                                    jogadores antes (ex: reiniciar 10m Manutenção).
                                    Sem tempo, reinicia na hora
@@ -134,8 +144,9 @@ Avisos e reinício (veja "Avisos e reinício" abaixo)
   cancelar                         cancela o reinício ou desligamento marcado
 
 Os comandos em português também aceitam o nome em inglês: announce
-(anunciar), reboot (reiniciar), cancel (cancelar), templates export / apply
-(modelos exportar / aplicar) e update publish (atualizacao publicar).
+(anunciar), events (eventos), notices (avisos), give all (give todos), reboot
+(reiniciar), cancel (cancelar), templates export / apply (modelos exportar /
+aplicar) e update publish (atualizacao publicar).
 
 Atualizador do client (veja "Atualizador do client" abaixo)
   atualizacao                      versão atual e arquivos esperando em
@@ -187,6 +198,15 @@ CONTAS E BACKUP
 EVENTOS - EXP e drop
   exp-rate / drop-rate e *-until
                     eventos em andamento (use os comandos exp e drop)
+  event-schedule    eventos de toda semana, separados por ponto e vírgula (use
+                    o comando eventos). Vazio = nenhum (padrão)
+  event-announce    avisar os jogadores quando um evento agendado começa e
+                    termina (padrão true)
+
+AVISOS AUTOMÁTICOS
+  notice-interval   de quanto em quanto tempo enviar o próximo texto de
+                    avisos.txt (ex: 30m; mínimo 1m). 0 = desligado (padrão).
+                    Use o comando avisos
 
 REGRAS DE JOGO
   combat-swap-weapon, combat-swap-armor, combat-swap-accessories
@@ -360,6 +380,40 @@ máquina (127.0.0.1) não contam. Para mudar, use max-conn-per-ip no
 server.properties (0 = sem limite).
 
 
+Eventos agendados
+-----------------
+A agenda liga e desliga a EXP e o drop sozinha, toda semana:
+
+  eventos add sab 20:00-23:00 exp 2 drop     sábado, EXP 2x e drop em dobro
+  eventos add seg-sex 12:00-13:00 exp 1.5    segunda a sexta, EXP 1.5x
+  eventos add sex,sab 22:00-02:00 drop       passa da meia-noite
+  eventos add todos 19:00-20:00 exp 2        todos os dias
+
+Dias: dom seg ter qua qui sex sab. Vale o relógio do PC do servidor. A mudança
+vale na hora, sem reiniciar. Os jogadores são avisados no começo e no fim
+(event-announce=false desliga).
+
+  - Um evento ligado com os comandos exp ou drop vale no lugar do agendado.
+  - exp off (ou drop off) durante um evento agendado encerra aquele; a agenda
+    volta a valer depois do horário dele. Se o pwserver for fechado e aberto
+    no meio do horário, o evento volta.
+  - Com dois eventos no mesmo horário, vale o multiplicador maior (não somam).
+
+
+Avisos automáticos
+------------------
+Escreva os textos em avisos.txt (criado ao lado do pwserver.exe), um por
+linha, e ligue com: avisos 30m. A cada 30 minutos vai um texto, na ordem do
+arquivo, e depois volta ao primeiro. As mudanças no arquivo valem na hora.
+
+  - Linhas que começam com # são ignoradas. Máximo de 300 caracteres por
+    texto (letra com acento conta como dois).
+  - {evento} vira o evento agendado que está acontecendo ou o próximo, ex:
+    "EXP 2x + drop em dobro - sábado 20:00-23:00". Sem nenhum evento
+    agendado, a linha é pulada.
+  - Sem jogadores no jogo, nada é enviado.
+
+
 Avisos e reinício
 -----------------
 O comando anunciar mostra um texto para todos os jogadores online: uma
@@ -516,6 +570,7 @@ Arquivos
   bin\                  os serviços do servidor
   server.properties     configurações - edite e reinicie o pwserver
   accounts.db           contas (SQLite) - faça backup! (comando backup)
+  avisos.txt            textos dos avisos automáticos (comando avisos)
   templates\            configurações de cada serviço. Para mudar uma
                         configuração de serviço, edite AQUI
   run\<serviço>\        cópia de trabalho; o gamesys.conf é recriado a

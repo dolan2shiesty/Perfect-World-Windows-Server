@@ -173,13 +173,16 @@ Auth1	29000:127.0.0.1	1
 | `status` | 各服务的状态 |
 | `list` | 在线玩家及每个角色的 roleid |
 | `give <roleid> <物品> [数量]` | 通过邮件发送物品 |
+| `give all <物品> [数量]` | 向游戏中的所有玩家发送物品 |
 | `gold <账号> <数量>` | 发送商城元宝 |
 | `unstuck <roleid>` | 解救卡住的玩家（送往城镇） |
 | `tp <roleid> <地图>` | 把玩家送到另一地图的安全点 |
 | `exp 2 3h` / `drop on 3h` | 经验和掉落活动 |
+| `events add sat 20:00-23:00 exp 2 drop` | 每周自动开启和关闭的活动（`events` 列出） |
 | `restart <服务\|地图>` | 重启某个服务或地图 |
 | `backup` | 把账号、角色和名称备份到 `backups\`（服务器可保持运行） |
 | `announce <文字>` | 向所有在线玩家发布公告 |
+| `notices 30m` | 每 30 分钟发送 `avisos.txt` 中的一条文本 |
 | `ban <账号> 7d 原因` / `ban-hwid <账号>` | 封禁账号或其电脑（`unban` 解除，`bans` 列出） |
 | `reboot 10m` / `exit 10m` | 先通知玩家，再重启或关闭（`cancel` 取消） |
 | `update publish` | 发布 `atualizador\novos\` 中的客户端更新 |

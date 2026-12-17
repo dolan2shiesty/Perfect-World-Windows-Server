@@ -196,13 +196,16 @@ usados:
 | `status` | estado de cada serviço |
 | `list` | jogadores online, com o roleid de cada personagem |
 | `give <roleid> <item> [qtd]` | envia itens pelo correio |
+| `give todos <item> [qtd]` | envia o item a todos que estão no jogo |
 | `gold <conta> <quantidade>` | envia gold da loja |
 | `unstuck <roleid>` | tira um jogador preso (leva para a cidade) |
 | `tp <roleid> <mapa>` | leva um jogador para um ponto seguro de outro mapa |
 | `exp 2 3h` / `drop on 3h` | eventos de EXP e drop |
+| `eventos add sab 20:00-23:00 exp 2 drop` | evento que liga e desliga sozinho toda semana (`eventos` lista) |
 | `restart <serviço\|mapa>` | reinicia um serviço ou mapa |
 | `backup` | backup das contas, personagens e nomes em `backups\` (com o servidor ligado) |
 | `anunciar <texto>` | aviso para todos os jogadores online |
+| `avisos 30m` | envia um texto de `avisos.txt` a cada 30 minutos |
 | `ban <conta> 7d motivo` / `ban-hwid <conta>` | bane a conta ou o computador dela (`unban` desfaz, `bans` lista) |
 | `reiniciar 10m` / `exit 10m` | reinicia ou desliga avisando os jogadores antes (`cancelar` desfaz) |
 | `atualizacao publicar` | publica as atualizações do client que estão em `atualizador\novos\` |

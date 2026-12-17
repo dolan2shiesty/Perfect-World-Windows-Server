@@ -199,13 +199,16 @@ used:
 | `status` | state of each service |
 | `list` | online players, with the roleid of each character |
 | `give <roleid> <item> [qty]` | sends items by mail |
+| `give all <item> [qty]` | sends the item to everyone in the game |
 | `gold <account> <amount>` | sends shop gold |
 | `unstuck <roleid>` | frees a stuck player (takes them to a town) |
 | `tp <roleid> <map>` | takes a player to a safe point of another map |
 | `exp 2 3h` / `drop on 3h` | EXP and drop events |
+| `events add sat 20:00-23:00 exp 2 drop` | event that turns on and off by itself every week (`events` lists) |
 | `restart <service\|map>` | restarts a service or map |
 | `backup` | backup of accounts, characters and names in `backups\` (with the server running) |
 | `announce <text>` | notice to every online player |
+| `notices 30m` | sends a text of `avisos.txt` every 30 minutes |
 | `ban <account> 7d reason` / `ban-hwid <account>` | bans the account or its computer (`unban` undoes it, `bans` lists) |
 | `reboot 10m` / `exit 10m` | restarts or shuts down, warning the players first (`cancel` undoes it) |
 | `update publish` | publishes the client updates that are in `atualizador\novos\` |

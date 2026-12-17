@@ -8,8 +8,11 @@ Minecraft 服务器：一个 `server.properties` 文件加控制台命令。控�
 `server.properties` 支持葡萄牙语、英语和中文（选项 `language`）。
 
 > [!WARNING]
-> **不建议用于正式运营。** 本服务器只经过少量玩家同时在线的测试，从未做过压力测试，
-> 大量玩家在线时的性能和稳定性未知。请用于学习、测试和小型服务器，并做好备份。
+> **不建议用于正式运营。** 真人测试仅限少量玩家同时在线。2.7 版通过了最多 1500 名模拟
+> 玩家的压力测试，没有掉线，但测试在服务器本机上进行，只开启主地图，且仅持续数分钟。
+> 请用于学习、测试和小型服务器，并做好备份。
+>
+> **2.0 至 2.6 版存在缺陷：玩家很多时地图会崩溃（测试中约 500 人）。请更新到 2.7。**
 
 **从零开始？** 请看[分步教程](docs/TUTORIAL.zh.md)：编译、组装服务器文件夹、配置客户端
 并进入游戏。
@@ -41,7 +44,7 @@ Minecraft 服务器：一个 `server.properties` 文件加控制台命令。控�
 e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
 ```
 
-客户端版本号与服务器版本号不同步：客户端 2.5 是当前版本，适用于服务器 2.6。
+客户端版本号与服务器版本号不同步：客户端 2.5 是当前版本，适用于服务器 2.7。
 
 安装方法：[教程第 5 步](docs/TUTORIAL.zh.md#5-组装服务器文件夹)（服务器）和
 [第 7 步](docs/TUTORIAL.zh.md#7-配置客户端)（客户端）。
@@ -102,6 +105,7 @@ e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
 | `players.cpp/.h` | 针对玩家的命令：`give`、`gold`、`unstuck`、`tp` |
 | `actions.cpp/.h` | 根据各服务的标记行生成 `jogadores`（玩家）、`gm` 和 `chat` 日志的文字 |
 | `events.cpp/.h` | 经验和掉落活动 |
+| `schedule.cpp/.h` | 定时活动（`events`、`event-schedule`）和自动公告（`notices`、`avisos.txt`） |
 | `backup.cpp/.h` | 账号、角色和名称的备份（`backup` 命令和 `backup-interval` 自动备份），附 `RESTORE.txt` |
 | `templates.cpp/.h` | `templates export` / `templates apply`：各职业的初始角色 |
 | `bans.cpp/.h` | 按账号、电脑（hwid）和 IP 封禁（`ban`、`ban-hwid`、`ban-ip`、`unban`、`bans`） |

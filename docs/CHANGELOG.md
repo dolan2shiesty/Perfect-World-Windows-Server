@@ -7,6 +7,25 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## 2.7
+
+Só o servidor mudou; o client continua o mesmo. Basta trocar o
+`pwserver.exe`.
+
+- **Corrigido: o mapa caía com muitos jogadores (versões 2.0 a 2.6).** Para cada ação
+  de jogador gravada em `logs\jogadores`, o pwserver relia a lista de mapas;
+  com centenas de jogadores o registro atrasava, o gs ficava esperando para
+  escrever e era encerrado. Agora a gravação é rápida e um log atrasado não
+  segura mais os serviços.
+- Eventos agendados (`event-schedule`, comando `eventos`): EXP e drop ligam e
+  desligam sozinhos toda semana, com aviso aos jogadores (`event-announce`).
+  Ex: `eventos add sab 20:00-23:00 exp 2 drop`.
+- Avisos automáticos (`notice-interval`, comando `avisos`): os textos de
+  `avisos.txt` são enviados aos jogadores de tempos em tempos. `{evento}`
+  mostra o evento atual ou o próximo.
+- `give todos <item> [qtd]`: envia o item pelo correio a cada jogador que está
+  no jogo.
+
 ## 2.6
 
 Só o servidor mudou; o client continua o mesmo.

@@ -10,11 +10,14 @@ console. O console, os avisos, os logs e o `server.properties` saem em
 português, inglês ou chinês (opção `language`).
 
 > [!WARNING]
-> **Não recomendado para produção.** Este servidor foi testado apenas por
-> poucos jogadores ao mesmo tempo e nunca passou por um teste de carga
-> (estresse). O desempenho e a estabilidade com muitos jogadores
-> conectados não são conhecidos. Use para estudo, testes e servidores
-> pequenos, e mantenha backups.
+> **Não recomendado para produção.** Com pessoas de verdade, este servidor foi
+> testado apenas por poucos jogadores ao mesmo tempo. A 2.7 passou por um
+> teste de carga com até 1500 jogadores simulados, sem quedas, mas no
+> próprio PC do servidor, só com o mapa principal e por poucos minutos.
+> Use para estudo, testes e servidores pequenos, e mantenha backups.
+>
+> **As versões 2.0 a 2.6 têm um defeito que derruba o mapa com muitos
+> jogadores (no teste, cerca de 500). Atualize para a 2.7.**
 
 **Começando do zero?** Siga o [tutorial passo a passo](docs/TUTORIAL.md):
 compilar, montar a pasta do servidor, configurar o client e jogar.
@@ -47,7 +50,7 @@ e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
 ```
 
 O número do client não acompanha o do servidor: o client 2.5 é o atual e
-serve para o servidor 2.6.
+serve para o servidor 2.7.
 
 Como instalar: [passo 5 do tutorial](docs/TUTORIAL.md#5-montar-a-pasta-do-servidor)
 (servidor) e [passo 7](docs/TUTORIAL.md#7-configurar-o-client) (client).
@@ -115,6 +118,7 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 | `players.cpp/.h` | comandos sobre jogadores: `give`, `gold`, `unstuck`, `tp` |
 | `actions.cpp/.h` | texto dos logs `jogadores`, `gm` e `chat`, a partir das linhas marcadas dos serviços |
 | `events.cpp/.h` | eventos de EXP e drop |
+| `schedule.cpp/.h` | eventos agendados (`eventos`, `event-schedule`) e avisos automáticos (`avisos`, `avisos.txt`) |
 | `backup.cpp/.h` | backups das contas, dos personagens e dos nomes (`backup` e o automático de `backup-interval`), com o `RESTAURAR.txt` |
 | `templates.cpp/.h` | `modelos exportar` / `modelos aplicar`: personagens iniciais de cada classe |
 | `bans.cpp/.h` | banimentos por conta, computador (hwid) e IP (`ban`, `ban-hwid`, `ban-ip`, `unban`, `bans`) |

@@ -10,6 +10,23 @@ To update an installed server, with it off: copy `pwserver.exe` and
 Up to version 2.4 the commands had only their Portuguese names; below, the
 English name comes in parentheses.
 
+## 2.7
+
+Only the server changed; the client stays the same. Replacing `pwserver.exe`
+is enough.
+
+- **Fixed: the map crashed with many players (versions 2.0 to 2.6).** For each player action
+  written to `logs\jogadores`, pwserver read the list of maps again; with
+  hundreds of players the log fell behind, the gs waited to write and was
+  ended. Writing is now fast, and a late log no longer holds the services.
+- Scheduled events (`event-schedule`, command `events`): EXP and drop turn on
+  and off by themselves every week, telling the players (`event-announce`).
+  E.g. `events add sat 20:00-23:00 exp 2 drop`.
+- Automatic notices (`notice-interval`, command `notices`): the texts of
+  `avisos.txt` are sent to the players from time to time. `{event}` shows the
+  current event or the next one.
+- `give all <item> [qty]`: sends the item by mail to every player in the game.
+
 ## 2.6
 
 Only the server changed; the client stays the same.

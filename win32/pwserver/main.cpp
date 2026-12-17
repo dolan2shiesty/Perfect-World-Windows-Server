@@ -18,6 +18,7 @@
 #include "events.h"
 #include "services.h"
 #include "shutdown.h"
+#include "schedule.h"
 
 static BOOL WINAPI on_ctrl(DWORD type)
 {
@@ -76,7 +77,9 @@ int main()
 	if (!g_auth.start(g_props.geti("auth-port"))) return 1;
 	g_mgr.watchdog = std::thread(&Manager::watch, &g_mgr);
 	g_mgr.follower = std::thread(&Manager::follow_formatlog, &g_mgr);
+	schedule_start();   // event-schedule, avisos.txt
 	std::thread(events_loop).detach();
+	std::thread(notices_loop).detach();
 	std::thread(backup_loop).detach();
 	std::thread(schedule_loop).detach();   // restart-schedule
 	updater_start();  // the client's patcher: independent of the game services

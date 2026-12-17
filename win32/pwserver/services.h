@@ -88,6 +88,17 @@ struct Service
 	std::vector<time_t> crashes;
 };
 
+// output of a service waiting to be logged (Manager::reader_loop)
+struct OutputQueue
+{
+	enum { LIMIT = 64 << 20 };   // beyond this, messages are dropped (and counted)
+	std::mutex m;
+	std::condition_variable cv;
+	std::string data;
+	size_t dropped = 0;
+	bool end = false;
+};
+
 class Manager
 {
 public:
@@ -543,9 +554,9 @@ public:
 	}
 
 	// a marked line of a service (actions.h) -> logs\jogadores, logs\gm or logs\chat
-	void route_marked(Service *s, bool is_gs, const std::string &line)
+	// place: "[map] " for a gs, empty for the others
+	void route_marked(Service *s, const std::string &place, const std::string &line)
 	{
-		std::string place = is_gs ? "[" + map_label(instance_of(s->name)) + "] " : std::string();
 		std::string text, folder;
 		if (line.compare(0, 6, "@@act ") == 0) {            // gs: player action
 			text = line.substr(6);
@@ -578,26 +589,66 @@ public:
 		return "servicos\\" + s->name;
 	}
 
+	// Only empties the pipe; the lines are handled by process_output in another
+	// thread. A service blocks when its pipe fills up, and the gs writes while
+	// holding a player's lock: slow logging (a busy disk, text selected in the
+	// console window) would freeze the map until its lock check kills it.
 	void reader_loop(Service *s, HANDLE rd)
+	{
+		OutputQueue q;
+		std::thread worker(&Manager::process_output, this, s, std::ref(q));
+		std::string chunk(64 * 1024, '\0');
+		DWORD n;
+		while (ReadFile(rd, &chunk[0], (DWORD)chunk.size(), &n, NULL) && n > 0) {
+			std::lock_guard<std::mutex> l(q.m);
+			if (q.data.size() < OutputQueue::LIMIT) q.data.append(chunk, 0, n);
+			else q.dropped += n;
+			q.cv.notify_one();
+		}
+		{
+			std::lock_guard<std::mutex> l(q.m);
+			q.end = true;
+		}
+		q.cv.notify_one();
+		worker.join();
+		CloseHandle(rd);
+	}
+
+	void process_output(Service *s, OutputQueue &q)
 	{
 		const std::string folder = log_folder(s);
 		const bool is_gs = folder.compare(0, 6, "mapas\\") == 0;
 		size_t load_lines = 0;          // gs: lines printed while the map loads
 		bool loaded = !is_gs;
+		// looking a map's name up reads all of gs.conf: far too slow for every line
+		std::string place;
+		ULONGLONG place_time = 0;
 		std::string buf;
-		char tmp[4096];
-		DWORD n;
-		while (ReadFile(rd, tmp, sizeof(tmp), &n, NULL) && n > 0) {
-			buf.append(tmp, n);
-			size_t nl;
-			while ((nl = buf.find('\n')) != std::string::npos) {
-				std::string line = buf.substr(0, nl);
-				buf.erase(0, nl + 1);
+		for (;;) {
+			std::string data;
+			size_t dropped;
+			{
+				std::unique_lock<std::mutex> l(q.m);
+				q.cv.wait(l, [&] { return !q.data.empty() || q.end; });
+				if (q.data.empty()) break;
+				data.swap(q.data);
+				dropped = q.dropped;
+				q.dropped = 0;
+			}
+			if (is_gs && (place.empty() || GetTickCount64() - place_time > 60000)) {   // maps.txt and the language may change
+				place = "[" + map_label(instance_of(s->name)) + "] ";
+				place_time = GetTickCount64();
+			}
+			buf += data;
+			size_t start = 0, nl;
+			while ((nl = buf.find('\n', start)) != std::string::npos) {
+				std::string line = buf.substr(start, nl - start);
+				start = nl + 1;
 				while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
 				if (line.empty()) continue;
 				// marked lines of the services -> logs\jogadores, logs\gm, logs\chat (actions.h)
 				if (line.compare(0, 2, "@@") == 0 || line.compare(0, 7, "chat : ") == 0) {
-					route_marked(s, is_gs, line);
+					route_marked(s, place, line);
 					continue;
 				}
 				std::string l = lower(line), shown = line;
@@ -628,9 +679,10 @@ public:
 					else if (line.find("mundo principal desconectado") != std::string::npos) main_world_ready = false;
 				}
 			}
+			buf.erase(0, start);
+			if (dropped) WARN("%s: registro atrasado, %lu KB de mensagens descartados", s->name.c_str(), (unsigned long)(dropped / 1024 + 1));
 		}
 		if (!buf.empty()) g_log.service_line(s->name, folder, buf, s->color, false);
-		CloseHandle(rd);
 	}
 
 	// fallback-pos "X Y [altura]" (in-game map coordinates) -> PW_FALLBACK_POS
@@ -780,7 +832,7 @@ public:
 		SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
 		HANDLE rd, wr;
 		std::unique_lock<std::mutex> spawn(g_spawn_m);
-		if (!CreatePipe(&rd, &wr, &sa, 0)) return false;
+		if (!CreatePipe(&rd, &wr, &sa, 1 << 20)) return false;
 		SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
 		HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
 

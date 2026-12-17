@@ -93,9 +93,13 @@ mostrar outras palavras.
 |---|---|---|
 | Mudei o `server.properties` e nada aconteceu | O arquivo é lido quando o pwserver abre | Desligue com `exit`, edite e abra de novo. |
 | Mudei um `gamesys.conf` e voltou ao que era | A edição foi feita em `run\` | Edite em `templates\` e reinicie o pwserver. |
+| O mapa principal cai (`gs parou inesperadamente`) com muitos jogadores | Defeito das versões 2.0 a 2.6: o registro das ações atrasava e travava o mapa | Atualize para a 2.7. |
 | `restart <serviço>` não pegou a mudança | O `restart` não recria a configuração | Reinicie o pwserver inteiro. |
 | Um client modificado ignora `auto-pot` | Essa opção é obedecida só pelo client | O servidor não tem como bloquear pela opção. |
 | `restart-schedule: horario invalido` | Formato errado | Use `HH:MM`, por exemplo `05:00`. |
+| `event-schedule: evento invalido` | Dia, horário ou multiplicador errado | Use como `sab 20:00-23:00 exp 2 drop`. O evento errado é ignorado. |
+| O evento agendado não começou | Relógio do PC errado, ou um evento manual em andamento | Confira a hora do Windows e os comandos `eventos`, `exp` e `drop`. |
+| Os avisos automáticos não aparecem | `avisos.txt` só tem linhas com `#`, ou ninguém está no jogo | Veja o comando `avisos`. |
 | `max-level=... invalido` ou `pk-min-level=... invalido` | Valor fora de 1 a 150 | Corrija o número; enquanto isso vale o padrão. |
 
 ## 7. Comandos do console
@@ -106,6 +110,7 @@ mostrar outras palavras.
 | `personagem ... nao encontrado` | O número não é de um personagem | Use o roleid, que aparece em `list`. |
 | `o item ... nao existe no elements.data do servidor` | ID errado ou de outra versão | Confira o ID no `elements.data` do servidor. |
 | `o correio recusou a carta` | Caixa de correio cheia | Peça ao jogador para esvaziar e repita o `give`. |
+| `ainda ha um envio para todos em andamento` | O `give todos` anterior não terminou | Espere a mensagem com o total. |
 | `o unstuck so funciona com o jogador online` | O jogador saiu | Repita quando ele entrar. |
 | `backup em ... ficou incompleto` | Disco cheio ou arquivo em uso | Veja as mensagens acima e o espaço livre. Não conte com esse backup. |
 | `... linha ...` e `erro(s): corrija e use 'modelos aplicar' de novo` | Um valor ou ID errado em `modelos\<Classe>.txt` | Corrija a linha indicada e repita. Nada foi mudado. |
@@ -133,7 +138,7 @@ mostrar outras palavras.
 
 Abra uma [issue](https://github.com/dolan2shiesty/Perfect-World-Windows-Server/issues) com:
 
-- a versão (primeira linha do console, por exemplo `pwserver 2.6`) e a do
+- a versão (primeira linha do console, por exemplo `pwserver 2.7`) e a do
   Windows;
 - o que você fez, o que esperava e o que aconteceu;
 - a primeira mensagem de erro e algumas linhas antes dela;

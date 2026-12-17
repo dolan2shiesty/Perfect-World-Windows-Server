@@ -7,6 +7,7 @@
 #include "players.h"
 #include "services.h"
 #include "shutdown.h"
+#include "schedule.h"
 #include "templates.h"
 
 void help()
@@ -29,17 +30,20 @@ void help()
 		"  unban <conta|numero>           tira o banimento (com a conta, tira todos os feitos a partir dela)",
 		"  bans                           banimentos ativos",
 		"  give <roleid> <item> [qtd]     enviar itens pelo correio (roleid: veja em list)",
+		"  give todos <item> [qtd]        enviar o item a cada jogador que esta no jogo agora",
 		"  unstuck <roleid>               leva o jogador (online) para a cidade mais proxima",
 		"  tp <roleid> <mapa>             leva o jogador (online) a um ponto seguro do mapa (ex: tp 1024 is22, tp 1024 1)",
 		"  gold <conta> <quantidade>      envia gold (loja) para a conta (ex: gold minhaconta 1000)",
 		"  modelos exportar | aplicar     editar os personagens iniciais (veja o LEIA-ME da pasta modelos)",
 		"  exp [<mult> [duracao] | off]   evento de EXP do servidor (ex: exp 2 3h, exp 1.5 1d, exp off)",
 		"  drop [on [duracao] | off]      evento de drop de itens em dobro (ex: drop on 3h, drop off)",
+		"  eventos [add ... | remove <n>] eventos de toda semana (ex: eventos add sab 20:00-23:00 exp 2 drop)",
 		"  restart <servico|mapa>         reiniciar um servico ou mapa (ex: restart gs, restart is61)",
 		"  start / stop                   iniciar / parar todos os servicos",
 		"  start <mapa> / stop <mapa>     iniciar / parar um mapa (ex: start is05, stop gs-is05)",
 		"  maps [filtro]                  mapas (instancias do gs.conf) e quais estao rodando",
 		"  anunciar <texto>               aviso para todos os jogadores online (faixa no alto da tela)",
+		"  avisos [<tempo> | off | agora] enviar os textos de avisos.txt de tempos em tempos (ex: avisos 30m)",
 		"  reiniciar [tempo] [motivo]     reiniciar o servidor inteiro, avisando os jogadores (ex: reiniciar 10m)",
 		"  exit [tempo] [motivo]          parar tudo e sair; com tempo, avisa os jogadores antes (ex: exit 5m)",
 		"  cancelar                       cancelar o reinicio ou desligamento marcado",
@@ -240,8 +244,10 @@ void command(const std::string &line)
 			INFO("'%s' %s GM (vale no proximo login)", a[1].c_str(), c == "op" ? T("agora e") : T("nao e mais"));
 		else ERR("%s", err.c_str());
 	}
+	else if (c == "give" && (a.size() == 3 || a.size() == 4) && (lower(a[1]) == "todos" || lower(a[1]) == "all"))
+		give_all(a[2], a.size() == 4 ? a[3] : std::string());
 	else if (c == "give" && (a.size() == 3 || a.size() == 4)) give_item(a[1], a[2], a.size() == 4 ? a[3] : std::string());
-	else if (c == "give") ERR("uso: give <id do personagem> <id do item> [quantidade]");
+	else if (c == "give") ERR("uso: give <id do personagem | todos> <id do item> [quantidade]");
 	else if (c == "unstuck" && a.size() == 2) unstuck_command(a[1]);
 	else if (c == "unstuck") ERR("uso: unstuck <id do personagem> (o roleid aparece em: list)");
 	else if (c == "tp" && a.size() == 3) tp_command(a[1], a[2]);
@@ -250,6 +256,8 @@ void command(const std::string &line)
 	else if (c == "gold") ERR("uso: gold <conta ou userid> <quantidade> (ex: gold minhaconta 1000)");
 	else if (c == "modelos" || c == "modelo" || c == "templates") templates_command(a);
 	else if (c == "exp") event_command(g_exp_event, a);
+	else if (c == "eventos" || c == "events") schedule_command(a);
+	else if (c == "avisos" || c == "notices") notices_command(a);
 	else if (c == "drop") event_command(g_drop_event, a);
 	else if (c == "ban" || c == "ban-hwid" || c == "ban-ip" || c == "unban" || c == "bans") ban_command(a, line);
 	else if (c == "kick" && a.size() == 2) {

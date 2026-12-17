@@ -10,10 +10,14 @@ and `server.properties` come in Portuguese, English or Chinese (option
 `language`).
 
 > [!WARNING]
-> **Not recommended for production.** This server has only been tested by a
-> few players at a time and has never been through a load (stress) test.
-> Its performance and stability with many players connected are unknown.
-> Use it for study, tests and small servers, and keep backups.
+> **Not recommended for production.** With real people, this server has only
+> been tested by a few players at a time. Version 2.7 went through a load
+> test with up to 1500 simulated players, with no disconnections, but on the
+> server's own PC, only with the main map and for a few minutes. Use it for
+> study, tests and small servers, and keep backups.
+>
+> **Versions 2.0 to 2.6 have a defect that crashes the map with many players
+> (about 500 in the test). Update to 2.7.**
 
 **Starting from zero?** Follow the [step-by-step tutorial](docs/TUTORIAL.en.md):
 build, assemble the server folder, set up the client and play.
@@ -49,7 +53,7 @@ e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
 ```
 
 The client number does not follow the server number: client 2.5 is the
-current one and works with server 2.6.
+current one and works with server 2.7.
 
 How to install: [step 5 of the tutorial](docs/TUTORIAL.en.md#5-assemble-the-server-folder)
 (server) and [step 7](docs/TUTORIAL.en.md#7-set-up-the-client) (client).
@@ -115,6 +119,7 @@ README-en.txt.
 | `players.cpp/.h` | commands on players: `give`, `gold`, `unstuck`, `tp` |
 | `actions.cpp/.h` | text of the `jogadores` (players), `gm` and `chat` logs, from the marked lines of the services |
 | `events.cpp/.h` | EXP and drop events |
+| `schedule.cpp/.h` | scheduled events (`events`, `event-schedule`) and automatic notices (`notices`, `avisos.txt`) |
 | `backup.cpp/.h` | backups of accounts, characters and names (`backup` and the automatic one of `backup-interval`), with `RESTORE.txt` |
 | `templates.cpp/.h` | `templates export` / `templates apply`: starting characters of each class |
 | `bans.cpp/.h` | bans by account, computer (hwid) and IP (`ban`, `ban-hwid`, `ban-ip`, `unban`, `bans`) |

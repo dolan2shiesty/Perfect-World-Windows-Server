@@ -83,6 +83,8 @@ is05=地图名称）。如果不存在，pwserver 会根据 gs.conf 的地图创
 
 玩家
   give <roleid> <物品> [数量]      通过邮件发送物品（例：give 1024 19）
+  give all <物品> [数量]           向当时在游戏中的每位玩家发送物品
+                                   （例：give all 19 5）
   gold <账号> <数量>               向账号发送商城元宝（例：gold myaccount 1000）
   unstuck <roleid>                 把（在线的）玩家送到最近的城镇
   tp <roleid> <地图>               把（在线的）玩家送到该地图的安全点
@@ -97,6 +99,11 @@ is05=地图名称）。如果不存在，pwserver 会根据 gs.conf 的地图创
   drop [on [时长] | off]           物品双倍掉落（例：drop on 3h、drop off）
   时长：30m、3h、1d……不填时长则持续到手动关闭。
   服务器重启后活动继续有效。
+  events                           已安排的活动，含编号和下次日期
+  events add <日期> <开始>-<结束> [exp <倍数>] [drop]
+                                   安排每周活动
+                                   （例：events add sat 20:00-23:00 exp 2 drop）
+  events remove <编号>             从日程中删除活动
 
 初始角色
   templates export                 生成 modelos\<职业>.txt，每个职业一个简单文件：
@@ -119,6 +126,8 @@ is05=地图名称）。如果不存在，pwserver 会根据 gs.conf 的地图创
 公告与重启（见下文“公告与重启”）
   announce <文字>                  向所有在线玩家发布公告
                                    （例：announce 20 点开始经验活动！）
+  notices [<时间> | off | now]     定时发送 avisos.txt 中的文本（例：notices 30m）。
+                                   不带参数则显示当前状态；now = 立即发送下一条
   reboot [时间] [原因]             先通知玩家，再重启整个服务器
                                    （例：reboot 10m 维护）。不填时间则立即重启
   exit <时间> [原因]               先通知玩家，再关闭并退出（例：exit 5m）
@@ -130,7 +139,7 @@ is05=地图名称）。如果不存在，pwserver 会根据 gs.conf 的地图创
   update publish                   把 atualizador\novos 中的内容发布为新版本
 
 命令的葡萄牙语名称在任何语言下也可使用：anunciar（announce）、
-reiniciar（reboot）、cancelar（cancel）、modelos exportar / aplicar
+eventos（events）、avisos（notices）、reiniciar（reboot）、cancelar（cancel）、modelos exportar / aplicar
 （templates export / apply）和 atualizacao publicar（update publish）。
 
 
@@ -173,6 +182,12 @@ reiniciar（reboot）、cancelar（cancel）、modelos exportar / aplicar
 活动 - 经验与掉落
   exp-rate / drop-rate 和 *-until
                     进行中的活动（请使用 exp 和 drop 命令）
+  event-schedule    每周活动，用分号分隔（请使用 events 命令）。留空 = 无（默认）
+  event-announce    定时活动开始和结束时通知玩家（默认 true）
+
+自动公告
+  notice-interval   每隔多久发送 avisos.txt 中的下一条文本（例：30m；最少 1m）。
+                    0 = 关闭（默认）。请使用 notices 命令
 
 游戏规则
   combat-swap-weapon、combat-swap-armor、combat-swap-accessories
@@ -315,6 +330,36 @@ templates\glinkd\gamesys.conf 的 sender_interval_steps 行决定：
 要更改，请使用 server.properties 的 max-conn-per-ip（0 = 不限）。
 
 
+定时活动
+--------
+日程每周自动开启和关闭经验和掉落活动：
+
+  events add sat 20:00-23:00 exp 2 drop      周六，经验 2 倍和双倍掉落
+  events add mon-fri 12:00-13:00 exp 1.5     周一至周五，经验 1.5 倍
+  events add fri,sat 22:00-02:00 drop        跨过午夜
+  events add all 19:00-20:00 exp 2           每天
+
+日期：sun mon tue wed thu fri sat。以服务器电脑的时钟为准。更改立即生效，无需重启。
+活动开始和结束时会通知玩家（event-announce=false 可关闭）。
+
+  - 用 exp 或 drop 命令开启的活动会代替定时活动。
+  - 在定时活动期间使用 exp off（或 drop off）会结束该次活动；过了其结束时间后日程
+    恢复有效。如果在该时段内关闭并重新打开 pwserver，活动会恢复。
+  - 同一时间有两个活动时，以较大的倍数为准（不会叠加）。
+
+
+自动公告
+--------
+把文本写在 avisos.txt 中（在 pwserver.exe 旁自动创建），每行一条，然后用
+notices 30m 开启。每 30 分钟按文件顺序发送一条，发完后从头开始。对文件的修改
+立即生效。
+
+  - 以 # 开头的行会被忽略。每条最多 300 字节（约 100 个汉字）。
+  - {event} 会替换为正在进行或下一个定时活动，例如
+    “EXP 2x + 双倍掉落 - 周六 20:00-23:00”。没有安排活动时跳过该行。
+  - 没有玩家在游戏中时不发送。
+
+
 公告与重启
 ----------
 announce 命令向所有在线玩家显示一段文字：屏幕上方的滚动横幅和聊天中的一行橙色
@@ -438,6 +483,7 @@ fallback-pos；原本在副本中的玩家回到副本在世界中的入口。
   bin\                  服务器的各个服务
   server.properties     设置 - 编辑后重启 pwserver
   accounts.db           账号（SQLite）- 请备份！（backup 命令）
+  avisos.txt            自动公告的文本（notices 命令）
   templates\            各服务的配置。要更改服务配置，请在【这里】编辑
   run\<服务>\           工作副本；每次 pwserver 启动时，都会根据 templates\ +
                         server.properties 重新创建 gamesys.conf（restart 某个

@@ -125,56 +125,117 @@ bool item_body(uint32_t itemid, ItemBody &out)
 	return true;
 }
 
-void give_item(const std::string &role_arg, const std::string &item_arg, const std::string &qty_arg)
+namespace {
+
+struct Gift { uint32_t id = 0; long long qty = 1, mails = 1; int pile = 1; std::string label; ItemBody body; };
+
+// checks the item and the quantity; false = error already shown
+bool prepare_gift(const std::string &item_arg, const std::string &qty_arg, Gift &g)
 {
-	int roleid = atoi(role_arg.c_str());
-	uint32_t itemid = (uint32_t)strtoul(item_arg.c_str(), NULL, 10);
-	long long qty = qty_arg.empty() ? 1 : atoll(qty_arg.c_str());
-	if (!is_number(role_arg) || !is_number(item_arg) || (!qty_arg.empty() && !is_number(qty_arg)) || roleid <= 0 || qty <= 0) {
-		ERR("uso: give <id do personagem> <id do item> [quantidade]");
-		return;
+	g.id = (uint32_t)strtoul(item_arg.c_str(), NULL, 10);
+	g.qty = qty_arg.empty() ? 1 : atoll(qty_arg.c_str());
+	if (!is_number(item_arg) || (!qty_arg.empty() && !is_number(qty_arg)) || g.qty <= 0) {
+		ERR("uso: give <id do personagem | todos> <id do item> [quantidade]");
+		return false;
 	}
-	if (!g_mgr.gs_enabled) { ERR("o gs nao esta habilitado (sem dados do mundo)"); return; }
-	if (!g_auth.delivery_connected()) { ERR("gdeliveryd nao esta conectado - o servidor esta rodando?"); return; }
+	if (!g_mgr.gs_enabled) { ERR("o gs nao esta habilitado (sem dados do mundo)"); return false; }
+	if (!g_auth.delivery_connected()) { ERR("gdeliveryd nao esta conectado - o servidor esta rodando?"); return false; }
 	std::string err;
 	ItemInfo item;
 	{
-		if (!load_items(err)) { ERR("%s", err.c_str()); return; }
+		if (!load_items(err)) { ERR("%s", err.c_str()); return false; }
 		std::lock_guard<std::mutex> l(g_items_m);
-		auto it = g_items.find(itemid);
-		if (it == g_items.end()) { ERR("o item %u nao existe no elements.data do servidor", itemid); return; }
+		auto it = g_items.find(g.id);
+		if (it == g_items.end()) { ERR("o item %u nao existe no elements.data do servidor", g.id); return false; }
 		item = it->second;
 	}
-	std::string iname = item.name.empty() ? T("item ") + std::to_string(itemid) : item.name + " (" + std::to_string(itemid) + ")";
-	std::string role = AuthServer::query_role_name(roleid);
-	if (role.empty()) { ERR("personagem %d nao encontrado (veja o roleid com: list)", roleid); return; }
-
-	int pile = std::max(1, item.pile);
-	long long mails = (qty + pile - 1) / pile;
+	g.label = item.name.empty() ? T("item ") + std::to_string(g.id) : item.name + " (" + std::to_string(g.id) + ")";
+	g.pile = std::max(1, item.pile);
+	g.mails = (g.qty + g.pile - 1) / g.pile;
 	const int MAX_MAILS = 20;
-	if (mails > MAX_MAILS) {
+	if (g.mails > MAX_MAILS) {
 		ERR("%lld x %s precisaria de %lld cartas (pilha maxima %d); o limite e %d cartas por give",
-		    qty, iname.c_str(), mails, pile, MAX_MAILS);
-		return;
+		    g.qty, g.label.c_str(), g.mails, g.pile, MAX_MAILS);
+		return false;
 	}
-	ItemBody body;
-	if (!item_body(itemid, body))
+	return true;
+}
+
+void gift_body(Gift &g)   // runs the gs once: after the other checks
+{
+	if (!item_body(g.id, g.body))
 		WARN("nao foi possivel gerar os atributos do item - ele vai sem eles no correio (corretos ao retirar)");
+}
+
+// how many were sent; r = the error that stopped it (0 = all sent)
+long long send_gift(int roleid, const Gift &g, int &r)
+{
 	long long sent = 0;
-	for (long long i = 0; i < mails; ++i) {
-		int n = (int)std::min<long long>(pile, qty - sent);
-		int r = g_auth.send_item_mail(roleid, T("Entrega da administracao"), T("Itens enviados pela administracao do servidor."), itemid, n, pile,
-		                              body.data, body.proctype, body.expire, body.mask);
-		if (r != 0) {
-			if (r == -1) ERR("gdeliveryd desconectou");
-			else if (r == -2) ERR("gdeliveryd nao respondeu");
-			else ERR("o correio recusou a carta (erro %d) - caixa de correio cheia?", r);
-			break;
-		}
+	r = 0;
+	for (long long i = 0; i < g.mails; ++i) {
+		int n = (int)std::min<long long>(g.pile, g.qty - sent);
+		r = g_auth.send_item_mail(roleid, T("Entrega da administracao"), T("Itens enviados pela administracao do servidor."), g.id, n, g.pile,
+		                          g.body.data, g.body.proctype, g.body.expire, g.body.mask);
+		if (r != 0) break;
 		sent += n;
 	}
-	if (sent) INFO("enviado(s) %lld x %s para %s (roleid %d) pelo correio", sent, iname.c_str(), role.c_str(), roleid);
-	if (sent && sent < qty) WARN("faltaram %lld - tente de novo depois que o jogador esvaziar o correio", qty - sent);
+	return sent;
+}
+
+void mail_error(int r)
+{
+	if (r == -1) ERR("gdeliveryd desconectou");
+	else if (r == -2) ERR("gdeliveryd nao respondeu");
+	else ERR("o correio recusou a carta (erro %d) - caixa de correio cheia?", r);
+}
+
+}  // namespace
+
+void give_item(const std::string &role_arg, const std::string &item_arg, const std::string &qty_arg)
+{
+	int roleid = atoi(role_arg.c_str());
+	if (!is_number(role_arg) || roleid <= 0) { ERR("uso: give <id do personagem | todos> <id do item> [quantidade]"); return; }
+	Gift g;
+	if (!prepare_gift(item_arg, qty_arg, g)) return;
+	std::string role = AuthServer::query_role_name(roleid);
+	if (role.empty()) { ERR("personagem %d nao encontrado (veja o roleid com: list)", roleid); return; }
+	gift_body(g);
+	int r;
+	long long sent = send_gift(roleid, g, r);
+	if (r) mail_error(r);
+	if (sent) INFO("enviado(s) %lld x %s para %s (roleid %d) pelo correio", sent, g.label.c_str(), role.c_str(), roleid);
+	if (sent && sent < g.qty) WARN("faltaram %lld - tente de novo depois que o jogador esvaziar o correio", g.qty - sent);
+}
+
+// give todos <item> [qtd]: everyone in game now, one after the other, off the console thread
+void give_all(const std::string &item_arg, const std::string &qty_arg)
+{
+	static std::atomic<bool> busy{false};
+	if (busy.exchange(true)) { ERR("ainda ha um envio para todos em andamento"); return; }
+	struct Who { int roleid; std::string name; };
+	std::vector<Who> all;
+	Gift g;
+	if (prepare_gift(item_arg, qty_arg, g)) {
+		for (auto &o : g_auth.list_online())
+			if (o.roleid) all.push_back({ o.roleid, o.role.empty() ? o.account : o.role });
+		if (all.empty()) ERR("nenhum jogador esta no jogo agora");
+	}
+	if (all.empty()) { busy = false; return; }
+	INFO("enviando %lld x %s para %d jogador(es)...", g.qty, g.label.c_str(), (int)all.size());
+	std::thread([g, all]() mutable {
+		gift_body(g);
+		int ok = 0;
+		for (const Who &w : all) {
+			int r;
+			long long sent = send_gift(w.roleid, g, r);
+			if (!r) { ++ok; continue; }
+			WARN("%s (roleid %d) recebeu %lld de %lld", w.name.c_str(), w.roleid, sent, g.qty);
+			mail_error(r);
+			if (r == -1) break;   // the server is going down
+		}
+		INFO("%lld x %s: %d de %d jogador(es) receberam pelo correio", g.qty, g.label.c_str(), ok, (int)all.size());
+		busy = false;
+	}).detach();
 }
 
 // gold <conta|userid> <quantidade>: shop gold (cash) for an account
