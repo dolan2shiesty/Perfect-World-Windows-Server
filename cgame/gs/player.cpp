@@ -21071,6 +21071,14 @@ int gplayer_imp::WeddingInvite(int invitecard_index, int invitee)
 	return 0;
 }
 
+// pwserver region-* = false: no moving into a closed region, walking or by a skill
+// (GMs exempt; a player already inside, e.g. logged out there, can still move)
+bool gplayer_imp::IsRegionClosedTo(const A3DVECTOR &target)
+{
+	int tag = world_manager::GetWorldTag();
+	return region_blocked(tag, target.x, target.z) && !region_blocked(tag, _parent->pos.x, _parent->pos.z) && !CheckGMPrivilege();
+}
+
 int gplayer_imp::GetKnockBackPos(const A3DVECTOR &attacker_pos, float back_distance, A3DVECTOR &back_pos)
 {
 	//实现方法:直线后退，根据地形、碰撞修正后退点

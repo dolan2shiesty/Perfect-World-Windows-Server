@@ -10,6 +10,19 @@ To update an installed server, with it off: copy `pwserver.exe` and
 Up to version 2.4 the commands had only their Portuguese names; below, the
 English name comes in parentheses.
 
+## 2.5.1
+
+Only the server changed; the client stays the same.
+
+- Remote service buttons (`remote-*`): with `false`, the server also refuses
+  the service when a modified client calls the remote service NPC directly.
+  Before, this was a way around the option, including for the repair and the
+  account bank. Normal NPCs keep working.
+- Pan Gu regions (`region-*`): with `false`, nobody can enter with leaping
+  skills either, nor by being pushed or pulled.
+- Documentation: new [troubleshooting](TROUBLESHOOTING.en.md) guide;
+  `equip-macro` is obeyed only by the client.
+
 ## 2.5
 
 - Languages: the console, the notices to the players, the logs and

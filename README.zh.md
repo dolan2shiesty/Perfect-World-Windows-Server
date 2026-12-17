@@ -17,6 +17,8 @@ Minecraft 服务器：一个 `server.properties` 文件加控制台命令。控�
 服务器管理员指南（命令、设置、日志、文件）见
 [win32/README-zh.txt](win32/README-zh.txt)，它也包含在成品文件夹（`dist`）中。
 
+**遇到错误？** 请看[故障排除](docs/TROUBLESHOOTING.zh.md)：消息、可能的原因和处理方法。
+
 各版本的变化：[docs/CHANGELOG.zh.md](docs/CHANGELOG.zh.md)。
 
 ## 客户端与世界数据（gamed）

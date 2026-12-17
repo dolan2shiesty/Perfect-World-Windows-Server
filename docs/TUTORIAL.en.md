@@ -257,6 +257,9 @@ of `README-en.txt`.
 
 ## 11. Common problems
 
+The most frequent ones are here; the complete list is in
+[Troubleshooting](TROUBLESHOOTING.en.md).
+
 The messages in quotes are from the game client, translated from
 Portuguese.
 

@@ -429,7 +429,8 @@ inline int remote_off_bit(int service_type)
 {
 	switch (service_type)
 	{
-	case 14: case 15: return REMOTE_OFF_BANK;
+	case 3: return REMOTE_OFF_REPAIR;
+	case 14: case 15: case 59: case 68: return REMOTE_OFF_BANK;	// password, open, account bank, view only
 	case 25: return REMOTE_OFF_MAIL;
 	case 47: return REMOTE_OFF_ADD_SOCKET;
 	case 35: return REMOTE_OFF_REFINE;

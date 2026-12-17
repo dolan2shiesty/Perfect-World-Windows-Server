@@ -251,8 +251,8 @@ PAN GU REGIONS
   region-nightshade / region-tideborn / region-earthguard
                     regions of the Nightshade (east of Pan Gu), Tideborn
                     (south) and Earthguard (City of Tellus, southwest).
-                    false = nobody enters walking or by teleport (they are
-                    pulled back / the teleport is refused); GMs can. Whoever
+                    false = nobody enters walking, with a skill or by
+                    teleport (they are pulled back / refused); GMs can. Whoever
                     leaves the game inside comes back at fallback-pos. Takes
                     effect when the maps restart
 
@@ -263,7 +263,9 @@ CLIENT - buttons of the inventory and of the pet window
                     buttons that open services from anywhere. false = the
                     window does not open (the client shows "This
                     service is not available here") and the server refuses the service at a
-                    distance; the NPCs keep working. Takes effect when the
+                    distance; the NPCs keep working. equip-macro is only in
+                    the client: a modified client can ignore it
+                    (combat-swap-* still applies). Takes effect when the
                     maps restart
 
 CLIENT UPDATER (see "Client updater" below)
@@ -545,6 +547,9 @@ Files
 
 Common problems
 ---------------
+Complete list of errors, with cause and solution:
+https://github.com/dolan2shiesty/Perfect-World-Windows-Server/blob/main/docs/TROUBLESHOOTING.en.md
+
 The messages in quotes are from the game client, translated from Portuguese.
 
 Auction: "the auction house is not open"

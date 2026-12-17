@@ -239,8 +239,8 @@ REGIÕES DE PAN GU
   region-nightshade / region-tideborn / region-earthguard
                     regiões dos Sombrios (leste de Pan Gu), Abissais (sul) e
                     Guardiões (Cidade de Tellus, sudoeste). false = ninguém
-                    entra andando ou por teleporte (é puxado de volta / o
-                    teleporte é recusado); GMs podem. Quem sair do jogo lá
+                    entra andando, por habilidade ou por teleporte (é
+                    puxado de volta / recusado); GMs podem. Quem sair do jogo lá
                     dentro volta no fallback-pos. Vale ao reiniciar os mapas
 
 CLIENT - botões do inventário e da janela de pets
@@ -251,7 +251,9 @@ CLIENT - botões do inventário e da janela de pets
                     janela não abre (o client mostra "Esse
                     serviço não está disponível aqui") e
                     o servidor recusa o serviço à distância; os NPCs
-                    continuam atendendo. Vale ao reiniciar os mapas
+                    continuam atendendo. O equip-macro é só do client: um
+                    client modificado pode ignorar (combat-swap-* continua
+                    valendo). Vale ao reiniciar os mapas
 
 ATUALIZADOR DO CLIENT (veja "Atualizador do client" abaixo)
   update-server     liga o servidor de atualizações (padrão false)
@@ -528,6 +530,9 @@ Arquivos
 
 Problemas comuns
 ----------------
+Lista completa de erros, com causa e solução:
+https://github.com/dolan2shiesty/Perfect-World-Windows-Server/blob/main/docs/TROUBLESHOOTING.md
+
 Leilão: "o salão de vendas não está aberto"
   O servidor só aceita um item no leilão se a categoria que o client manda
   bater com templates\gdeliveryd\auctionid.txt (item, categoria e nome por

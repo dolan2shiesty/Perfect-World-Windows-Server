@@ -2452,6 +2452,9 @@ object_interface::ModifyScaleHP(int hp)
 bool 
 object_interface::SkillMove(const A3DVECTOR & pos, bool notarget)
 {
+	// pwserver region-* = false: no leaping into a closed region
+	if(_imp->_parent->ID.IsPlayer() && ((gplayer_imp *)_imp)->IsRegionClosedTo(pos)) return false;
+
 	//检查目标点是否在地下,
 	if(_imp->_plane->GetHeightAt(pos.x,pos.z) > pos.y + 0.2f) return false;
 	if(world_manager::GetWorldLimit().height_limit)

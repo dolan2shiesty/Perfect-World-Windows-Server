@@ -55,6 +55,13 @@ service_npc::MessageHandler(world * pPlane ,const MSG & msg)
 	{
 		case GM_MSG_SERVICE_REQUEST:
 		{
+			// pwserver remote-* = false: the remote service NPC refuses the service
+			// however it was reached (a modified client can greet it by its real id)
+			if(GetNPCID() == REMOTE_NPCID && (remote_off_mask() & remote_off_bit(msg.param)))
+			{
+				SendTo<0>(GM_MSG_ERROR_MESSAGE,msg.source,S2C::ERR_SERVICE_UNAVILABLE);
+				return 0;
+			}
 			if(!CheckDistanceLimit(msg.pos))
 			{
 				SendTo<0>(GM_MSG_ERROR_MESSAGE,msg.source,S2C::ERR_SERVICE_UNAVILABLE);

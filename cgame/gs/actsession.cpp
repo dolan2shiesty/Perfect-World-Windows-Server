@@ -181,10 +181,7 @@ inline bool CheckPlayerMove(gactive_imp * obj, const A3DVECTOR & target,const A3
 	ASSERT(pImp->GetRunTimeClass()->IsDerivedFrom(CLASSINFO(gplayer_imp)));
 	const A3DVECTOR & pos = pImp->_parent->pos;
 	int rst = -1;
-	// pwserver region-* = false: no walking into a closed region (GMs exempt;
-	// a player already inside, e.g. logged out there, can still walk out)
-	bool closed = region_blocked(world_manager::GetWorldTag(), target.x, target.z)
-		&& !region_blocked(world_manager::GetWorldTag(), pos.x, pos.z) && !pImp->CheckGMPrivilege();
+	bool closed = pImp->IsRegionClosedTo(target);	// pwserver region-* = false
 	//检查一下高度信息
 	float terrain_height = pImp->_plane->GetHeightAt(target.x,target.z);
 	if(closed)
@@ -2222,6 +2219,7 @@ bool session_knockback::StartSession(bool hasmorecmd)
 	if(info.state & world::QUERY_OBJECT_STATE_ZOMBIE) return false;
 	A3DVECTOR newpos;
 	int ret = ((gplayer_imp *)_imp)->GetKnockBackPos(info.pos, _distance, newpos);
+	if(ret >= 0 && ((gplayer_imp *)_imp)->IsRegionClosedTo(newpos)) ret = -1;	// pwserver region-* = false
 	__PRINTF("GetKnockBackPos ret=%d\n", ret);
 	if(ret < 0)
 	{
@@ -2261,6 +2259,7 @@ bool session_knockup::StartSession(bool hasmorecmd)
 	sourcepos -= offsetpos;
 	A3DVECTOR newpos;
 	int ret = ((gplayer_imp *)_imp)->GetKnockBackPos(sourcepos, _distance, newpos);
+	if(ret >= 0 && ((gplayer_imp *)_imp)->IsRegionClosedTo(newpos)) ret = -1;	// pwserver region-* = false
 	__PRINTF("session_knockup GetKnockBackPos ret=%d\n", ret);
 	if (ret < 0) return false;
 	
@@ -2527,6 +2526,7 @@ bool session_pullover::StartSession(bool hasmorecmd)
 
 	A3DVECTOR newpos;
 	int ret = ((gplayer_imp *)_imp)->GetKnockBackPos(opposite_pos, _distance, newpos);
+	if(ret >= 0 && ((gplayer_imp *)_imp)->IsRegionClosedTo(newpos)) ret = -1;	// pwserver region-* = false
 	__PRINTF("GetKnockBackPos ret=%d\n", ret);
 	if(ret < 0)
 	{
@@ -2560,6 +2560,8 @@ bool session_teleport::StartSession(bool hasmorecmd)
 	_imp->_session_state = gactive_imp::STATE_SESSION_MOVE;
 	_session_id = _imp->GetNextSessionID();
 	_self_id = _imp->_parent->ID;
+
+	if(((gplayer_imp *)_imp)->IsRegionClosedTo(_pos)) return false;	// pwserver region-* = false
 
 	_imp->ClearNextSession();
 	int seq = _imp->_commander->GetCurMoveSeq() + 200;
@@ -2597,6 +2599,7 @@ bool session_teleport2::StartSession(bool hasmorecmd)
 	float squared_dis = _pos.squared_distance(_imp->_parent->pos);
 	A3DVECTOR newpos;
 	int ret = ((gplayer_imp *)_imp)->GetKnockBackPos(_pos, sqrt(squared_dis), newpos);
+	if(ret >= 0 && ((gplayer_imp *)_imp)->IsRegionClosedTo(newpos)) ret = -1;	// pwserver region-* = false
 	__PRINTF("session_teleport2 GetKnockBackPos ret=%d\n", ret);
 	if(ret < 0)	return false;
 

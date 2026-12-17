@@ -7,6 +7,19 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## 2.5.1
+
+Só o servidor mudou; o client continua o mesmo.
+
+- Botões de serviço à distância (`remote-*`): com `false`, o servidor recusa
+  o serviço também quando um client modificado chama direto o NPC de serviço
+  remoto. Antes dava para contornar assim, inclusive o conserto e o armazém
+  da conta. Os NPCs comuns continuam atendendo.
+- Regiões de Pan Gu (`region-*`): com `false`, também não dá para entrar por
+  habilidades de salto, nem sendo empurrado ou puxado.
+- Documentação: guia novo de [solução de problemas](TROUBLESHOOTING.md);
+  `equip-macro` é obedecido só pelo client.
+
 ## 2.5
 
 - Idiomas: o console, os avisos aos jogadores, os logs e o

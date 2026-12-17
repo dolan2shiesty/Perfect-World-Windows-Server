@@ -22,6 +22,9 @@ The guide for whoever runs the server (commands, settings, logs, files) is
 in [win32/README-en.txt](win32/README-en.txt), which also ships in the ready
 folder (`dist`).
 
+**Got an error?** See [Troubleshooting](docs/TROUBLESHOOTING.en.md): messages,
+probable causes and what to do.
+
 What changed in each version: [docs/CHANGELOG.en.md](docs/CHANGELOG.en.md).
 
 ## Client and world data (gamed)

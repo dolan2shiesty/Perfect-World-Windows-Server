@@ -214,8 +214,8 @@ reiniciar（reboot）、cancelar（cancel）、modelos exportar / aplicar
 盘古大陆区域
   region-nightshade / region-tideborn / region-earthguard
                     影族（盘古大陆东部）、汐族（南部）和灵族（西南部）的区域。
-                    false = 任何人都不能步行或传送进入（会被拉回 / 传送被
-                    拒绝）；GM 可以。在其中下线的玩家会回到 fallback-pos。
+                    false = 任何人都不能步行、用技能或传送进入（会被拉回 /
+                    被拒绝）；GM 可以。在其中下线的玩家会回到 fallback-pos。
                     重启地图后生效
 
 客户端 - 背包和宠物窗口的按钮
@@ -224,7 +224,8 @@ reiniciar（reboot）、cancelar（cancel）、modelos exportar / aplicar
   remote-pet-hatch, remote-pet-restore
                     可在任何地方打开服务的按钮。false = 窗口无法打开（客户端
                     显示“此服务在这里不可用”），服务器拒绝远程服务；NPC 仍可使用。
-                    重启地图后生效
+                    equip-macro 只由客户端执行：修改过的客户端可以忽略它
+                    （combat-swap-* 仍然有效）。重启地图后生效
 
 客户端更新器（见下文“客户端更新器”）
   update-server     开启更新服务器（默认 false）
@@ -449,6 +450,9 @@ fallback-pos；原本在副本中的玩家回到副本在世界中的入口。
 
 常见问题
 --------
+完整的错误列表（原因和处理方法）：
+https://github.com/dolan2shiesty/Perfect-World-Windows-Server/blob/main/docs/TROUBLESHOOTING.zh.md
+
 引号中的消息来自游戏客户端，由葡萄牙语翻译而来。
 
 拍卖：“拍卖行未开放”

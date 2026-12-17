@@ -253,6 +253,9 @@ parte do client (não vem com o servidor). O passo a passo está na seção
 
 ## 11. Problemas comuns
 
+Os mais frequentes estão aqui; a lista completa está em
+[Solução de problemas](TROUBLESHOOTING.md).
+
 | Sintoma | Causa e solução |
 |---|---|
 | `a porta 29000 ja esta em uso` | Outro servidor (ou outro pwserver) está rodando. Feche-o. |

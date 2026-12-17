@@ -23,6 +23,9 @@ O guia para quem opera o servidor (comandos, configurações, logs,
 arquivos) está em [win32/LEIA-ME.txt](win32/LEIA-ME.txt), que também vai
 junto na pasta pronta (`dist`).
 
+**Deu erro?** Veja [Solução de problemas](docs/TROUBLESHOOTING.md): mensagens,
+causas prováveis e o que fazer.
+
 O que mudou em cada versão: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Client e dados do mundo (gamed)

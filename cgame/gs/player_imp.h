@@ -4106,6 +4106,7 @@ public:
 	int WeddingCancelBook(int start_time, int end_time, int scene);
 	int WeddingInvite(int invitecard_index, int invitee);
 	int GetKnockBackPos(const A3DVECTOR &attacker_pos, float back_distance, A3DVECTOR &back_pos);
+	bool IsRegionClosedTo(const A3DVECTOR &target);	// pwserver region-* = false
 	int FactionFortressLevelUp();
 	int FactionFortressSetTechPoint(size_t tech_index);
 	int FactionFortressConstruct(int id, int accelerate);
