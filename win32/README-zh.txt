@@ -115,6 +115,8 @@ is05=地图名称）。如果不存在，pwserver 会根据 gs.conf 的地图创
   templates export xml / apply xml
                                    完整数据，位于 modelos\xml（高级）
   两者都可在服务器运行时使用（使用数据库的副本）。
+  出生地：客户端小地图显示的整数是截断的，不是四舍五入（512 可能是 512.0 或
+  512.9）。要准确定位，请使用一位小数，例：出生地 = 512.5 648.3
 
 服务和地图
   maps [过滤]                      gs.conf 中的地图以及哪些正在运行
@@ -145,134 +147,149 @@ eventos（events）、avisos（notices）、reiniciar（reboot）、cancelar（c
 
 设置（server.properties）
 -------------------------
-编辑该文件并重启 pwserver。文件的分区与下文相同，每个选项在文件中都有说明。
-新版本的新选项会在首次启动时自动出现。
+pwserver 只在打开时读取该文件。要修改选项：
+  1. 用  exit  关闭服务器；
+  2. 编辑 server.properties 并保存；
+  3. 重新打开 pwserver。
 
-服务器 - 网络与标识
+不要在 pwserver 打开时编辑：exp、drop、events 和 notices 命令会重新写入该文件，
+你的修改会丢失。restart 和 reboot 命令也不会读取该文件。用 exp、drop、events 和
+notices 命令所做的更改会立即生效。
+
+文件的分区与下文相同，开头有目录，并显示每个选项的说明和默认值。true = 开启，
+false = 关闭。更新 pwserver 时，新选项会自动出现，你的设置会保留，但你在文件中自己
+写的注释可能会被删除。
+
+1. 服务器与网络
   language          pwserver 的语言：pt-br（葡萄牙语）、en（英语）或 zh
                     （中文）。用于控制台、玩家公告、日志和
                     server.properties 的注释。创建该文件时，pwserver 使用
-                    Windows 的语言。游戏的语言由客户端决定。重启 pwserver
-                    后生效
-  server-name       控制台显示的名称
-  zone-id / aid     服务器标识 - 建议保持为 1
-  link-port         玩家端口（默认 29000）
-  link-bind-address glinkd 监听的地址（0.0.0.0 = 全部）
-  max-players       最大连接玩家数
+                    Windows 的语言。游戏的语言由客户端决定
+  server-name       控制台显示的名称（默认 Perfect World）
+  link-port         玩家的 TCP 端口（默认 29000）
+  max-players       最大连接玩家数（默认 3000）
   max-conn-per-ip   每个 IP 的同时连接数（默认 10；0 = 不限）
-  auth-port         内置 auth 的内部端口（默认 29200）
+  link-bind-address 接收玩家连接的网卡地址（默认 0.0.0.0 = 全部）
+  auth-port         内部登录端口（默认 29200）。不要在路由器中开放
+  zone-id / aid     服务器标识：建议保持为 1
 
-进程与地图
-  auto-restart      自动重启崩溃的服务（默认 true）
-  start-gs          auto = 有世界数据时启动 gs；true / false
-  gs-instances      启动时开启的地图（例：gs01,is61,is05）
-  gamed-dir         世界数据文件夹
+2. 地图
+  gs-instances      随服务器启动的地图（默认 gs01,is61；例：
+                    gs01,is61,is05）。maps 命令会显示名称
   fallback-pos      所在地图已关闭的玩家的进入位置：主世界（gs01）中与游戏地图
-                    相同的“X Y”，高度可选。留空 = 关闭
+                    相同的“X Y”，高度可选（默认 510 650）。留空 = 关闭
+  start-gs          auto = 有世界数据时启动地图（默认）；true / false
+  gamed-dir         世界数据文件夹（默认 gamed）
+
+3. 自动重启
+  auto-restart      自动重新启动崩溃的服务或地图（默认 true）
   restart-schedule  每日重启整个服务器并通知玩家：HH:MM，多个时间用逗号分隔
-                    （例：05:00 或 05:00,17:00）。留空 = 关闭（默认）
+                    （例：05:00,17:00）。留空 = 关闭（默认）
   restart-warning   每日重启前提前多久开始通知（默认 10m）
 
-账号与备份
-  accounts-db       账号数据库文件
+4. 账号与备份
+  accounts-db       账号数据库文件（默认 accounts.db）
   gm-on-create      新账号直接成为 GM（默认 false）
-  backup-interval   自动备份间隔：30m、6h、1d……（默认 6h；0 = 关闭）
-  backup-keep       保留多少个自动备份（默认 10）
+  backup-interval   自动备份间隔：30m、6h、1d……（默认 6h，最少 5m；0 = 关闭）
+  backup-keep       保留多少个自动备份（默认 10；0 = 全部）
 
-活动 - 经验与掉落
-  exp-rate / drop-rate 和 *-until
-                    进行中的活动（请使用 exp 和 drop 命令）
-  event-schedule    每周活动，用分号分隔（请使用 events 命令）。留空 = 无（默认）
+5. 经验与掉落活动（见下文“定时活动”）
+  exp-rate / exp-rate-until / drop-rate / drop-rate-until
+                    进行中的活动及其结束时间。请使用 exp 和 drop 命令
+  event-schedule    每周活动，用分号分隔。请使用 events 命令。留空 = 无（默认）
   event-announce    定时活动开始和结束时通知玩家（默认 true）
 
-自动公告
+6. 自动公告（见下文“自动公告”）
   notice-interval   每隔多久发送 avisos.txt 中的下一条文本（例：30m；最少 1m）。
                     0 = 关闭（默认）。请使用 notices 命令
 
-游戏规则
-  combat-swap-weapon、combat-swap-armor、combat-swap-accessories
-                    在战斗状态下更换武器 / 防具（头盔、披风、衣服、裤子、
-                    鞋子和护腕）/ 饰品（项链、腰带和戒指），包括通过装备宏。
-                    false = 服务器拒绝（“战斗中操作无效”）。箭矢、护符、
-                    天书、卡牌、飞行器和时装不受限制。重启地图后生效
-  pk-mandatory      强制 PK（默认 true）：达到 pk-min-level 的所有人始终开启
-                    PK。false = 每个玩家自行开关 PK（开启后 1 小时才能
-                    关闭）。重启服务器后生效
-  pk-min-level      PK 的最低等级（默认 30）。低于该等级的玩家不能攻击其他
-                    玩家，也不会被攻击。强制 PK 时，达到该等级会自动开启 PK，
-                    新手区域保护 29 级及以下的玩家。重启地图后生效
+7. 等级、精炼与技能
   max-level         角色最高等级，1 到 150。留空 = 使用
                     gamed\ptemplate.conf 的值（logic_level_limit，通常为
-                    105）。达到后角色不再获得经验。重启地图后生效
+                    105）。达到后角色不再获得经验
+  refine-max        装备精炼的最高等级，1 到 12（默认 12）。达到后服务器拒绝
+                    精炼，不消耗材料。已超过上限的装备保持不变
   skill-learn-anywhere
                     可在地图任何位置通过技能窗口（R）学习技能（默认 true）。
-                    false = 与 1.2.6 版本相同：只能找职业导师学习。重启地图后
-                    生效
+                    false = 与 1.2.6 版本相同：只能找职业导师学习
 
-角色系统
+8. PK 与战斗
+  pk-mandatory      强制 PK（默认 true）：达到 pk-min-level 的所有人始终开启
+                    PK。false = 每个玩家自行开关 PK（开启后 1 小时才能
+                    关闭）
+  pk-min-level      PK 的最低等级，1 到 150（默认 30）。低于该等级的玩家不能
+                    攻击其他玩家，也不会被攻击。强制 PK 时，达到该等级会自动
+                    开启 PK，新手区域保护 29 级及以下的玩家
+  combat-swap-weapon / combat-swap-armor / combat-swap-accessories
+                    在战斗状态下更换武器 / 防具（头盔、披风、上衣、护腿、
+                    鞋子和护腕）/ 饰品（项链、腰带和戒指），包括通过装备宏
+                    （默认 true）。false = 服务器拒绝（“战斗中操作无效”）。
+                    箭矢、护符、天书、卡牌、飞行器和时装不受限制
+
+9. 角色系统
   astrolabe / meridian / cards
                     星盘、经脉和卡牌（默认 true）。false = 窗口无法打开，不能
                     装备或升级，已拥有者的加成暂停。不会删除任何内容：重新开启
-                    后全部恢复。重启地图后生效
-  auto-pot          客户端自动喝药（默认 true）。false = 关闭。重启地图
-                    后生效
+                    后全部恢复
+  auto-pot          客户端自动喝药（默认 true）
   auto-pot-items    启用自动喝药的物品：背包中有其中一个即可。ID 用逗号分隔，
                     最多 16 个（默认 36764,36765,36766,36767）。留空 = 所有人
-                    可用。重启地图后生效
+                    可用
   星盘、经脉和卡牌由服务器禁用，对任何客户端都有效。而自动喝药由客户端执行：
   auto-pot 和 auto-pot-items 只在本项目的客户端中有效，其他来源的客户端可能会
   忽略它们。
 
-创建角色 - 种族
-  race-human / race-untamed / race-winged-elf / race-tideborn /
-  race-earthguard / race-nightshade
-                    各种族的角色创建。false = 服务器拒绝创建该种族的两个职业
-                    （客户端显示其“创建角色失败”的错误）；已有角色可继续
-                    游戏。重启服务器后生效
+10. 远程服务
+  remote-bank（仓库）、remote-mail（邮件）、remote-repair（修理）、
+  remote-refine（精炼）、remote-add-socket（打孔）、
+  remote-add-stone 和 remote-remove-stone（镶嵌和拆除魂石）、
+  remote-pet-hatch 和 remote-pet-restore（孵化宠物和还原为蛋）
+                    背包和宠物窗口中可在任何地方打开服务的按钮（默认 true）。
+                    false = 窗口无法打开（客户端显示“此服务在这里不可用”），
+                    服务器拒绝远程服务；NPC 仍可使用
 
-盘古大陆区域
-  region-nightshade / region-tideborn / region-earthguard
-                    影族（盘古大陆东部）、汐族（南部）和灵族（西南部）的区域。
-                    false = 任何人都不能步行、用技能或传送进入（会被拉回 /
-                    被拒绝）；GM 可以。在其中下线的玩家会回到 fallback-pos。
-                    重启地图后生效
+11. 创建角色
+  race-human（人族）、race-untamed（妖族）、race-winged-elf（羽族）、
+  race-tideborn（汐族）、race-earthguard（灵族）、race-nightshade（影族）
+                    可以创建的种族（默认 true）。false = 服务器拒绝创建该种族
+                    的两个职业（客户端显示“创建角色失败”）；已有角色可继续
+                    游戏
 
-客户端 - 背包和宠物窗口的按钮
-  remote-bank, remote-mail, remote-add-socket, remote-refine,
-  remote-remove-stone, remote-add-stone, remote-repair,
-  remote-pet-hatch, remote-pet-restore
-                    可在任何地方打开服务的按钮。false = 窗口无法打开（客户端
-                    显示“此服务在这里不可用”），服务器拒绝远程服务；NPC 仍可使用。
-                    重启地图后生效
+12. 盘古大陆区域
+  region-tideborn（汐族，南部）、region-earthguard（灵族，西南部）、
+  region-nightshade（影族，东部）
+                    开放的区域（默认 true）。false = 任何人都不能步行、用技能或
+                    传送进入（会被拉回或被拒绝）；GM 可以。在其中下线的玩家会
+                    回到 fallback-pos
 
-客户端更新器（见下文“客户端更新器”）
+13. 客户端更新器（见下文“客户端更新器”）
   update-server     开启更新服务器（默认 false）
-  update-port       patcher 访问的 HTTP 端口（默认 29080）
   update-address    玩家访问本机所用的地址（写入 atualizador\client 的
                     updateserver.txt）。留空 = 本机的局域网 IP（默认）
-  update-pid        客户端 patcher\server\pid.ini 中的 pid=（默认 101）；
-                    只有相同时 patcher 才会更新
+  update-port       patcher 访问的 TCP 端口（默认 29080）
   update-base-version
                     所分发客户端的版本：其 config\element\version.sw 的第一个
                     数字（“2 0” = 2；默认 2）
+  update-pid        客户端 patcher\server\pid.ini 中的 pid=（默认 101）；
+                    只有相同时 patcher 才会更新
 
-日志（见下文“日志”）
-  log-player-actions 在 logs\jogadores 中记录玩家的操作（默认 true）。重启地图
-                    后生效
+14. 日志（见下文“日志”）
+  log-player-actions
+                    在 logs\jogadores 中记录玩家的操作（默认 true）
   log-chat          在 logs\chat 中记录聊天（默认 false）。这些是玩家的私人
                     消息：仅在需要时开启。注意：logservice 另外在
                     run\logservice\logs\world2.chat 中保存聊天（已编码）
   log-keep-days     删除超过 N 天的日志文件（不会删除 latest.log）。
                     0 = 全部保留（默认）
 
-诊断 (debug) - 日常使用请保持关闭
-  debug             在控制台显示 auth 的调试消息和各服务的普通消息
+15. 诊断（日常使用请保持关闭）
+  debug             在控制台显示登录的调试消息和各服务的普通消息
                     （默认 false）
-  log-load-warnings 每张地图启动时在日志中列出有错误的数据（不存在的 NPC、
-                    矿点、怪物或配方等）。检查时开启，之后关闭。重启地图后生效
+  log-load-warnings 每张地图启动时在日志中列出有错误的数据：不存在的 NPC、
+                    矿点、怪物或配方等。检查时开启，之后关闭（默认 false）
   log-performance   每张地图每 40 秒写一份性能报告（线程 CPU、任务队列、
-                    定时器、内存），每张地图约 250 行。仅在排查问题时开启，
-                    之后关闭。重启地图后生效
+                    定时器、内存），约 250 行。仅在排查问题时开启，之后关闭
+                    （默认 false）
 
 
 日志
@@ -421,8 +438,8 @@ pwserver 可以分发新的客户端文件：游戏的 patcher（patcher\patcher
 并安装已发布的更新，然后打开游戏。
 
 准备（一次）：
-  1. 在 server.properties 中设置 update-server=true，并把 update-base-version 设为
-     所分发客户端的版本（config\element\version.sw 的第一个数字）。重启 pwserver。
+  1. 关闭 pwserver 后，在 server.properties 中设置 update-server=true，并把 update-base-version 设为
+     所分发客户端的版本（config\element\version.sw 的第一个数字）。再打开 pwserver。
   2. 首次启动时，pwserver 会创建用于签名更新的密钥
      atualizador\chave-privada.pem（私钥）。请在安全的地方保留一份副本，切勿
      分发：拥有它的人可以向你的玩家发送更新。如果丢失，客户端需要重新获得第 3 步的
@@ -432,7 +449,7 @@ pwserver 可以分发新的客户端文件：游戏的 patcher（patcher\patcher
      patcher\server\chave-publica.pem（公钥，用于确认更新来自本服务器）。把其中的
      patcher 文件夹覆盖到游戏的 patcher 文件夹，然后分发该客户端。
   4. 地址是本机的局域网 IP。如果玩家通过互联网连接，请在 update-address 中填写公网
-     IP（或域名），并在复制文件夹之前重启 pwserver。
+     IP（或域名，编辑前先关闭 pwserver），并在复制文件夹之前重新打开 pwserver。
   5. 对于其他电脑上的玩家，请在 Windows 防火墙中开放 29080 TCP 端口（通过互联网
      游戏时也要在路由器中开放）。
   游戏的 patcher 必须是新的 patcher，它属于客户端（不随本服务器提供）：原版不会从
@@ -481,7 +498,7 @@ fallback-pos；原本在副本中的玩家回到副本在世界中的入口。
 ----
   pwserver.exe          管理程序（要打开的就是它）
   bin\                  服务器的各个服务
-  server.properties     设置 - 编辑后重启 pwserver
+  server.properties     设置 - 请在 pwserver 关闭时编辑
   accounts.db           账号（SQLite）- 请备份！（backup 命令）
   avisos.txt            自动公告的文本（notices 命令）
   templates\            各服务的配置。要更改服务配置，请在【这里】编辑
@@ -540,7 +557,7 @@ Patcher：“更新服务器繁忙”
 
 地图不启动
   请查看 logs\latest.log 中的地图摘要和 logs\mapas\<地图>\ 中的完整消息。要列出有
-  错误的数据，请开启 log-load-warnings 并重启地图（restart <地图>）。
+  错误的数据，请关闭 pwserver，在 server.properties 中开启 log-load-warnings，然后重新打开。
 
 
 更新服务器

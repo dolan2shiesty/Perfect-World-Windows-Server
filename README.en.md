@@ -154,7 +154,7 @@ README-en.txt.
 - **`server.properties` options in the services:** pwserver passes the
   options the services need through environment variables
   (`PW_LOG_ACTIONS`, `PW_BLOCKED_REGIONS`, `PW_COMBAT_SWAP_OFF`,
-  `PW_BLOCKED_CLASSES`, `PW_MAX_LEVEL`, `PW_PK_MIN_LEVEL`,
+  `PW_BLOCKED_CLASSES`, `PW_MAX_LEVEL`, `PW_PK_MIN_LEVEL`, `PW_REFINE_MAX`,
   `PW_AUTO_POT_ITEMS`, `PW_LANG`...), read in `cgame/gs/config.h`,
   `cgame/gs/playertemplate.cpp` and gdeliveryd. `pk-mandatory` becomes the
   `pvp` of gdeliveryd's `gamesys.conf`.

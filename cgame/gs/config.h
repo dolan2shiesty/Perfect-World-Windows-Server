@@ -402,6 +402,20 @@ inline int pk_min_level()
 	return lv;
 }
 
+// pwserver (server.properties refine-max): the highest equipment refine level,
+// in PW_REFINE_MAX, read once. 12 when unset (all the levels of the refine table)
+inline int refine_max_level()
+{
+	static int lv = -1;
+	if (lv < 0)
+	{
+		const char *e = getenv("PW_REFINE_MAX");
+		int v = e ? atoi(e) : 0;
+		lv = (v >= 1 && v <= 12) ? v : 12;
+	}
+	return lv;
+}
+
 // pwserver (server.properties region-* = false): areas of the main world
 // (tag 1) that players cannot walk or teleport into, as "x1 z1 x2 z2;..."
 // in PW_BLOCKED_REGIONS (world units), read once

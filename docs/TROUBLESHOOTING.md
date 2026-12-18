@@ -50,7 +50,8 @@ no pwserver; nomes e números mudam conforme o caso.
 | `o mundo principal nao ficou pronto em ... s` | Computador lento ou mapa travado ao carregar | Aguarde: o login abre quando ele conectar. Se não abrir, veja o log do `gs01`. |
 | `... parou inesperadamente (codigo 0x...)` | O serviço caiu. `0xc0000005` é acesso inválido à memória | Com `auto-restart=true` ele volta sozinho. Anote o horário e o que os jogadores faziam, e guarde os logs. |
 | `... caiu 4 vezes em 5 minutos - reinicio automatico desativado` | O erro se repete a cada início | Corrija a causa (veja o log) e use `restart <mapa>`. |
-| O mapa carrega, mas faltam NPCs, monstros ou recursos | Itens inexistentes nos dados | Ligue `log-load-warnings=true`, reinicie o pwserver e veja a lista no log. Desligue depois. |
+| O mapa carrega, mas faltam NPCs, monstros ou recursos | Itens inexistentes nos dados | Com o pwserver fechado, ligue `log-load-warnings=true`; abra-o e veja a lista no log. Desligue depois. |
+| O mapa principal cai (`gs parou inesperadamente`) com muitos jogadores | Defeito das versões 2.0 a 2.6: o registro das ações atrasava e travava o mapa | Atualize para a 2.7. |
 | O mapa de um jogador está desligado | O mapa não está em `gs-instances` | Ligue com `start <mapa>`. Enquanto isso, o jogador entra em `fallback-pos`. |
 
 ## 4. O jogador não consegue entrar
@@ -68,8 +69,8 @@ mostrar outras palavras.
 | "O servidor está em manutenção" | O mundo principal ainda carrega, ou falta menos de 1 minuto para um desligamento marcado | Aguarde `servidor iniciado`, ou use `cancelar`. |
 | "Impedido de efetuar logon" | Conta, computador ou IP banido | `bans` mostra e `unban` tira. |
 | "Repetição de login, a conta está bloqueada" | A conta ainda está conectada | Espere alguns segundos ou use `kick <conta>`. |
-| Só alguns jogadores da mesma casa ou lan house entram | Limite de conexões por IP | Aumente `max-conn-per-ip` e reinicie o servidor. |
-| "Falha ao criar personagem" | Raça bloqueada (`race-*=false`) | Mude a opção para `true` e reinicie o servidor, ou escolha outra raça. |
+| Só alguns jogadores da mesma casa ou lan house entram | Limite de conexões por IP | Aumente `max-conn-per-ip` e abra o pwserver de novo. |
+| "Falha ao criar personagem" | Raça bloqueada (`race-*=false`) | Mude a opção para `true` e abra o pwserver de novo, ou escolha outra raça. |
 
 ## 5. Erros dentro do jogo
 
@@ -83,8 +84,10 @@ mostrar outras palavras.
 | Em Pan Gu, o personagem é puxado de volta ao andar, ou um salto não funciona | Região fechada (`region-*=false`) | É o esperado. GMs podem entrar. |
 | Não consegue trocar de equipamento em combate | `combat-swap-weapon`, `combat-swap-armor` ou `combat-swap-accessories` em `false` | É o esperado; saia do combate ou mude a opção. |
 | "Não há item assim na mochila" ao ligar o auto pot | Falta um dos itens de `auto-pot-items` | Entregue o item, ou deixe a opção vazia para liberar a todos. |
-| O bônus do astrolábio, dos meridianos ou das cartas sumiu | O sistema está desligado | Volte para `true` e reinicie o pwserver. Nada é apagado. |
+| O bônus do astrolábio, dos meridianos ou das cartas sumiu | O sistema está desligado | Volte para `true` e abra o pwserver de novo. Nada é apagado. |
 | Leilão: "o salão de vendas não está aberto" | `auctionid.txt` diferente do client | Veja "Problemas comuns" no LEIA-ME. |
+| O jogo recusa o refino e não gasta o material | O item chegou ao nível de `refine-max` | É o esperado. Para permitir mais, aumente a opção (até 12). Até a versão 2.7 o limite era sempre +8. |
+| O personagem novo nasce um pouco longe do ponto escolhido em `modelos` | O minimapa do client corta a casa decimal da coordenada | Use uma casa decimal em `nascimento`, por exemplo `512.5 648.3`. |
 | Personagem preso | Posição inválida | `unstuck <roleid>`, com o jogador online. |
 
 ## 6. Opções que parecem não funcionar
@@ -92,14 +95,16 @@ mostrar outras palavras.
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
 | Mudei o `server.properties` e nada aconteceu | O arquivo é lido quando o pwserver abre | Desligue com `exit`, edite e abra de novo. |
+| Mudei o `server.properties` e ele voltou ao que era | Foi editado com o pwserver aberto, e um comando (`exp`, `drop`, `eventos` ou `avisos`) gravou o arquivo de novo | Feche o pwserver antes de editar. |
+| Usei `restart` ou `reiniciar` e a opção não mudou | Esses comandos não leem o `server.properties` | Feche o pwserver com `exit` e abra de novo. |
 | Mudei um `gamesys.conf` e voltou ao que era | A edição foi feita em `run\` | Edite em `templates\` e reinicie o pwserver. |
-| O mapa principal cai (`gs parou inesperadamente`) com muitos jogadores | Defeito das versões 2.0 a 2.6: o registro das ações atrasava e travava o mapa | Atualize para a 2.7. |
 | `restart <serviço>` não pegou a mudança | O `restart` não recria a configuração | Reinicie o pwserver inteiro. |
 | Um client modificado ignora `auto-pot` | Essa opção é obedecida só pelo client | O servidor não tem como bloquear pela opção. |
 | `restart-schedule: horario invalido` | Formato errado | Use `HH:MM`, por exemplo `05:00`. |
 | `event-schedule: evento invalido` | Dia, horário ou multiplicador errado | Use como `sab 20:00-23:00 exp 2 drop`. O evento errado é ignorado. |
 | O evento agendado não começou | Relógio do PC errado, ou um evento manual em andamento | Confira a hora do Windows e os comandos `eventos`, `exp` e `drop`. |
 | Os avisos automáticos não aparecem | `avisos.txt` só tem linhas com `#`, ou ninguém está no jogo | Veja o comando `avisos`. |
+| `refine-max=... invalido` | Valor fora de 1 a 12 | Corrija o número; enquanto isso vale 12. |
 | `max-level=... invalido` ou `pk-min-level=... invalido` | Valor fora de 1 a 150 | Corrija o número; enquanto isso vale o padrão. |
 
 ## 7. Comandos do console

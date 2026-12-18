@@ -144,13 +144,13 @@ C:\PW\Server\
    op myaccount
    ```
 4. To choose which maps start along with the server, edit `gs-instances` in
-   `server.properties` (e.g. `gs01,is61,is05`) and restart pwserver. To see
-   every available map, use the `maps` command.
+   `server.properties` (e.g. `gs01,is61,is05`) with pwserver closed and open
+   it again. To see every available map, use the `maps` command.
 
 **Language:** the first time, pwserver uses the language of Windows
 (Portuguese, Chinese or, for all others, English). To change it, edit
-`language` in `server.properties` (`pt-br`, `en` or `zh`) and restart
-pwserver.
+`language` in `server.properties` (`pt-br`, `en` or `zh`) with
+pwserver closed.
 
 To shut down, type `exit` (or close the window). The databases are saved
 before closing.
@@ -212,6 +212,20 @@ used:
 | `ban <account> 7d reason` / `ban-hwid <account>` | bans the account or its computer (`unban` undoes it, `bans` lists) |
 | `reboot 10m` / `exit 10m` | restarts or shuts down, warning the players first (`cancel` undoes it) |
 | `update publish` | publishes the client updates that are in `atualizador\novos\` |
+
+**Settings:** `server.properties` has an index at the top and 15 sections,
+with the description and the default value of each option. **Close pwserver
+before editing:** it only reads the file when it opens, and some commands
+write the file again. The complete list is in `README-en.txt`. The most used:
+
+| Option | What for |
+|---|---|
+| `gs-instances` | maps started along with the server |
+| `max-level` / `refine-max` | maximum level of the characters and of the refine |
+| `pk-mandatory` / `pk-min-level` | mandatory PK and the level at which it starts |
+| `combat-swap-*` | changing weapon, armor and accessories in combat |
+| `remote-*` | services opened from anywhere (warehouse, mail, refine...) |
+| `race-*` / `region-*` | races that can be created and open regions |
 
 **Daily restart:** with `restart-schedule=05:00` in `server.properties`, the
 server restarts by itself every day at that time, warning the players 10

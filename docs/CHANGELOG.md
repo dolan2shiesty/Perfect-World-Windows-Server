@@ -7,6 +7,20 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## 2.8
+
+O client continua o mesmo. Troque o `pwserver.exe` e o `bin\gs.exe`.
+
+- `refine-max`: nível máximo do refino de equipamentos, de 1 a 12 (padrão
+  12). Até a 2.7 o limite era +8, fixo no servidor; para manter como era, use
+  `refine-max=8`.
+- `server.properties` reorganizado: índice no começo, 15 seções numeradas,
+  textos mais curtos e o valor padrão de cada opção. O seu arquivo é
+  convertido no primeiro início, e os valores são mantidos.
+- Documentação revisada. Correção importante: as opções do
+  `server.properties` só valem ao fechar e abrir o pwserver. Os guias diziam
+  "ao reiniciar os mapas", o que não funcionava.
+
 ## 2.7
 
 Só o servidor mudou; o client continua o mesmo. Basta trocar o

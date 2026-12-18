@@ -141,12 +141,13 @@ C:\PW\Servidor\
    op minhaconta
    ```
 4. Para escolher quais mapas ligam junto com o servidor, edite
-   `gs-instances` no `server.properties` (ex: `gs01,is61,is05`) e reinicie o
-   pwserver. Para ver todos os mapas disponíveis, use o comando `maps`.
+   `gs-instances` no `server.properties` (ex: `gs01,is61,is05`) com o
+   pwserver fechado e abra-o de novo. Para ver todos os mapas disponíveis,
+   use o comando `maps`.
 
 **Idioma:** na primeira vez o pwserver usa o idioma do Windows (português,
 chinês ou, nos demais, inglês). Para mudar, edite `language` no
-`server.properties` (`pt-br`, `en` ou `zh`) e reinicie o pwserver.
+`server.properties` (`pt-br`, `en` ou `zh`) com o pwserver fechado.
 
 Para desligar, digite `exit` (ou feche a janela). Os bancos são salvos antes
 de fechar.
@@ -209,6 +210,20 @@ usados:
 | `ban <conta> 7d motivo` / `ban-hwid <conta>` | bane a conta ou o computador dela (`unban` desfaz, `bans` lista) |
 | `reiniciar 10m` / `exit 10m` | reinicia ou desliga avisando os jogadores antes (`cancelar` desfaz) |
 | `atualizacao publicar` | publica as atualizações do client que estão em `atualizador\novos\` |
+
+**Configurações:** o `server.properties` tem um índice no começo e 15 seções,
+com a descrição e o valor padrão de cada opção. **Feche o pwserver antes de
+editar:** ele só lê o arquivo ao abrir, e alguns comandos gravam o arquivo
+de novo. A lista completa está no `LEIA-ME.txt`. As mais procuradas:
+
+| Opção | Para quê |
+|---|---|
+| `gs-instances` | mapas ligados junto com o servidor |
+| `max-level` / `refine-max` | nível máximo dos personagens e do refino |
+| `pk-mandatory` / `pk-min-level` | PK obrigatório e o nível em que começa |
+| `combat-swap-*` | troca de arma, armadura e acessórios em combate |
+| `remote-*` | serviços abertos de qualquer lugar (armazém, correio, refino...) |
+| `race-*` / `region-*` | raças que podem ser criadas e regiões abertas |
 
 **Reinício diário:** com `restart-schedule=05:00` no `server.properties`,
 o servidor reinicia sozinho todo dia nesse horário, avisando os jogadores

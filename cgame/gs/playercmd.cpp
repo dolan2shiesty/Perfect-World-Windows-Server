@@ -8856,6 +8856,11 @@ int gplayer_controller::DebugCommandHandler(int cmd_type, const void *buf, size_
 		size_t index = *(int *)((char *)buf + 2);
 		size_t count = *(int *)((char *)buf + 6);
 		int nlevel = *(int *)((char *)buf + 10);
+		if (nlevel > refine_max_level())	// never reached: the refine would be refused
+		{
+			error_cmd(S2C::ERR_REFINE_CAN_NOT_REFINE);
+			break;
+		}
 		gplayer_imp *pImp = (gplayer_imp *)_imp;
 		item_list &inv = pImp->GetInventory();
 		if (index >= inv.Size())

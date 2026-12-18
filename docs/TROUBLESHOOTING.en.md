@@ -51,7 +51,8 @@ from case to case.
 | `the main world was not ready within ... s` | Slow computer, or the map froze while loading | Wait: the login opens when it connects. If it does not, see the `gs01` log. |
 | `... stopped unexpectedly (code 0x...)` | The service crashed. `0xc0000005` is an invalid memory access | With `auto-restart=true` it comes back by itself. Write down the time and what the players were doing, and keep the logs. |
 | `... crashed 4 times in 5 minutes - automatic restart disabled` | The error repeats at every start | Fix the cause (see the log) and use `restart <map>`. |
-| The map loads, but NPCs, monsters or resources are missing | Entries that do not exist in the data | Set `log-load-warnings=true`, restart pwserver and see the list in the log. Turn it off afterwards. |
+| The map loads, but NPCs, monsters or resources are missing | Entries that do not exist in the data | With pwserver closed, set `log-load-warnings=true`; open it and see the list in the log. Turn it off afterwards. |
+| The main map crashes (the gs stops unexpectedly) with many players | Defect of versions 2.0 to 2.6: the log of player actions fell behind and froze the map | Update to 2.7. |
 | A player's map is off | The map is not in `gs-instances` | Start it with `start <map>`. Meanwhile, the player enters at `fallback-pos`. |
 
 ## 4. The player cannot enter
@@ -69,8 +70,8 @@ Portuguese; another client may show other words.
 | "The server is under maintenance" | The main world is still loading, or less than 1 minute is left for a scheduled shutdown | Wait for `server started`, or use `cancel`. |
 | "Prevented from logging in" | Account, computer or IP banned | `bans` shows it and `unban` lifts it. |
 | "Repeated login, the account is locked" | The account is still connected | Wait a few seconds or use `kick <account>`. |
-| Only some players of the same house or internet café can enter | Limit of connections per IP | Raise `max-conn-per-ip` and restart the server. |
-| "Failed to create character" | Blocked race (`race-*=false`) | Set the option to `true` and restart the server, or choose another race. |
+| Only some players of the same house or internet café can enter | Limit of connections per IP | Raise `max-conn-per-ip` and open pwserver again. |
+| "Failed to create character" | Blocked race (`race-*=false`) | Set the option to `true` and open pwserver again, or choose another race. |
 
 ## 5. Errors inside the game
 
@@ -84,8 +85,10 @@ Portuguese; another client may show other words.
 | In Pan Gu, the character is pulled back when walking, or a leap does not work | Closed region (`region-*=false`) | This is expected. GMs can enter. |
 | Cannot change equipment in combat | `combat-swap-weapon`, `combat-swap-armor` or `combat-swap-accessories` set to `false` | This is expected; leave combat or change the option. |
 | "There is no such item in the bag" when turning on the auto pot | One of the items of `auto-pot-items` is missing | Give the item, or leave the option empty to allow everyone. |
-| The bonus of the astrolabe, meridians or cards is gone | The system is turned off | Set it back to `true` and restart pwserver. Nothing is erased. |
+| The bonus of the astrolabe, meridians or cards is gone | The system is turned off | Set it back to `true` and open pwserver again. Nothing is erased. |
 | Auction: "the auction house is not open" | `auctionid.txt` differs from the client's | See "Common problems" in README-en.txt. |
+| The game refuses the refine and spends no material | The item reached the level of `refine-max` | This is expected. To allow more, raise the option (up to 12). Up to version 2.7 the limit was always +8. |
+| The new character is born a little away from the spot chosen in `templates` | The client's minimap cuts the decimal place of the coordinate | Use one decimal place in `birthplace`, for example `512.5 648.3`. |
 | Stuck character | Invalid position | `unstuck <roleid>`, with the player online. |
 
 ## 6. Options that seem not to work
@@ -93,14 +96,16 @@ Portuguese; another client may show other words.
 | Symptom | Probable cause | What to do |
 |---|---|---|
 | I changed `server.properties` and nothing happened | The file is read when pwserver opens | Shut down with `exit`, edit and open it again. |
+| I changed `server.properties` and it went back | It was edited with pwserver open, and a command (`exp`, `drop`, `events` or `notices`) wrote the file again | Close pwserver before editing. |
+| I used `restart` or `reboot` and the option did not change | Those commands do not read `server.properties` | Close pwserver with `exit` and open it again. |
 | I changed a `gamesys.conf` and it went back | The edit was made in `run\` | Edit it in `templates\` and restart pwserver. |
-| The main map crashes (the gs stops unexpectedly) with many players | Defect of versions 2.0 to 2.6: the log of player actions fell behind and froze the map | Update to 2.7. |
 | `restart <service>` did not pick up the change | `restart` does not recreate the settings | Restart the whole pwserver. |
 | A modified client ignores `auto-pot` | This option is obeyed only by the client | The server cannot enforce it through the option. |
 | `restart-schedule: invalid time` | Wrong format | Use `HH:MM`, for example `05:00`. |
 | `event-schedule: invalid event` | Wrong day, time or multiplier | Write it like `sat 20:00-23:00 exp 2 drop`. The wrong event is ignored. |
 | The scheduled event did not start | Wrong PC clock, or a manual event in progress | Check the Windows time and the `events`, `exp` and `drop` commands. |
 | The automatic notices do not appear | `avisos.txt` only has lines with `#`, or nobody is in the game | See the `notices` command. |
+| `refine-max=... is invalid` | Value outside 1 to 12 | Fix the number; until then 12 applies. |
 | `max-level=... is invalid` or `pk-min-level=... is invalid` | Value outside 1 to 150 | Fix the number; until then the default applies. |
 
 ## 7. Console commands
@@ -116,7 +121,7 @@ Portuguese; another client may show other words.
 | `the backup in ... is incomplete` | Disk full or file in use | See the messages above and the free space. Do not rely on this backup. |
 | `... line ...` and `mistake(s): fix them and use 'templates apply' again` | A wrong value or ID in `modelos\<Class>.txt` | Fix the line shown and repeat. Nothing was changed. |
 | I applied the template and the new character is still the same | gamedbd still uses the old templates | Use `restart gamedbd` and create another character. Existing ones do not change. |
-| I need to restore a backup | - | Follow the `RESTAURAR.txt` that is inside the backup's folder. |
+| I need to restore a backup | - | Follow the `RESTORE.txt` that is inside the backup's folder. |
 
 ## 8. Client updater
 

@@ -1,4 +1,5 @@
 #include "../world.h"
+#include "../config.h"
 #include "equip_item.h"
 #include "item_addon.h"
 #include "../clstab.h"
@@ -252,7 +253,7 @@ equip_item::RefineAddon(int addon_id, int  & level_result, float adjust[4], floa
 	}
 
 	//超过或者达到最大的级别则不可升级
-	if (addon_level >= 8)return item::REFINE_CAN_NOT_REFINE;
+	if (addon_level >= (size_t)refine_max_level())return item::REFINE_CAN_NOT_REFINE;
 
 	//保存原来的技能
 	level_result = addon_level;

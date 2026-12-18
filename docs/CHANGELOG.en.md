@@ -10,6 +10,20 @@ To update an installed server, with it off: copy `pwserver.exe` and
 Up to version 2.4 the commands had only their Portuguese names; below, the
 English name comes in parentheses.
 
+## 2.8
+
+The client stays the same. Replace `pwserver.exe` and `bin\gs.exe`.
+
+- `refine-max`: maximum equipment refine level, from 1 to 12 (default 12). Up
+  to 2.7 the limit was +8, fixed in the server; to keep it as it was, use
+  `refine-max=8`.
+- `server.properties` reorganized: an index at the top, 15 numbered sections,
+  shorter texts and the default value of each option. Your file is converted
+  at the first start, and the values are kept.
+- Documentation reviewed. Important correction: the options of
+  `server.properties` only take effect when pwserver is closed and opened
+  again. The guides said "when the maps restart", which did not work.
+
 ## 2.7
 
 Only the server changed; the client stays the same. Replacing `pwserver.exe`

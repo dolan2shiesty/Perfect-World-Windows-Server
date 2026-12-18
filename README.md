@@ -154,7 +154,8 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 - **Opções do `server.properties` nos serviços:** o pwserver passa as opções
   que os serviços precisam por variáveis de ambiente (`PW_LOG_ACTIONS`,
   `PW_BLOCKED_REGIONS`, `PW_COMBAT_SWAP_OFF`, `PW_BLOCKED_CLASSES`,
-  `PW_MAX_LEVEL`, `PW_PK_MIN_LEVEL`, `PW_AUTO_POT_ITEMS`, `PW_LANG`...), lidas em `cgame/gs/config.h`,
+  `PW_MAX_LEVEL`, `PW_PK_MIN_LEVEL`, `PW_REFINE_MAX`, `PW_AUTO_POT_ITEMS`,
+  `PW_LANG`...), lidas em `cgame/gs/config.h`,
   `cgame/gs/playertemplate.cpp` e no gdeliveryd. O `pk-mandatory` vira o
   `pvp` do `gamesys.conf` do gdeliveryd.
 - **Idiomas:** um texto novo do pwserver precisa de uma linha em
@@ -167,12 +168,10 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
   `share/common/log.h`), `@@mail` (gamedbd) e as linhas `chat :` do glinkd e
   do gfactiond. O pwserver traduz essas linhas em `win32/pwserver/actions.cpp`;
   elas não vão para os logs comuns dos serviços.
-
 - **Banimentos:** a cada login, o auth manda ao gdeliveryd um
   `QueryUserForbid_Re` da conta: com um banimento, o gdeliveryd recusa o
   login e mostra ao jogador o motivo e o tempo (`AnnounceForbidInfo`);
   sem banimento, a lista vazia apaga o que ele tinha guardado.
-
 - **Atualizador do client:** o pwserver serve, por HTTP, os arquivos no
   formato que o patcher do jogo lê (listas assinadas com RSA/SHA-1, nomes
   em base64, arquivos com zlib). O formato está descrito no início de

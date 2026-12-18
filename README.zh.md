@@ -137,7 +137,7 @@ e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
   （`gs.exe --modelinfo <elements.data>`）。
 - **服务中的 `server.properties` 选项：** pwserver 通过环境变量传递服务所需的选项
   （`PW_LOG_ACTIONS`、`PW_BLOCKED_REGIONS`、`PW_COMBAT_SWAP_OFF`、
-  `PW_BLOCKED_CLASSES`、`PW_MAX_LEVEL`、`PW_PK_MIN_LEVEL`、`PW_AUTO_POT_ITEMS`、
+  `PW_BLOCKED_CLASSES`、`PW_MAX_LEVEL`、`PW_PK_MIN_LEVEL`、`PW_REFINE_MAX`、`PW_AUTO_POT_ITEMS`、
   `PW_LANG` 等），在 `cgame/gs/config.h`、`cgame/gs/playertemplate.cpp` 和
   gdeliveryd 中读取。`pk-mandatory` 对应 gdeliveryd 的 `gamesys.conf` 中的 `pvp`。
 - **语言：** pwserver 的新文字需要在 `lang.cpp` 中添加一行；玩家操作的文字在

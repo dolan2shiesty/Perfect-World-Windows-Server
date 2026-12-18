@@ -127,11 +127,11 @@ C:\PW\Server\
    op myaccount
    ```
 4. 要选择随服务器启动的地图，请编辑 `server.properties` 中的 `gs-instances`
-   （例如 `gs01,is61,is05`）并重启 pwserver。用 `maps` 命令可查看所有可用地图。
+   （例如 `gs01,is61,is05`），编辑前先关闭 pwserver。用 `maps` 命令可查看所有可用地图。
 
 **语言：** 首次运行时，pwserver 使用 Windows 的语言（葡萄牙语、中文，其他语言则为
 英语）。要更改，请编辑 `server.properties` 中的 `language`（`pt-br`、`en` 或 `zh`）并
-重启 pwserver。
+先关闭 pwserver 再编辑。
 
 要关闭，请输入 `exit`（或关闭窗口）。关闭前会保存数据库。
 
@@ -186,6 +186,19 @@ Auth1	29000:127.0.0.1	1
 | `ban <账号> 7d 原因` / `ban-hwid <账号>` | 封禁账号或其电脑（`unban` 解除，`bans` 列出） |
 | `reboot 10m` / `exit 10m` | 先通知玩家，再重启或关闭（`cancel` 取消） |
 | `update publish` | 发布 `atualizador\novos\` 中的客户端更新 |
+
+**设置：** `server.properties` 开头有目录，共 15 个分区，包含每个选项的说明和默认值。
+**编辑前请先关闭 pwserver：** 它只在打开时读取该文件，而且部分命令会重新写入文件。
+完整列表见 `README-zh.txt`。最常用的有：
+
+| 选项 | 用途 |
+|---|---|
+| `gs-instances` | 随服务器启动的地图 |
+| `max-level` / `refine-max` | 角色最高等级和精炼上限 |
+| `pk-mandatory` / `pk-min-level` | 强制 PK 及其开始等级 |
+| `combat-swap-*` | 战斗中更换武器、防具和饰品 |
+| `remote-*` | 可在任何地方打开的服务（仓库、邮件、精炼等） |
+| `race-*` / `region-*` | 可创建的种族和开放的区域 |
 
 **每日重启：** 在 `server.properties` 中设置 `restart-schedule=05:00` 后，服务器每天
 在该时间自动重启，并提前 10 分钟通知玩家（`restart-warning`）。

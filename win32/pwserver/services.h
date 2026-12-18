@@ -763,6 +763,20 @@ public:
 		SetEnvironmentVariableW(L"PW_MAX_LEVEL", v.empty() ? NULL : widen(std::to_string(lv)).c_str());
 	}
 
+	// refine-max -> PW_REFINE_MAX for the gs (cgame/gs/config.h refine_max_level)
+	static void set_refine_env()
+	{
+		std::string v = trim(g_props.get("refine-max"));
+		int lv = atoi(v.c_str());
+		if (v.empty() || v.size() > 2 || v.find_first_not_of("0123456789") != std::string::npos || lv < 1 || lv > 12) {
+			static std::string warned;   // once, not before every service
+			if (warned != v) WARN("refine-max=%s invalido (use um numero de 1 a 12): vale 12", v.c_str());
+			warned = v;
+			lv = 12;
+		}
+		SetEnvironmentVariableW(L"PW_REFINE_MAX", widen(std::to_string(lv)).c_str());
+	}
+
 	// pk-min-level -> PW_PK_MIN_LEVEL for the gs (cgame/gs/config.h pk_min_level)
 	static void set_pk_env()
 	{
@@ -821,6 +835,7 @@ public:
 		set_combat_swap_env();
 		set_max_level_env();
 		set_pk_env();
+		set_refine_env();
 		set_skill_env();
 		set_region_env();
 		set_log_env();

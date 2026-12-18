@@ -130,6 +130,9 @@ Starting characters
   templates export xml / apply xml
                                    the complete data, in modelos\xml (advanced)
   Both can run with the server on (they work on a copy of the database).
+  Birthplace: the whole number of the client's minimap is cut, not rounded
+  (512 can be 512.0 or 512.9). To hit the spot, use one decimal place, e.g.
+  birthplace = 512.5 648.3
 
 Services and maps
   maps [filter]                    maps of gs.conf and which ones are running
@@ -165,146 +168,167 @@ atualizacao publicar (update publish).
 
 Settings (server.properties)
 ----------------------------
-Edit the file and restart pwserver. The file is divided into the same
-sections as below, and each option has its description in the file itself.
-New options of a new version appear by themselves at the first start.
+pwserver only reads the file when it opens. To change an option:
+  1. shut down with  exit ;
+  2. edit server.properties and save it;
+  3. open pwserver again.
 
-SERVER - network and identification
+Do not edit it with pwserver open: the exp, drop, events and notices commands
+write the file again, and your change is lost. The restart and reboot
+commands do not read the file either. What you change with exp, drop, events
+and notices takes effect at once.
+
+The file has the same sections as below, with an index at the top, and shows
+the description and the default value of each option. true = on, false = off.
+When pwserver is updated, the new options appear by themselves and your
+values are kept, but comments of your own in the file may be erased.
+
+1. SERVER AND NETWORK
   language          language of pwserver: pt-br (Portuguese), en (English) or
                     zh (Chinese). Holds for the console, the notices to the
                     players, the logs and the comments of server.properties.
                     When it creates the file, pwserver uses the language of
-                    Windows. The language of the game is the client's. Takes
-                    effect when pwserver restarts
-  server-name       name shown in the console
-  zone-id / aid     identification of the server - preferably leave 1
-  link-port         port of the players (default 29000)
-  link-bind-address address glinkd listens on (0.0.0.0 = all)
-  max-players       limit of connected players
+                    Windows. The language of the game is the client's
+  server-name       name shown in the console (default Perfect World)
+  link-port         TCP port of the players (default 29000)
+  max-players       limit of connected players (default 3000)
   max-conn-per-ip   simultaneous connections per IP (default 10; 0 = no limit)
-  auth-port         internal port of the built-in auth (default 29200)
+  link-bind-address network card that receives the players (default 0.0.0.0 =
+                    all)
+  auth-port         internal login port (default 29200). Do not open it on
+                    the router
+  zone-id / aid     identification of the server: preferably leave 1
 
-PROCESSES AND MAPS
-  auto-restart      restarts by itself a service that crashes (default true)
-  start-gs          auto = starts the gs if there is world data; true / false
-  gs-instances      maps started along with the server (e.g. gs01,is61,is05)
-  gamed-dir         folder with the world data
+2. MAPS
+  gs-instances      maps started along with the server (default gs01,is61;
+                    e.g. gs01,is61,is05). The maps command shows the names
   fallback-pos      where a player whose map is off enters: "X Y" as in the
-                    game's map, in the main world (gs01), and the height
-                    optional. Empty = off
+                    game's map, in the main world (gs01), and an optional
+                    height (default 510 650). Empty = off
+  start-gs          auto = starts the maps if there is world data (default);
+                    true / false
+  gamed-dir         folder with the world data (default gamed)
+
+3. AUTOMATIC RESTART
+  auto-restart      brings back by itself a service or map that crashes
+                    (default true)
   restart-schedule  daily restart of the whole server, warning the players:
-                    HH:MM, or several separated by commas (e.g. 05:00 or
+                    HH:MM, or several separated by commas (e.g.
                     05:00,17:00). Empty = off (default)
   restart-warning   how long before the daily restart the warnings begin
                     (default 10m)
 
-ACCOUNTS AND BACKUP
-  accounts-db       file of the account database
+4. ACCOUNTS AND BACKUP
+  accounts-db       file of the account database (default accounts.db)
   gm-on-create      new accounts are already GM (default false)
-  backup-interval   automatic backup: 30m, 6h, 1d... (default 6h; 0 = off)
-  backup-keep       how many automatic backups to keep (default 10)
+  backup-interval   automatic backup: 30m, 6h, 1d... (default 6h, minimum 5m;
+                    0 = off)
+  backup-keep       how many automatic backups to keep (default 10; 0 = all)
 
-EVENTS - EXP and drop
-  exp-rate / drop-rate and *-until
-                    events in progress (use the exp and drop commands)
-  event-schedule    weekly events, separated by semicolons (use the events
-                    command). Empty = none (default)
+5. EXP AND DROP EVENTS (see "Scheduled events" below)
+  exp-rate / exp-rate-until / drop-rate / drop-rate-until
+                    event in progress and its end. Use the exp and drop
+                    commands
+  event-schedule    weekly events, separated by semicolons. Use the events
+                    command. Empty = none (default)
   event-announce    tell the players when a scheduled event starts and ends
                     (default true)
 
-AUTOMATIC NOTICES
+6. AUTOMATIC NOTICES (see "Automatic notices" below)
   notice-interval   how often to send the next text of avisos.txt (e.g. 30m;
                     minimum 1m). 0 = off (default). Use the notices command
 
-GAME RULES
-  combat-swap-weapon, combat-swap-armor, combat-swap-accessories
-                    changing in combat mode the weapon / the armor (helmet,
-                    cape, chest, leggings, boots and bracers) / the
-                    accessories (necklace, belt and rings), also with the
-                    equipment macro. false = the server
-                    refuses ("invalid operation in combat"). Arrows, charms,
-                    tome, cards, flight and fashion remain free. Takes effect
-                    when the maps restart
-  pk-mandatory      mandatory PK (default true): everyone from pk-min-level
-                    on always has PK on. false = each player turns their own
-                    PK on and off (once on, it can only be turned off 1 hour
-                    later). Takes effect when the server restarts
-  pk-min-level      minimum level for PK (default 30). Below it, the player
-                    neither attacks nor is attacked by other players. With
-                    mandatory PK, PK turns on by itself at that level, and
-                    the beginner areas protect those up to level 29. Takes
-                    effect when the maps restart
+7. LEVEL, REFINE AND SKILLS
   max-level         maximum level of the characters, from 1 to 150. Empty =
                     that of gamed\ptemplate.conf (logic_level_limit, normally
-                    105). On reaching it, the character stops gaining EXP.
-                    Takes effect when the maps restart
+                    105). On reaching it, the character stops gaining EXP
+  refine-max        maximum equipment refine level, from 1 to 12 (default
+                    12). At that level the server refuses the refine and
+                    spends no material. Items already above the limit stay
+                    as they are
   skill-learn-anywhere
                     buying skills in the skill window (R) from anywhere on
                     the map (default true). false = as in version 1.2.6: only
-                    by talking to the class master. Takes effect when the
-                    maps restart
+                    by talking to the class master
 
-CHARACTER SYSTEMS
+8. PK AND COMBAT
+  pk-mandatory      mandatory PK (default true): everyone from pk-min-level
+                    on always has PK on. false = each player turns their own
+                    PK on and off (once on, it can only be turned off 1 hour
+                    later)
+  pk-min-level      minimum level for PK, from 1 to 150 (default 30). Below
+                    it, the player neither attacks nor is attacked by other
+                    players. With mandatory PK, PK turns on by itself at that
+                    level, and the beginner areas protect those up to level
+                    29
+  combat-swap-weapon / combat-swap-armor / combat-swap-accessories
+                    changing in combat mode the weapon / the armor (helmet,
+                    cape, chest, leggings, boots and bracers) / the
+                    accessories (necklace, belt and rings), also with the
+                    equipment macro (default true). false = the server
+                    refuses ("invalid operation in combat"). Arrows, charms,
+                    tome, cards, flight and fashion remain free
+
+9. CHARACTER SYSTEMS
   astrolabe / meridian / cards
                     astrolabe, meridians and cards (default true). false =
                     the window does not open, they cannot be equipped or
                     upgraded, and the bonus of those who have them is
                     suspended. Nothing is deleted: everything comes back when
-                    turned on again. Takes effect when the maps restart
-  auto-pot          automatic use of potions by the client (default true).
-                    false = off. Takes effect when the maps restart
+                    turned on again
+  auto-pot          automatic use of potions by the client (default true)
   auto-pot-items    items that activate the auto pot: having one of them in
                     the inventory is enough. IDs separated by commas, up to
                     16 (default 36764,36765,36766,36767). Empty = free for
-                    everyone. Takes effect when the maps restart
+                    everyone
   Astrolabe, meridians and cards are blocked by the server, with any client.
   The auto pot, however, is done by the client: auto-pot and auto-pot-items
   only hold in this project's client, and a client from elsewhere may ignore
   them.
 
-CHARACTER CREATION - races
-  race-human / race-untamed / race-winged-elf / race-tideborn /
-  race-earthguard / race-nightshade
-                    character creation of each race. false = the server
-                    refuses to create the two classes of the race (the client
-                    shows its "failed to create character" error); those who
-                    already exist keep playing. Takes effect when the server
-                    restarts
+10. REMOTE SERVICES
+  remote-bank (warehouse), remote-mail, remote-repair, remote-refine,
+  remote-add-socket, remote-add-stone and remote-remove-stone (embed and
+  remove stones), remote-pet-hatch and remote-pet-restore (hatch a pet and
+  return it to the egg)
+                    buttons of the inventory and of the pet window that open
+                    services from anywhere (default true). false = the window
+                    does not open (the client shows "This service is not
+                    available here") and the server refuses the service at a
+                    distance; the NPCs keep working
 
-PAN GU REGIONS
-  region-nightshade / region-tideborn / region-earthguard
-                    regions of the Nightshade (east of Pan Gu), Tideborn
-                    (south) and Earthguard (City of Tellus, southwest).
-                    false = nobody enters walking, with a skill or by
-                    teleport (they are pulled back / refused); GMs can. Whoever
-                    leaves the game inside comes back at fallback-pos. Takes
-                    effect when the maps restart
+11. CHARACTER CREATION
+  race-human, race-untamed, race-winged-elf, race-tideborn,
+  race-earthguard, race-nightshade
+                    races that can be created (default true). false = the
+                    server refuses to create the two classes of the race (the
+                    client shows "Failed to create character"); those who
+                    already exist keep playing
 
-CLIENT - buttons of the inventory and of the pet window
-  remote-bank, remote-mail, remote-add-socket, remote-refine,
-  remote-remove-stone, remote-add-stone, remote-repair,
-  remote-pet-hatch, remote-pet-restore
-                    buttons that open services from anywhere. false = the
-                    window does not open (the client shows "This
-                    service is not available here") and the server refuses the service at a
-                    distance; the NPCs keep working. Takes effect when the
-                    maps restart
+12. PAN GU REGIONS
+  region-tideborn (south), region-earthguard (City of Tellus, southwest),
+  region-nightshade (east)
+                    open regions (default true). false = nobody enters
+                    walking, with a skill or by teleport (they are pulled
+                    back or refused); GMs can. Whoever leaves the game inside
+                    comes back at fallback-pos
 
-CLIENT UPDATER (see "Client updater" below)
+13. CLIENT UPDATER (see "Client updater" below)
   update-server     turns on the update server (default false)
-  update-port       HTTP port that the patcher accesses (default 29080)
   update-address    address the players use to reach this PC (goes into the
                     updateserver.txt of atualizador\client). Empty = the IP
                     of this PC on the local network (default)
-  update-pid        the pid= of the client's patcher\server\pid.ini (default
-                    101); the patcher only updates if it is the same
+  update-port       TCP port that the patcher accesses (default 29080)
   update-base-version
                     version of the distributed client: the first number of
                     its config\element\version.sw ("2 0" = 2; default 2)
+  update-pid        the pid= of the client's patcher\server\pid.ini (default
+                    101); the patcher only updates if it is the same
 
-LOGS (see "Logs" below)
-  log-player-actions records in logs\jogadores what the players do
-                    (default true). Takes effect when the maps restart
+14. LOGS (see "Logs" below)
+  log-player-actions
+                    records in logs\jogadores what the players do (default
+                    true)
   log-chat          records the conversations in logs\chat (default false).
                     They are private messages of the players: turn it on only
                     if you need it. Note: logservice keeps the chat apart in
@@ -312,17 +336,17 @@ LOGS (see "Logs" below)
   log-keep-days     deletes log files older than N days (never latest.log).
                     0 = keep all (default)
 
-DIAGNOSTICS (debug) - leave off in everyday use
-  debug             shows in the console the debug messages of the auth and
+15. DIAGNOSTICS (leave off in everyday use)
+  debug             shows in the console the debug messages of the login and
                     the common messages of the services (default false)
   log-load-warnings each map lists in the log, when it starts, the data with
-                    errors (NPC, mine, monster or recipe that does not
-                    exist...). Turn it on to check and off afterwards. Takes
-                    effect when the maps restart
+                    errors: NPC, mine, monster or recipe that does not
+                    exist... Turn it on to check and off afterwards (default
+                    false)
   log-performance   each map writes a performance report every 40 s (CPU of
-                    the threads, task queue, timers, memory), about 250 lines
-                    per map. Turn it on only to investigate and off
-                    afterwards. Takes effect when the maps restart
+                    the threads, task queue, timers, memory), of about 250
+                    lines. Turn it on only to investigate and off afterwards
+                    (default false)
 
 
 Logs
@@ -506,9 +530,9 @@ pwserver can distribute new client files: the game's patcher
 itself, and then opens the game.
 
 Prepare (once):
-  1. In server.properties: update-server=true and update-base-version with
+  1. With pwserver closed, in server.properties: update-server=true and update-base-version with
      the version of the distributed client (the first number of
-     config\element\version.sw). Restart pwserver.
+     config\element\version.sw). Open pwserver again.
   2. At the first start, pwserver creates the key that signs the updates,
      atualizador\chave-privada.pem (private key). Keep a copy of it in a safe
      place and NEVER distribute it: whoever has it can send updates to your
@@ -521,8 +545,8 @@ Prepare (once):
      folder from there over the game's patcher folder and distribute the
      client like that.
   4. The address is the IP of this PC on the local network. For players over
-     the internet, put the public IP (or a domain) in update-address and
-     restart pwserver before copying the folder.
+     the internet, put the public IP (or a domain) in update-address
+     (with pwserver closed) and open it before copying the folder.
   5. For players on other computers, open port 29080 TCP in Windows Firewall
      (and on the router, to play over the internet).
   The game's patcher must be the new patcher, which is part of the client (it
@@ -584,7 +608,7 @@ Files
 -----
   pwserver.exe          the manager (this is the one you open)
   bin\                  the server's services
-  server.properties     settings - edit it and restart pwserver
+  server.properties     settings - edit it with pwserver closed
   accounts.db           accounts (SQLite) - back it up! (backup command)
   avisos.txt            texts of the automatic notices (notices command)
   templates\            settings of each service. To change a service
@@ -655,8 +679,8 @@ Game: "The zone's map data is not in sync with the server"
 
 The map does not start
   See the map's summary in logs\latest.log and the complete messages in
-  logs\mapas\<map>\. To list the data with errors, turn on log-load-warnings
-  and restart the map (restart <map>).
+  logs\mapas\<map>\. To list the data with errors, close pwserver, turn
+  on log-load-warnings in server.properties and open it again.
 
 
 Updating the server
