@@ -103,6 +103,7 @@ e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
 | `main.cpp` | 启动和控制台循环 |
 | `console.cpp/.h` | `help` 以及各命令的处理 |
 | `players.cpp/.h` | 针对玩家的命令：`give`、`gold`、`unstuck`、`tp` |
+| `clans.cpp/.h` | 帮派命令（`clan`）：从 gamedbd 读取，并以帮主身份通过 gfactiond（`cnet/gfaction/factionadminop.hrp`）进行更改 |
 | `actions.cpp/.h` | 根据各服务的标记行生成 `jogadores`（玩家）、`gm` 和 `chat` 日志的文字 |
 | `events.cpp/.h` | 经验和掉落活动 |
 | `schedule.cpp/.h` | 定时活动（`events`、`event-schedule`）和自动公告（`notices`、`avisos.txt`） |

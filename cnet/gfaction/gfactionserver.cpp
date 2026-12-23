@@ -215,13 +215,43 @@ bool GFactionServer::IsPlayerOnline(int roleid)
 	Thread::Mutex::Scoped l(locker_player);
 	return playermap.find(roleid)!=playermap.end();
 }
+static thread_local bool admin_active = false;
+static thread_local int admin_roleid = 0;
+static thread_local unsigned int admin_fid = 0;
+static thread_local char admin_froleid = 0;
+
+void GFactionServer::BeginAdminOperation(int roleid, unsigned int fid, char froleid)
+{
+	admin_roleid = roleid;
+	admin_fid = fid;
+	admin_froleid = froleid;
+	admin_active = true;
+}
+
+void GFactionServer::EndAdminOperation()
+{
+	admin_active = false;
+}
+
+bool GFactionServer::InAdminOperation()
+{
+	return admin_active;
+}
+
 bool GFactionServer::GetPlayer(int roleid,Player& player)
 {
+	{
 	Thread::Mutex::Scoped l(locker_player);
 	PlayerMap::iterator itp=playermap.find(roleid);
 	if (itp!=playermap.end())
 	{
 		player=*(*itp).second;
+		return true;
+	}
+	}
+	if (admin_active && roleid == admin_roleid)
+	{
+		player = Player(roleid, -1, -1, 0, admin_fid, admin_froleid);
 		return true;
 	}
 	return false;

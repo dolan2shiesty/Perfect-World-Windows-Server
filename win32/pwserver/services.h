@@ -655,6 +655,8 @@ public:
 				int col = s->color;
 				if (l.compare(0, 3, "err") == 0 || l.find("error") != std::string::npos || l.find("fail") != std::string::npos) col = C_RED;
 				else if (l.compare(0, 4, "warn") == 0) col = C_YELLOW;
+				// gamedbd logs the normal end of a table read (clan list) as an error
+				if (l.find("dbrawread: browsing complete") != std::string::npos) col = s->color;
 				bool main_world = s->name == "gdeliveryd" && line.find("mundo principal ") != std::string::npos;
 				// the main log keeps errors, warnings and status; the rest stays in
 				// logs\mapas\... / logs\servicos\... (pwserver "debug": everything)

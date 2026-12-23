@@ -1,0 +1,83 @@
+#ifndef __GNET_FACTIONADMINOP_HPP
+#define __GNET_FACTIONADMINOP_HPP
+
+#include "rpcdefs.h"
+#include "callid.hxx"
+#include "state.hxx"
+#include "operwrapper.h"
+#include "factiondb.h"
+#include "gfactionserver.hpp"
+
+#include "factionadminoparg"
+#include "factionadminopres"
+
+namespace GNET
+{
+
+// pwserver console (clan commands): runs one member operation (expel, appoint,
+// master resign) as the faction master, through the same OperWrapper as a
+// player's FactionOPRequest, so the rules, the database, the cache and the
+// online players are handled the same way. The master may be offline.
+// Only on the GFactionServer port (127.0.0.1); glinkd does not forward it.
+// retcode: what the operation's checks returned; ERR_FC_OUTOFSERVICE = the
+// faction is being loaded from gamedbd, ask again.
+class FactionAdminOp : public Rpc
+{
+#define	RPC_BASECLASS	Rpc
+	#include "factionadminop"
+#undef	RPC_BASECLASS
+
+	void Server(Rpc::Data *argument, Rpc::Data *result, Manager *manager, Manager::Session::ID sid)
+	{
+		FactionAdminOpArg *arg = (FactionAdminOpArg *)argument;
+		FactionAdminOpRes *res = (FactionAdminOpRes *)result;
+
+		if (arg->optype != _O_FACTION_ACCEPTJOIN && arg->optype != _O_FACTION_EXPELMEMBER && arg->optype != _O_FACTION_APPOINT
+			&& arg->optype != _O_FACTION_MASTERRESIGN)
+		{
+			res->retcode = ERR_FC_INVALID_OPERATION;
+			return;
+		}
+		Factiondb *db = Factiondb::GetInstance();
+		if (!db->ObtainFactionInfo(arg->fid))
+		{
+			res->retcode = ERR_FC_OUTOFSERVICE;
+			return;
+		}
+		if (!db->IsSpecialMember(arg->fid, arg->oper_roleid, _R_MASTER))
+		{
+			res->retcode = ERR_FC_NO_PRIVILEGE;
+			return;
+		}
+
+		int retcode = ERR_FC_INVALID_OPERATION;
+		GFactionServer::BeginAdminOperation(arg->oper_roleid, arg->fid, _R_MASTER);
+		unsigned int tid = OperWrapper::CreateWrapper(arg->oper_roleid, (GNET::Operations)arg->optype);
+		if (tid != 0)
+		{
+			OperWrapper::href_t op = OperWrapper::href_t(OperWrapper::FindWrapper(tid));
+			if (op)
+			{
+				op->SetParams(Marshal::OctetsStream(arg->params));
+				op->Execute();
+				retcode = op->GetRetcode();
+			}
+		}
+		GFactionServer::EndAdminOperation();
+		Log::log(LOG_INFO, "gfaction: console operation %d on faction %u as master %d: retcode %d\n",
+			arg->optype, arg->fid, arg->oper_roleid, retcode);
+		res->retcode = retcode;
+	}
+
+	void Client(Rpc::Data *argument, Rpc::Data *result, Manager *manager, Manager::Session::ID sid)
+	{
+	}
+
+	void OnTimeout()
+	{
+	}
+
+};
+
+};
+#endif

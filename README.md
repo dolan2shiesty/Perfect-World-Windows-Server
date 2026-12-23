@@ -116,6 +116,7 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 | `main.cpp` | inicialização e o laço do console |
 | `console.cpp/.h` | `help` e o tratamento de cada comando |
 | `players.cpp/.h` | comandos sobre jogadores: `give`, `gold`, `unstuck`, `tp` |
+| `clans.cpp/.h` | comandos de clã (`clan`): leem o gamedbd e fazem as mudanças pelo gfactiond (`cnet/gfaction/factionadminop.hrp`), como se fosse o líder |
 | `actions.cpp/.h` | texto dos logs `jogadores`, `gm` e `chat`, a partir das linhas marcadas dos serviços |
 | `events.cpp/.h` | eventos de EXP e drop |
 | `schedule.cpp/.h` | eventos agendados (`eventos`, `event-schedule`) e avisos automáticos (`avisos`, `avisos.txt`) |

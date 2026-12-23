@@ -99,6 +99,22 @@ Jogadores
                                    Um GM entra em campos de batalha (is44-47, is71)
                                    mesmo sem batalha ativa
 
+Clãs (o personagem e o clã podem ser o nome ou o número; funcionam com todos offline)
+  clan list                        clãs do servidor: número, nível, membros e líder
+  clan info <clã>                  líder, nível, anúncio e membros com cargo e contribuição
+  clan de <personagem>             de qual clã o personagem é, e com que cargo
+  clan adicionar <personagem> <clã>
+                                   põe o personagem no clã como membro. Ele não pode
+                                   estar em outro clã, e o clã tem limite de membros
+                                   pelo nível (50, 100, 200)
+  clan expulsar <personagem>       tira o personagem do clã na hora (sem o prazo que o
+                                   jogo dá a quem tem muita contribuição)
+  clan cargo <personagem> <cargo>  muda o cargo: vice, major, capitao ou membro
+                                   (no máximo 2 vices, 4 majores e 12 capitães)
+  clan lider <personagem>          passa a liderança para o membro; o líder antigo
+                                   vira membro
+  Em inglês: clan of, add, kick, rank e leader.
+
 Eventos
   exp [<mult> [duração] | off]     evento de EXP: 1 a 10, em passos de 0.5
                                    (ex: exp 2 3h, exp 1.5 1d, exp off)

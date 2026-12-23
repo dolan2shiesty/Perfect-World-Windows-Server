@@ -201,6 +201,7 @@ used:
 | `give <roleid> <item> [qty]` | sends items by mail |
 | `give all <item> [qty]` | sends the item to everyone in the game |
 | `gold <account> <amount>` | sends shop gold |
+| `clan info <clan>` / `clan add <character> <clan>` | looks up and manages clans, also with everyone offline (`clan` shows all the commands) |
 | `unstuck <roleid>` | frees a stuck player (takes them to a town) |
 | `tp <roleid> <map>` | takes a player to a safe point of another map |
 | `exp 2 3h` / `drop on 3h` | EXP and drop events |

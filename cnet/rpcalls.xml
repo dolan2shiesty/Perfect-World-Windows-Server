@@ -7084,6 +7084,17 @@
 		<variable name="retcode" type="int" default="-1" />
 	</rpcdata>
 	<rpc debug="0" name="AnnounceFactionRoleDel" type="4811" maxsize="64" argument="AnnounceFactionRoleDelArg" result="AnnounceFactionRoleDelRes" prior="1" timeout="10" />
+	<!-- pwserver console -> FactionServer (127.0.0.1): a member operation (4 expel, 5 appoint, 6 master resign) run as the faction master, also offline -->
+	<rpcdata name="FactionAdminOpArg">
+		<variable name="optype" type="int" default="0" />
+		<variable name="oper_roleid" type="int" default="0" />
+		<variable name="fid" type="unsigned int" default="0" />
+		<variable name="params" type="Octets" default="Octets()" />
+	</rpcdata>
+	<rpcdata name="FactionAdminOpRes">
+		<variable name="retcode" type="int" default="-1" />
+	</rpcdata>
+	<rpc debug="0" name="FactionAdminOp" type="4899" maxsize="64" argument="FactionAdminOpArg" result="FactionAdminOpRes" prior="1" timeout="10" />
 	<!-- Invite a non-member to a faction -->
 	<protocol debug="0" name="FactionAcceptJoin" type="4812" maxsize="256" prior="1">
 		<variable name="roleid" type="int" />

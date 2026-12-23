@@ -121,6 +121,7 @@ public:
 
 	// context management
 	int GetOperator() { return roleid; }
+	int GetRetcode() { return retcode; }   // after Execute (pwserver console: FactionAdminOp)
 	int GetOpType() { return p!=NULL ? (int)p->GetType() : -1; }
 	FactionOPSyncInfo& GetSyncData() { return syncdata; }
 	void SetSyncData(const FactionOPSyncInfo& _sync) { syncdata=_sync; }

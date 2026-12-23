@@ -1,0 +1,76 @@
+#ifndef __GNET_FACTIONADMINOPARG_RPCDATA
+#define __GNET_FACTIONADMINOPARG_RPCDATA
+
+#include "rpcdefs.h"
+
+
+namespace GNET
+{
+	// pwserver console -> gfactiond (127.0.0.1 only): run a faction operation
+	// as the faction master, also when the master is offline
+	class FactionAdminOpArg : public GNET::Rpc::Data
+	{
+	public:
+		int optype;
+		int oper_roleid;
+		unsigned int fid;
+		Octets params;
+
+	public:
+		FactionAdminOpArg (int l_optype = 0,int l_oper_roleid = 0,unsigned int l_fid = 0,const Octets& l_params = Octets())
+			: optype(l_optype),oper_roleid(l_oper_roleid),fid(l_fid),params(l_params)
+		{
+		}
+
+		FactionAdminOpArg(const FactionAdminOpArg &rhs)
+			: optype(rhs.optype),oper_roleid(rhs.oper_roleid),fid(rhs.fid),params(rhs.params) { }
+
+		Rpc::Data *Clone() const { return new FactionAdminOpArg(*this); }
+
+		Rpc::Data& operator = (const Rpc::Data &rhs)
+		{
+			const FactionAdminOpArg *r = dynamic_cast<const FactionAdminOpArg *>(&rhs);
+			if (r && r != this)
+			{
+				optype = r->optype;
+				oper_roleid = r->oper_roleid;
+				fid = r->fid;
+				params = r->params;
+			}
+			return *this;
+		}
+
+		FactionAdminOpArg& operator = (const FactionAdminOpArg &rhs)
+		{
+			const FactionAdminOpArg *r = &rhs;
+			if (r && r != this)
+			{
+				optype = r->optype;
+				oper_roleid = r->oper_roleid;
+				fid = r->fid;
+				params = r->params;
+			}
+			return *this;
+		}
+
+		OctetsStream& marshal(OctetsStream & os) const
+		{
+			os << optype;
+			os << oper_roleid;
+			os << fid;
+			os << params;
+			return os;
+		}
+
+		const OctetsStream& unmarshal(const OctetsStream &os)
+		{
+			os >> optype;
+			os >> oper_roleid;
+			os >> fid;
+			os >> params;
+			return os;
+		}
+
+	};
+};
+#endif

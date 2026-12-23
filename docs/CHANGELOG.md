@@ -7,6 +7,22 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## 3.0
+
+O client continua o mesmo. Troque o `pwserver.exe` e o `bin\gfactiond.exe`.
+
+- Comandos de clã no console, que funcionam também com o líder e os
+  membros offline:
+  - `clan list`, `clan info <clã>` e `clan de <personagem>`: consulta.
+  - `clan adicionar <personagem> <clã>`: põe o personagem no clã como membro.
+  - `clan expulsar <personagem>`: tira do clã na hora.
+  - `clan cargo <personagem> <cargo>`: muda o cargo (vice, major, capitao ou
+    membro).
+  - `clan lider <personagem>`: passa a liderança; o líder antigo vira membro.
+
+  As mudanças seguem as regras do jogo (limite de membros e de cargos), e
+  quem está online vê na hora, como se o líder tivesse feito no jogo.
+
 ## 2.8
 
 O client continua o mesmo. Troque o `pwserver.exe` e o `bin\gs.exe`.

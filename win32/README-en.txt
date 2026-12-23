@@ -106,6 +106,23 @@ Players
                                    A GM enters battlefields (is44-47, is71)
                                    even without an active battle
 
+Clans (the character and the clan can be the name or the number; they work with
+everyone offline)
+  clan list                        the server's clans: number, level, members and leader
+  clan info <clan>                 leader, level, notice and members with rank and contribution
+  clan of <character>              the character's clan and rank
+  clan add <character> <clan>      puts the character in the clan as a member. They
+                                   cannot be in another clan, and the clan has a
+                                   member limit by level (50, 100, 200)
+  clan kick <character>            removes the character from the clan right away
+                                   (without the delay the game gives to those with a
+                                   lot of contribution)
+  clan rank <character> <rank>     changes the rank: vice, major, captain or member
+                                   (at most 2 vices, 4 majors and 12 captains)
+  clan leader <character>          hands the leadership to the member; the old leader
+                                   becomes a member
+  In Portuguese: clan de, adicionar, expulsar, cargo and lider.
+
 Events
   exp [<mult> [duration] | off]    EXP event: 1 to 10, in steps of 0.5
                                    (e.g. exp 2 3h, exp 1.5 1d, exp off)

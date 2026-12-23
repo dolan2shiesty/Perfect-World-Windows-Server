@@ -2,6 +2,7 @@
 #include "console.h"
 #include "backup.h"
 #include "bans.h"
+#include "clans.h"
 #include "updater.h"
 #include "events.h"
 #include "players.h"
@@ -34,6 +35,12 @@ void help()
 		"  unstuck <roleid>               leva o jogador (online) para a cidade mais proxima",
 		"  tp <roleid> <mapa>             leva o jogador (online) a um ponto seguro do mapa (ex: tp 1024 is22, tp 1024 1)",
 		"  gold <conta> <quantidade>      envia gold (loja) para a conta (ex: gold minhaconta 1000)",
+		"  clan list | info <cla>         clas do servidor / lider, nivel e membros de um cla (nome ou id)",
+		"  clan de <personagem>           de qual cla e o personagem e qual o cargo (nome ou roleid)",
+		"  clan adicionar <personagem> <cla> poe o personagem no cla como membro (pode estar offline)",
+		"  clan expulsar <personagem>     tira o personagem do cla, na hora (pode estar offline)",
+		"  clan cargo <personagem> <cargo> muda o cargo: vice, major, capitao ou membro",
+		"  clan lider <personagem>        passa a lideranca para o membro; o lider antigo vira membro",
 		"  modelos exportar | aplicar     editar os personagens iniciais (veja o LEIA-ME da pasta modelos)",
 		"  exp [<mult> [duracao] | off]   evento de EXP do servidor (ex: exp 2 3h, exp 1.5 1d, exp off)",
 		"  drop [on [duracao] | off]      evento de drop de itens em dobro (ex: drop on 3h, drop off)",
@@ -259,6 +266,7 @@ void command(const std::string &line)
 	else if (c == "eventos" || c == "events") schedule_command(a);
 	else if (c == "avisos" || c == "notices") notices_command(a);
 	else if (c == "drop") event_command(g_drop_event, a);
+	else if (c == "clan" || c == "clans" || c == "cla") clan_command(a, line);
 	else if (c == "ban" || c == "ban-hwid" || c == "ban-ip" || c == "unban" || c == "bans") ban_command(a, line);
 	else if (c == "kick" && a.size() == 2) {
 		if (g_auth.kick(a[1])) INFO("'%s' derrubado", a[1].c_str());

@@ -87,6 +87,12 @@ public:
 	void SetChatEmotion(int roleid, unsigned char emotion);
 	void UnRegisterPlayer(int roleid);
 	bool GetPlayer(int roleid,Player& player);
+	// pwserver console (FactionAdminOp): while it runs an operation in the
+	// calling thread, the faction master counts as online, with no link (the
+	// replies meant for him go nowhere), and expelling has no delay
+	static void BeginAdminOperation(int roleid, unsigned int fid, char froleid);
+	static void EndAdminOperation();
+	static bool InAdminOperation();
 	void AddMember(int fid, int superior, int roleid, int level, char cls, int reputation, unsigned char reincarn_times, unsigned char gender, const Octets& name);
 	void OnPlayerRename(int roleid, Octets& new_name);
 	

@@ -229,6 +229,9 @@ namespace GNET
 	bool Factiondb::NeedDelayExpel(unsigned int fid,unsigned int rid)
 	{
 		FMemberInfo info;
+
+		if(GFactionServer::InAdminOperation())   // pwserver console: expel right away
+		    return false;
 		
 		if(!GetMemberInfo(fid,rid,info))
 		    return false;

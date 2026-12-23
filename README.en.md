@@ -117,6 +117,7 @@ README-en.txt.
 | `main.cpp` | startup and the console loop |
 | `console.cpp/.h` | `help` and the handling of each command |
 | `players.cpp/.h` | commands on players: `give`, `gold`, `unstuck`, `tp` |
+| `clans.cpp/.h` | clan commands (`clan`): they read gamedbd and make the changes through gfactiond (`cnet/gfaction/factionadminop.hrp`), as if they were the leader |
 | `actions.cpp/.h` | text of the `jogadores` (players), `gm` and `chat` logs, from the marked lines of the services |
 | `events.cpp/.h` | EXP and drop events |
 | `schedule.cpp/.h` | scheduled events (`events`, `event-schedule`) and automatic notices (`notices`, `avisos.txt`) |

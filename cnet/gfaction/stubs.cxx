@@ -7,6 +7,7 @@
 #include "prefactionrename.hrp"
 #include "dbfactionrename.hrp"
 #include "announcefactionroledel.hrp"
+#include "factionadminop.hrp"
 #include "factioninvitejoin.hrp"
 #include "addfaction.hrp"
 #include "delfaction.hrp"
@@ -118,6 +119,7 @@ namespace GNET
 static PreFactionRename __stub_PreFactionRename (RPC_PREFACTIONRENAME, new PreFactionRenameArg, new PreFactionRenameRes);
 static DBFactionRename __stub_DBFactionRename (RPC_DBFACTIONRENAME, new DBFactionRenameArg, new DBFactionRenameRes);
 static AnnounceFactionRoleDel __stub_AnnounceFactionRoleDel (RPC_ANNOUNCEFACTIONROLEDEL, new AnnounceFactionRoleDelArg, new AnnounceFactionRoleDelRes);
+static FactionAdminOp __stub_FactionAdminOp (RPC_FACTIONADMINOP, new FactionAdminOpArg, new FactionAdminOpRes);
 static FactionInviteJoin __stub_FactionInviteJoin (RPC_FACTIONINVITEJOIN, new FactionInviteArg, new FactionInviteRes);
 static AddFaction __stub_AddFaction (RPC_ADDFACTION, new AddFactionArg, new AddFactionRes);
 static DelFaction __stub_DelFaction (RPC_DELFACTION, new FactionId, new DelFactionRes);

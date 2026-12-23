@@ -10,6 +10,23 @@ To update an installed server, with it off: copy `pwserver.exe` and
 Up to version 2.4 the commands had only their Portuguese names; below, the
 English name comes in parentheses.
 
+## 3.0
+
+The client stays the same. Replace `pwserver.exe` and `bin\gfactiond.exe`.
+
+- Clan commands in the console, which also work with the leader and the
+  members offline:
+  - `clan list`, `clan info <clan>` and `clan of <character>`: lookup.
+  - `clan add <character> <clan>`: puts the character in the clan as a member.
+  - `clan kick <character>`: removes them from the clan right away.
+  - `clan rank <character> <rank>`: changes the rank (vice, major, captain or
+    member).
+  - `clan leader <character>`: hands the leadership over; the old leader
+    becomes a member.
+
+  The changes follow the game's rules (member and rank limits), and those
+  online see them at once, as if the leader had done it in the game.
+
 ## 2.8
 
 The client stays the same. Replace `pwserver.exe` and `bin\gs.exe`.

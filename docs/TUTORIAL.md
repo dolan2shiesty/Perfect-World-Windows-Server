@@ -199,6 +199,7 @@ usados:
 | `give <roleid> <item> [qtd]` | envia itens pelo correio |
 | `give todos <item> [qtd]` | envia o item a todos que estão no jogo |
 | `gold <conta> <quantidade>` | envia gold da loja |
+| `clan info <clã>` / `clan adicionar <personagem> <clã>` | consulta e administra clãs, também com todos offline (`clan` mostra todos os comandos) |
 | `unstuck <roleid>` | tira um jogador preso (leva para a cidade) |
 | `tp <roleid> <mapa>` | leva um jogador para um ponto seguro de outro mapa |
 | `exp 2 3h` / `drop on 3h` | eventos de EXP e drop |
