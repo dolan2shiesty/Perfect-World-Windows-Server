@@ -124,6 +124,7 @@ namespace GNET
         }
         float GetEffectdistance(Skill *skill) const
         {
+            return 0.0;
         }
         float GetHitrate(Skill *skill) const
         {

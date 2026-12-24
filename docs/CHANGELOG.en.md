@@ -10,6 +10,18 @@ To update an installed server, with it off: copy `pwserver.exe` and
 Up to version 2.4 the commands had only their Portuguese names; below, the
 English name comes in parentheses.
 
+## 3.2
+
+The client stays the same. Replace `pwserver.exe` and `bin\gs.exe`.
+
+- **Fixed: the map crashed when players formed a party (every version up to
+  3.1).** The error came from the original code: a function ended without
+  returning its value, and the map closed with code `0xc000001d`.
+- Fixed three other functions with the same error: one of a skill and two of
+  the arena, which is off.
+- Fixed: the map crashed (code `0xc0000094`) when a list of randomly drawn
+  quests had no quest in the server data.
+
 ## 3.1
 
 The client stays the same. Replace `pwserver.exe`, `bin\gs.exe` and

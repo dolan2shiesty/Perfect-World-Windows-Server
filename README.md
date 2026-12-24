@@ -16,8 +16,9 @@ português, inglês ou chinês (opção `language`).
 > próprio PC do servidor, só com o mapa principal e por poucos minutos.
 > Use para estudo, testes e servidores pequenos, e mantenha backups.
 >
-> **As versões 2.0 a 2.6 têm um defeito que derruba o mapa com muitos
-> jogadores (no teste, cerca de 500). Use a versão mais recente.**
+> **Use a versão mais recente.** Até a 3.1, o mapa cai quando jogadores
+> formam um grupo; da 2.0 à 2.6, também com muitos jogadores (no teste,
+> cerca de 500).
 
 **Começando do zero?** Siga o [tutorial passo a passo](docs/TUTORIAL.md):
 compilar, montar a pasta do servidor, configurar o client e jogar.
@@ -50,7 +51,7 @@ e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
 ```
 
 O número do client não acompanha o do servidor: o client 2.5 é o atual e
-serve para o servidor 3.1.
+serve para o servidor 3.2.
 
 Como instalar: [passo 5 do tutorial](docs/TUTORIAL.md#5-montar-a-pasta-do-servidor)
 (servidor) e [passo 7](docs/TUTORIAL.md#7-configurar-o-client) (client).

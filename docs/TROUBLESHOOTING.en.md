@@ -52,6 +52,7 @@ from case to case.
 | `... stopped unexpectedly (code 0x...)` | The service crashed. `0xc0000005` is an invalid memory access | With `auto-restart=true` it comes back by itself. Write down the time and what the players were doing, and keep the logs. |
 | `... crashed 4 times in 5 minutes - automatic restart disabled` | The error repeats at every start | Fix the cause (see the log) and use `restart <map>`. |
 | The map loads, but NPCs, monsters or resources are missing | Entries that do not exist in the data | With pwserver closed, set `log-load-warnings=true`; open it and see the list in the log. Turn it off afterwards. |
+| The map crashes with code `0xc000001d` when players form a party | Defect of the versions up to 3.1 | Update to the latest version. |
 | The main map crashes (the gs stops unexpectedly) with many players | Defect of versions 2.0 to 2.6: the log of player actions fell behind and froze the map | Update to the latest version. |
 | A player's map is off | The map is not in `gs-instances` | Start it with `start <map>`. Meanwhile, the player enters at `fallback-pos`. |
 
@@ -145,7 +146,7 @@ Portuguese; another client may show other words.
 
 Open an [issue](https://github.com/dolan2shiesty/Perfect-World-Windows-Server/issues) with:
 
-- the version (first line of the console, for example `pwserver 3.1`) and
+- the version (first line of the console, for example `pwserver 3.2`) and
   the Windows version;
 - what you did, what you expected and what happened;
 - the first error message and a few lines before it;

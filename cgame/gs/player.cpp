@@ -26809,6 +26809,7 @@ bool gplayer_imp::ArenaJoinStep1(int team_id, int battle_id, int world_tag)
 	_arena_battle_id = battle_id;
 	_arena_world_tag = world_tag;
 	_arena_team_id = team_id;
+	return true;
 }
 bool gplayer_imp::ArenaJoinStep2()
 {
@@ -26841,4 +26842,4 @@ bool gplayer_imp::ArenaJoinStep2()
 	}
 	return true;
 }
-bool gplayer_imp::ArenaJoinStep3() {}
+bool gplayer_imp::ArenaJoinStep3() { return false; }

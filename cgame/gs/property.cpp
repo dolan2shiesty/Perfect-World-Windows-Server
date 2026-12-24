@@ -6,5 +6,5 @@
 
 	int team_mutable_prop::GetWorldTag()
 	{
-		world_manager::GetWorldTag();
+		return world_manager::GetWorldTag();
 	}

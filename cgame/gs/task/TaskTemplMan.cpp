@@ -798,6 +798,7 @@ bool ATaskTemplMan::PickTaskByWeight(TaskInterface* pTask,StorageTaskList* pStor
 		for (int traversalCount = 0; setIndex.size() <= TASK_STORAGE_LEN; ++offsetIndex, ++traversalCount){
 			// 遍历一次随机数表之后退出循环
 			if (traversalCount >= s_RandTableSize) break;
+			if (totalSize == 0) break;	// pwserver: no weighted task in the list (division by zero below)
 			int randIndex = startIndex + offsetIndex;
 			if (randIndex >= s_RandTableSize) {
 				startIndex = 0;

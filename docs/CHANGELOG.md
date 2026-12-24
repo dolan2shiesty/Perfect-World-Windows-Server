@@ -7,6 +7,19 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## 3.2
+
+O client continua o mesmo. Troque o `pwserver.exe` e o `bin\gs.exe`.
+
+- **Corrigido: o mapa caía quando jogadores formavam um grupo (todas as
+  versões até a 3.1).** O erro vinha do código original: uma função
+  terminava sem devolver o valor, e o mapa fechava com o código
+  `0xc000001d`.
+- Corrigidas outras três funções com o mesmo erro: uma de habilidade e duas
+  da arena, que está desligada.
+- Corrigido: o mapa caía (código `0xc0000094`) quando uma lista de missões
+  por sorteio não tinha nenhuma missão nos dados do servidor.
+
 ## 3.1
 
 O client continua o mesmo. Troque o `pwserver.exe`, o `bin\gs.exe` e o
