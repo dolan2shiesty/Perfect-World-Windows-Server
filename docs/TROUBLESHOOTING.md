@@ -51,7 +51,7 @@ no pwserver; nomes e números mudam conforme o caso.
 | `... parou inesperadamente (codigo 0x...)` | O serviço caiu. `0xc0000005` é acesso inválido à memória | Com `auto-restart=true` ele volta sozinho. Anote o horário e o que os jogadores faziam, e guarde os logs. |
 | `... caiu 4 vezes em 5 minutos - reinicio automatico desativado` | O erro se repete a cada início | Corrija a causa (veja o log) e use `restart <mapa>`. |
 | O mapa carrega, mas faltam NPCs, monstros ou recursos | Itens inexistentes nos dados | Com o pwserver fechado, ligue `log-load-warnings=true`; abra-o e veja a lista no log. Desligue depois. |
-| O mapa principal cai (`gs parou inesperadamente`) com muitos jogadores | Defeito das versões 2.0 a 2.6: o registro das ações atrasava e travava o mapa | Atualize para a 2.7. |
+| O mapa principal cai (`gs parou inesperadamente`) com muitos jogadores | Defeito das versões 2.0 a 2.6: o registro das ações atrasava e travava o mapa | Atualize para a versão mais recente. |
 | O mapa de um jogador está desligado | O mapa não está em `gs-instances` | Ligue com `start <mapa>`. Enquanto isso, o jogador entra em `fallback-pos`. |
 
 ## 4. O jogador não consegue entrar
@@ -86,6 +86,7 @@ mostrar outras palavras.
 | "Não há item assim na mochila" ao ligar o auto pot | Falta um dos itens de `auto-pot-items` | Entregue o item, ou deixe a opção vazia para liberar a todos. |
 | O bônus do astrolábio, dos meridianos ou das cartas sumiu | O sistema está desligado | Volte para `true` e abra o pwserver de novo. Nada é apagado. |
 | Leilão: "o salão de vendas não está aberto" | `auctionid.txt` diferente do client | Veja "Problemas comuns" no LEIA-ME. |
+| O botão de presença do calendário não faz nada | `calendar-signin=false` | É o esperado; para liberar, volte para `true` e abra o pwserver de novo. |
 | O jogo recusa o refino e não gasta o material | O item chegou ao nível de `refine-max` | É o esperado. Para permitir mais, aumente a opção (até 12). Até a versão 2.7 o limite era sempre +8. |
 | O personagem novo nasce um pouco longe do ponto escolhido em `modelos` | O minimapa do client corta a casa decimal da coordenada | Use uma casa decimal em `nascimento`, por exemplo `512.5 648.3`. |
 | Personagem preso | Posição inválida | `unstuck <roleid>`, com o jogador online. |
@@ -111,7 +112,7 @@ mostrar outras palavras.
 
 | Mensagem | Causa provável | O que fazer |
 |---|---|---|
-| `gamedbd nao respondeu` / `gdeliveryd nao esta conectado` | O serviço ainda está iniciando ou caiu | Veja `status` e tente de novo. |
+| `gamedbd nao respondeu` / `gfactiond nao respondeu` / `gdeliveryd nao esta conectado` | O serviço ainda está iniciando ou caiu | Veja `status` e tente de novo. |
 | `personagem ... nao encontrado` | O número não é de um personagem | Use o roleid, que aparece em `list`. |
 | `o item ... nao existe no elements.data do servidor` | ID errado ou de outra versão | Confira o ID no `elements.data` do servidor. |
 | `o correio recusou a carta` | Caixa de correio cheia | Peça ao jogador para esvaziar e repita o `give`. |
@@ -143,7 +144,7 @@ mostrar outras palavras.
 
 Abra uma [issue](https://github.com/dolan2shiesty/Perfect-World-Windows-Server/issues) com:
 
-- a versão (primeira linha do console, por exemplo `pwserver 2.7`) e a do
+- a versão (primeira linha do console, por exemplo `pwserver 3.1`) e a do
   Windows;
 - o que você fez, o que esperava e o que aconteceu;
 - a primeira mensagem de erro e algumas linhas antes dela;

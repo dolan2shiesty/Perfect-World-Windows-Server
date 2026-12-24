@@ -283,6 +283,10 @@ são mantidos, mas comentários seus no arquivo podem ser apagados.
                     janela não abre, não dá para equipar nem evoluir, e o
                     bônus de quem já tem fica suspenso. Nada é apagado: tudo
                     volta ao religar
+  calendar-signin   presença do calendário (padrão true): dá EXP e alma por dia
+                    marcado, e os prêmios. Com false, o servidor recusa a
+                    presença, a marcação atrasada e os prêmios, com qualquer
+                    client. O botão continua no client, mas não faz nada
   auto-pot          uso automático de poções pelo client (padrão true)
   auto-pot-items    itens que ativam o auto pot: basta ter um deles no
                     inventário. IDs separados por vírgula, até 16 (padrão

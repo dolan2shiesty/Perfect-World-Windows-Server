@@ -52,7 +52,7 @@ from case to case.
 | `... stopped unexpectedly (code 0x...)` | The service crashed. `0xc0000005` is an invalid memory access | With `auto-restart=true` it comes back by itself. Write down the time and what the players were doing, and keep the logs. |
 | `... crashed 4 times in 5 minutes - automatic restart disabled` | The error repeats at every start | Fix the cause (see the log) and use `restart <map>`. |
 | The map loads, but NPCs, monsters or resources are missing | Entries that do not exist in the data | With pwserver closed, set `log-load-warnings=true`; open it and see the list in the log. Turn it off afterwards. |
-| The main map crashes (the gs stops unexpectedly) with many players | Defect of versions 2.0 to 2.6: the log of player actions fell behind and froze the map | Update to 2.7. |
+| The main map crashes (the gs stops unexpectedly) with many players | Defect of versions 2.0 to 2.6: the log of player actions fell behind and froze the map | Update to the latest version. |
 | A player's map is off | The map is not in `gs-instances` | Start it with `start <map>`. Meanwhile, the player enters at `fallback-pos`. |
 
 ## 4. The player cannot enter
@@ -87,6 +87,7 @@ Portuguese; another client may show other words.
 | "There is no such item in the bag" when turning on the auto pot | One of the items of `auto-pot-items` is missing | Give the item, or leave the option empty to allow everyone. |
 | The bonus of the astrolabe, meridians or cards is gone | The system is turned off | Set it back to `true` and open pwserver again. Nothing is erased. |
 | Auction: "the auction house is not open" | `auctionid.txt` differs from the client's | See "Common problems" in README-en.txt. |
+| The calendar sign-in button does nothing | `calendar-signin=false` | This is expected; to allow it, set it back to `true` and open pwserver again. |
 | The game refuses the refine and spends no material | The item reached the level of `refine-max` | This is expected. To allow more, raise the option (up to 12). Up to version 2.7 the limit was always +8. |
 | The new character is born a little away from the spot chosen in `templates` | The client's minimap cuts the decimal place of the coordinate | Use one decimal place in `birthplace`, for example `512.5 648.3`. |
 | Stuck character | Invalid position | `unstuck <roleid>`, with the player online. |
@@ -112,7 +113,7 @@ Portuguese; another client may show other words.
 
 | Message | Probable cause | What to do |
 |---|---|---|
-| `gamedbd did not answer` / `gdeliveryd is not connected` | The service is still starting or has crashed | See `status` and try again. |
+| `gamedbd did not answer` / `gfactiond did not answer` / `gdeliveryd is not connected` | The service is still starting or has crashed | See `status` and try again. |
 | `character ... not found` | The number is not a character's | Use the roleid shown by `list`. |
 | `item ... does not exist in the server's elements.data` | Wrong ID, or one from another version | Check the ID in the server's `elements.data`. |
 | `the mail refused the letter` | Mailbox full | Ask the player to empty it and repeat `give`. |
@@ -144,7 +145,7 @@ Portuguese; another client may show other words.
 
 Open an [issue](https://github.com/dolan2shiesty/Perfect-World-Windows-Server/issues) with:
 
-- the version (first line of the console, for example `pwserver 2.7`) and
+- the version (first line of the console, for example `pwserver 3.1`) and
   the Windows version;
 - what you did, what you expected and what happened;
 - the first error message and a few lines before it;

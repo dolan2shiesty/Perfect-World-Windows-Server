@@ -402,6 +402,19 @@ inline int pk_min_level()
 	return lv;
 }
 
+// pwserver (server.properties calendar-signin = false): PW_SIGNIN_OFF=1. The gs
+// refuses the calendar sign-in (exp and spirit), the late one and its awards
+inline bool calendar_signin()
+{
+	static int on = -1;
+	if (on < 0)
+	{
+		const char *e = getenv("PW_SIGNIN_OFF");
+		on = (e && atoi(e)) ? 0 : 1;
+	}
+	return on != 0;
+}
+
 // pwserver (server.properties refine-max): the highest equipment refine level,
 // in PW_REFINE_MAX, read once. 12 when unset (all the levels of the refine table)
 inline int refine_max_level()

@@ -42,7 +42,7 @@
 
 #include "lang.h"
 
-inline const char *PWSERVER_VERSION = "3.0";
+inline const char *PWSERVER_VERSION = "3.1";
 
 // ===================================================================== utils
 

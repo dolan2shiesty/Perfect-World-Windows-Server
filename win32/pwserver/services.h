@@ -798,6 +798,13 @@ public:
 		last = now;
 	}
 
+	// calendar-signin = false -> PW_SIGNIN_OFF=1 for the gs (cgame/gs/config.h
+	// calendar_signin)
+	static void set_signin_env()
+	{
+		SetEnvironmentVariableW(L"PW_SIGNIN_OFF", g_props.getb("calendar-signin") ? L"0" : L"1");
+	}
+
 	// skill-learn-anywhere = false -> PW_SKILL_REMOTE_OFF=1 for the gs
 	// (cgame/gs/config.h skill_learn_anywhere)
 	static void set_skill_env()
@@ -838,6 +845,7 @@ public:
 		set_max_level_env();
 		set_pk_env();
 		set_refine_env();
+		set_signin_env();
 		set_skill_env();
 		set_region_env();
 		set_log_env();

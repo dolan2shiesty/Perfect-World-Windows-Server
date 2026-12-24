@@ -293,6 +293,10 @@ values are kept, but comments of your own in the file may be erased.
                     upgraded, and the bonus of those who have them is
                     suspended. Nothing is deleted: everything comes back when
                     turned on again
+  calendar-signin   calendar sign-in (default true): gives EXP and spirit for
+                    each day marked, and the awards. With false, the server
+                    refuses the sign-in, the late sign-in and the awards, with
+                    any client. The button stays in the client but does nothing
   auto-pot          automatic use of potions by the client (default true)
   auto-pot-items    items that activate the auto pot: having one of them in
                     the inventory is enough. IDs separated by commas, up to

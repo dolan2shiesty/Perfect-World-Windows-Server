@@ -10,6 +10,23 @@ To update an installed server, with it off: copy `pwserver.exe` and
 Up to version 2.4 the commands had only their Portuguese names; below, the
 English name comes in parentheses.
 
+## 3.1
+
+The client stays the same. Replace `pwserver.exe`, `bin\gs.exe` and
+`bin\gdeliveryd.exe`.
+
+- `calendar-signin`: turns the calendar sign-in on or off (default `true`, as
+  it always was). With `false`, the server refuses the sign-in, the late
+  sign-in and the awards, with any client: nobody gains EXP or spirit from
+  it. The button stays in the client but does nothing.
+- The Guan Yu arena (3x3/6x6) no longer opens at 21:30 or notifies the
+  players. It already did not work, because no map of the server hosts it.
+  There is no option to turn it back on: that takes changing
+  `ARENABATTLE_ENABLED` (`cnet/gdeliveryd/arenabattleman.h`) and
+  `ARENA_ENABLED` (`cgame/gs/config.h`) to 1, compiling, and having a map
+  that hosts it.
+- Documentation reviewed.
+
 ## 3.0
 
 The client stays the same. Replace `pwserver.exe` and `bin\gfactiond.exe`.

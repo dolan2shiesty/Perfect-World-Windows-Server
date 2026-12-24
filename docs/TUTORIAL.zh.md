@@ -196,6 +196,7 @@ Auth1	29000:127.0.0.1	1
 |---|---|
 | `gs-instances` | 随服务器启动的地图 |
 | `max-level` / `refine-max` | 角色最高等级和精炼上限 |
+| `calendar-signin` | 日历签到：经验、元神和奖励 |
 | `pk-mandatory` / `pk-min-level` | 强制 PK 及其开始等级 |
 | `combat-swap-*` | 战斗中更换武器、防具和饰品 |
 | `remote-*` | 可在任何地方打开的服务（仓库、邮件、精炼等） |

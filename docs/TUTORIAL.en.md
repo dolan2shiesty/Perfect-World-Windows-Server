@@ -223,6 +223,7 @@ write the file again. The complete list is in `README-en.txt`. The most used:
 |---|---|
 | `gs-instances` | maps started along with the server |
 | `max-level` / `refine-max` | maximum level of the characters and of the refine |
+| `calendar-signin` | calendar sign-in: EXP, spirit and awards |
 | `pk-mandatory` / `pk-min-level` | mandatory PK and the level at which it starts |
 | `combat-swap-*` | changing weapon, armor and accessories in combat |
 | `remote-*` | services opened from anywhere (warehouse, mail, refine...) |

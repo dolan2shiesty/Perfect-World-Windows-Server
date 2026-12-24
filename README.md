@@ -17,7 +17,7 @@ português, inglês ou chinês (opção `language`).
 > Use para estudo, testes e servidores pequenos, e mantenha backups.
 >
 > **As versões 2.0 a 2.6 têm um defeito que derruba o mapa com muitos
-> jogadores (no teste, cerca de 500). Atualize para a 2.7.**
+> jogadores (no teste, cerca de 500). Use a versão mais recente.**
 
 **Começando do zero?** Siga o [tutorial passo a passo](docs/TUTORIAL.md):
 compilar, montar a pasta do servidor, configurar o client e jogar.
@@ -50,7 +50,7 @@ e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
 ```
 
 O número do client não acompanha o do servidor: o client 2.5 é o atual e
-serve para o servidor 2.7.
+serve para o servidor 3.1.
 
 Como instalar: [passo 5 do tutorial](docs/TUTORIAL.md#5-montar-a-pasta-do-servidor)
 (servidor) e [passo 7](docs/TUTORIAL.md#7-configurar-o-client) (client).
@@ -155,7 +155,8 @@ A pasta `gamed` (dados do mundo) não faz parte do código: veja
 - **Opções do `server.properties` nos serviços:** o pwserver passa as opções
   que os serviços precisam por variáveis de ambiente (`PW_LOG_ACTIONS`,
   `PW_BLOCKED_REGIONS`, `PW_COMBAT_SWAP_OFF`, `PW_BLOCKED_CLASSES`,
-  `PW_MAX_LEVEL`, `PW_PK_MIN_LEVEL`, `PW_REFINE_MAX`, `PW_AUTO_POT_ITEMS`,
+  `PW_MAX_LEVEL`, `PW_PK_MIN_LEVEL`, `PW_REFINE_MAX`,
+  `PW_SIGNIN_OFF`, `PW_AUTO_POT_ITEMS`,
   `PW_LANG`...), lidas em `cgame/gs/config.h`,
   `cgame/gs/playertemplate.cpp` e no gdeliveryd. O `pk-mandatory` vira o
   `pvp` do `gamesys.conf` do gdeliveryd.

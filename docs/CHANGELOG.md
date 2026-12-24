@@ -7,6 +7,22 @@ Para atualizar um servidor instalado, com ele desligado: copie
 `accounts.db`, `run\`, `gamed\` nem `server.properties`: as opções novas
 são acrescentadas sozinhas ao `server.properties` no primeiro início.
 
+## 3.1
+
+O client continua o mesmo. Troque o `pwserver.exe`, o `bin\gs.exe` e o
+`bin\gdeliveryd.exe`.
+
+- `calendar-signin`: liga ou desliga a presença do calendário (padrão
+  `true`, como sempre foi). Com `false`, o servidor recusa a presença, a
+  marcação atrasada e os prêmios, com qualquer client: ninguém ganha EXP nem
+  alma por ali. O botão continua no client, mas não faz nada.
+- A arena Guan Yu (3x3/6x6) não abre mais às 21:30 nem avisa os jogadores.
+  Ela já não funcionava, porque nenhum mapa do servidor a recebe. Não há
+  opção para religar: é preciso mudar `ARENABATTLE_ENABLED`
+  (`cnet/gdeliveryd/arenabattleman.h`) e `ARENA_ENABLED`
+  (`cgame/gs/config.h`) para 1, compilar e ter um mapa que a receba.
+- Documentação revisada.
+
 ## 3.0
 
 O client continua o mesmo. Troque o `pwserver.exe` e o `bin\gfactiond.exe`.

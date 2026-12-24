@@ -17,7 +17,7 @@ and `server.properties` come in Portuguese, English or Chinese (option
 > study, tests and small servers, and keep backups.
 >
 > **Versions 2.0 to 2.6 have a defect that crashes the map with many players
-> (about 500 in the test). Update to 2.7.**
+> (about 500 in the test). Use the latest version.**
 
 **Starting from zero?** Follow the [step-by-step tutorial](docs/TUTORIAL.en.md):
 build, assemble the server folder, set up the client and play.
@@ -53,7 +53,7 @@ e306a2386fe5e2e6261110ebf2d1c9f5722e33522dc28da1ed7fced0da34d89d  gamed.zip
 ```
 
 The client number does not follow the server number: client 2.5 is the
-current one and works with server 2.7.
+current one and works with server 3.1.
 
 How to install: [step 5 of the tutorial](docs/TUTORIAL.en.md#5-assemble-the-server-folder)
 (server) and [step 7](docs/TUTORIAL.en.md#7-set-up-the-client) (client).
@@ -156,6 +156,7 @@ README-en.txt.
   options the services need through environment variables
   (`PW_LOG_ACTIONS`, `PW_BLOCKED_REGIONS`, `PW_COMBAT_SWAP_OFF`,
   `PW_BLOCKED_CLASSES`, `PW_MAX_LEVEL`, `PW_PK_MIN_LEVEL`, `PW_REFINE_MAX`,
+  `PW_SIGNIN_OFF`,
   `PW_AUTO_POT_ITEMS`, `PW_LANG`...), read in `cgame/gs/config.h`,
   `cgame/gs/playertemplate.cpp` and gdeliveryd. `pk-mandatory` becomes the
   `pvp` of gdeliveryd's `gamesys.conf`.

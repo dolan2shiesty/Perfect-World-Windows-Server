@@ -34,7 +34,7 @@ namespace GNET
 		struct tm dt;
 		localtime_r(&now, &dt);
 		int second_of_day = dt.tm_hour * 3600 + dt.tm_min * 60 + dt.tm_sec;
-		bool is_open_time = /*((second_of_day >= ARENABATTLE_START_TIME) && (second_of_day < ARENABATTLE_END_TIME)) ||*/ ((second_of_day >= ARENABATTLE_START_TIME2) && (second_of_day < ARENABATTLE_END_TIME2));
+		bool is_open_time = ARENABATTLE_ENABLED && (/*((second_of_day >= ARENABATTLE_START_TIME) && (second_of_day < ARENABATTLE_END_TIME)) ||*/ ((second_of_day >= ARENABATTLE_START_TIME2) && (second_of_day < ARENABATTLE_END_TIME2)));
 
 		if(_status == ST_CLOSE){
 			if(is_open_time){

@@ -38,6 +38,10 @@ namespace GNET
 			SERVER_STAT_DISCONNECT,
 			SERVER_STAT_ERROR,
 			SERVER_STAT_FULL,
+			// pwserver: the Guan Yu arena (3x3/6x6) is off: no notice at 21:30 and
+			// no queue. 1 opens it every day from START_TIME2 to END_TIME2, but it
+			// also needs ARENA_ENABLED (cgame/gs/config.h) and a map that hosts it
+			ARENABATTLE_ENABLED = 0,
 			ARENABATTLE_START_TIME = (12 * 3600 + 00 * 60),
 			ARENABATTLE_END_TIME = (15 * 3600 + 00 * 60),
 			ARENABATTLE_START_TIME2 = (21 * 3600 + 30 * 60),

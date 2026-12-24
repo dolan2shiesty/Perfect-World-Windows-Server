@@ -221,6 +221,7 @@ de novo. A lista completa está no `LEIA-ME.txt`. As mais procuradas:
 |---|---|
 | `gs-instances` | mapas ligados junto com o servidor |
 | `max-level` / `refine-max` | nível máximo dos personagens e do refino |
+| `calendar-signin` | presença do calendário: EXP, alma e prêmios |
 | `pk-mandatory` / `pk-min-level` | PK obrigatório e o nível em que começa |
 | `combat-swap-*` | troca de arma, armadura e acessórios em combate |
 | `remote-*` | serviços abertos de qualquer lugar (armazém, correio, refino...) |

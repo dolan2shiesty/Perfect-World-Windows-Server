@@ -24369,6 +24369,7 @@ void gplayer_imp::OnObtainRareTitle(TITLE_ID titleid)
 
 void gplayer_imp::PlayerDailySignin()
 {
+	if (!calendar_signin()) return;   // pwserver: calendar-signin=false
 	if (_player_dailysign.DaySignIn(player_dailysign::MK_LOCAL_TIME()))
 	{
 		GLog::log(LOG_INFO, "roleid:%d daily signin success", _parent->ID.id);
@@ -24377,6 +24378,7 @@ void gplayer_imp::PlayerDailySignin()
 
 void gplayer_imp::PlayerLateSignin(char type, int itempos, int desttime)
 {
+	if (!calendar_signin()) return;   // pwserver: calendar-signin=false
 	if (_lock_inventory || OI_TestSafeLock())
 	{
 		_runner->error_message(S2C::ERR_INVENTORY_IS_LOCKED);
@@ -24416,6 +24418,7 @@ void gplayer_imp::PlayerLateSignin(char type, int itempos, int desttime)
 
 void gplayer_imp::PlayerApplySigninAward(char type, int mon)
 {
+	if (!calendar_signin()) return;   // pwserver: calendar-signin=false
 	if (_lock_inventory || OI_TestSafeLock())
 	{
 		_runner->error_message(S2C::ERR_INVENTORY_IS_LOCKED);

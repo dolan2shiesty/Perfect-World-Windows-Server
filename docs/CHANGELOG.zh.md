@@ -8,6 +8,19 @@
 
 2.4 及之前的版本，命令只有葡萄牙语名称；下文在括号中给出英文名称。
 
+## 3.1
+
+客户端不变。请替换 `pwserver.exe`、`bin\gs.exe` 和 `bin\gdeliveryd.exe`。
+
+- `calendar-signin`：开启或关闭日历签到（默认 `true`，与以前相同）。设为 `false` 时，
+  服务器拒绝签到、补签和领取奖励，对任何客户端都有效：不会再由此获得经验和元神。
+  客户端中的按钮仍在，但不起作用。
+- 关羽竞技场（3x3/6x6）不再于 21:30 开启，也不再通知玩家。它原本就无法使用，因为服务器
+  没有承载它的地图。没有重新开启的选项：需要将 `ARENABATTLE_ENABLED`
+  （`cnet/gdeliveryd/arenabattleman.h`）和 `ARENA_ENABLED`（`cgame/gs/config.h`）改为 1，
+  重新编译，并有承载它的地图。
+- 修订文档。
+
 ## 3.0
 
 客户端不变。请替换 `pwserver.exe` 和 `bin\gfactiond.exe`。

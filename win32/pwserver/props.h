@@ -56,6 +56,7 @@ inline const PropDef PROP_DEFS[] = {
 	{ "astrolabe", "true", "Astrolábio." },
 	{ "meridian", "true", "Meridianos." },
 	{ "cards", "true", "Cartas (generais)." },
+	{ "calendar-signin", "true", "Presença do calendário: EXP e alma por dia marcado, e os prêmios. false = o servidor recusa, com qualquer client." },
 	{ "auto-pot", "true", "Uso automático de poções (auto pot). Quem obedece é o client: um client de outra origem pode ignorar." },
 	{ "auto-pot-items", "36764,36765,36766,36767", "IDs dos itens que ativam o auto pot (até 16, separados por vírgula): basta ter um no inventário. Vazio = livre para todos." },
 	{ nullptr, nullptr, "SERVIÇOS À DISTÂNCIA" },
